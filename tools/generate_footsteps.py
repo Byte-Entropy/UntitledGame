@@ -95,6 +95,39 @@ def biquad_lowpass(samples, cutoff_hz, resonance_pct):
     return out
 
 
+def biquad_highpass(samples, cutoff_hz):
+    cutoff_hz = max(40.0, min(SAMPLE_RATE * 0.45, cutoff_hz))
+    q = 0.707
+
+    w0 = 2.0 * math.pi * cutoff_hz / SAMPLE_RATE
+    cos_w0 = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * q)
+
+    b0 = (1.0 + cos_w0) * 0.5
+    b1 = -(1.0 + cos_w0)
+    b2 = (1.0 + cos_w0) * 0.5
+    a0 = 1.0 + alpha
+    a1 = -2.0 * cos_w0
+    a2 = 1.0 - alpha
+
+    b0 /= a0
+    b1 /= a0
+    b2 /= a0
+    a1 /= a0
+    a2 /= a0
+
+    x1 = x2 = y1 = y2 = 0.0
+    out = [0.0] * len(samples)
+
+    for i, x0 in enumerate(samples):
+        y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1 = x1, x0
+        y2, y1 = y1, y0
+        out[i] = y0
+
+    return out
+
+
 def render_step(
     seed,
     pink_mix,
@@ -130,8 +163,10 @@ def render_step(
         mixed[i] += heel_filt[i] * 1.0
         mixed[i + delay_n] += toe_filt[i] * 0.62
 
+    mixed = biquad_highpass(mixed, 220.0)
+
     peak = max((abs(s) for s in mixed), default=1.0)
-    scale = 0.72 / peak if peak > 1e-6 else 1.0
+    scale = 0.61 / peak if peak > 1e-6 else 1.0
     return [max(-1.0, min(1.0, s * scale)) for s in mixed]
 
 
@@ -147,11 +182,13 @@ def render_double_jump(seed):
         end = min(dur_n, start + chunk)
         t = start / float(dur_n)
         cutoff = 700.0 + t * 1800.0
-        seg = biquad_lowpass(crushed[start:end], cutoff, resonance_pct=28.0)
+        seg = biquad_lowpass(crushed[start:end], cutoff, resonance_pct=24.0)
         out.extend(seg)
 
+    out = biquad_highpass(out, 240.0)
+
     peak = max((abs(s) for s in out), default=1.0)
-    scale = 0.72 / peak if peak > 1e-6 else 1.0
+    scale = 0.61 / peak if peak > 1e-6 else 1.0
     return [max(-1.0, min(1.0, s * scale)) for s in out]
 
 
