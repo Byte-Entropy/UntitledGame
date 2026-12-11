@@ -32,6 +32,9 @@ public partial class PlayerController : CharacterBody3D
 
     [Export] public float StandEyeHeight { get; set; } = 1.55f;
     [Export] public float CrouchEyeHeight { get; set; } = 0.92f;
+    [Export] public float NoclipSpeed { get; set; } = 18.0f;
+    [Export] public float NoclipSprintSpeed { get; set; } = 42.0f;
+    [Export] public float MaxHealth { get; set; } = 100.0f;
 
     [Export] public bool StartInThirdPerson { get; set; } = false;
     [Export] public float ThirdPersonDistance { get; set; } = 5.0f;
@@ -45,6 +48,7 @@ public partial class PlayerController : CharacterBody3D
     private SpringArm3D _springArm = null!;
     private Camera3D _camera = null!;
     private Node3D _visualBody = null!;
+    private CollisionShape3D _collider = null!;
     private FootstepPlayer _footsteps = null!;
     private WorldTerrainView? _terrain;
 
@@ -59,6 +63,19 @@ public partial class PlayerController : CharacterBody3D
     private bool _jumpQueued;
     private bool _isCrouching;
     private bool _isSliding;
+    private bool _isNoclip;
+    private Vector3 _prevVelocity;
+
+    public float Health { get; private set; } = 100.0f;
+    public float CurrentSpeed { get; private set; }
+    public float HorizontalSpeed { get; private set; }
+    public float CurrentAccel { get; private set; }
+    public TerrainBiome CurrentBiome { get; private set; } = TerrainBiome.Plains;
+    public Vector3? LookHitPosition { get; private set; }
+    public bool IsNoclip => _isNoclip;
+    public bool IsSliding => _isSliding;
+    public bool IsCrouching => _isCrouching;
+    public Camera3D ActiveCamera => _camera;
 
     public override void _Ready()
     {
@@ -66,6 +83,7 @@ public partial class PlayerController : CharacterBody3D
         _currentArmLength = _isThirdPerson ? ThirdPersonDistance : 0.0f;
         _spawnPosition = GlobalPosition;
         _jumpsRemaining = MaxJumps;
+        Health = MaxHealth;
 
         EnsureCollider();
         BuildCameraRig();
@@ -110,6 +128,10 @@ public partial class PlayerController : CharacterBody3D
                 _isThirdPerson = !_isThirdPerson;
                 UpdateBodyVisibility();
             }
+            else if (key.Keycode == Key.N)
+            {
+                ToggleNoclip();
+            }
             else if (key.Keycode == Key.Space)
             {
                 _jumpQueued = true;
@@ -149,9 +171,27 @@ public partial class PlayerController : CharacterBody3D
         }
     }
 
+    private void ToggleNoclip()
+    {
+        _isNoclip = !_isNoclip;
+        _collider.Disabled = _isNoclip;
+        _isSliding = false;
+        _isCrouching = false;
+        Velocity = Vector3.Zero;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+
+        if (_isNoclip)
+        {
+            ProcessNoclip(dt);
+            UpdateTelemetry(dt);
+            UpdateCameraAndPosture(dt);
+            return;
+        }
+
         Vector3 vel = Velocity;
         bool onFloor = IsOnFloor();
 
@@ -287,6 +327,7 @@ public partial class PlayerController : CharacterBody3D
         MoveAndSlide();
 
         UpdateFootsteps(dt, sprinting);
+        UpdateTelemetry(dt);
 
         if (GlobalPosition.Y < FallRespawnY)
         {
@@ -294,6 +335,51 @@ public partial class PlayerController : CharacterBody3D
         }
 
         UpdateCameraAndPosture(dt);
+    }
+
+    private void ProcessNoclip(float dt)
+    {
+        Vector3 forward = -_camera.GlobalTransform.Basis.Z;
+        Vector3 right = _camera.GlobalTransform.Basis.X;
+
+        Vector3 move = Vector3.Zero;
+        if (Input.IsKeyPressed(Key.W)) move += forward;
+        if (Input.IsKeyPressed(Key.S)) move -= forward;
+        if (Input.IsKeyPressed(Key.D)) move += right;
+        if (Input.IsKeyPressed(Key.A)) move -= right;
+        if (Input.IsKeyPressed(Key.Space)) move += Vector3.Up;
+        if (Input.IsKeyPressed(Key.C)) move -= Vector3.Up;
+
+        if (move.LengthSquared() > 0.001f)
+        {
+            move = move.Normalized();
+        }
+
+        float speed = Input.IsKeyPressed(Key.Shift) ? NoclipSprintSpeed : NoclipSpeed;
+        Velocity = move * speed;
+        GlobalPosition += Velocity * dt;
+        _jumpQueued = false;
+    }
+
+    private void UpdateTelemetry(float dt)
+    {
+        CurrentSpeed = Velocity.Length();
+        HorizontalSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+
+        if (dt > 0.0001f)
+        {
+            float instantAccel = (Velocity - _prevVelocity).Length() / dt;
+            CurrentAccel = Mathf.Lerp(CurrentAccel, instantAccel, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
+        }
+        _prevVelocity = Velocity;
+        CurrentBiome = SampleCurrentBiome();
+
+        Vector3 rayOrigin = _camera.GlobalPosition;
+        Vector3 rayEnd = rayOrigin - _camera.GlobalTransform.Basis.Z * 120.0f;
+        var query = PhysicsRayQueryParameters3D.Create(rayOrigin, rayEnd);
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        LookHitPosition = hit.Count > 0 ? hit["position"].AsVector3() : null;
     }
 
     private void UpdateCameraAndPosture(float dt)
@@ -374,15 +460,20 @@ public partial class PlayerController : CharacterBody3D
 
     private void EnsureCollider()
     {
-        if (GetNodeOrNull<CollisionShape3D>("CollisionShape3D") != null) return;
+        var existing = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
+        if (existing != null)
+        {
+            _collider = existing;
+            return;
+        }
 
-        var shape = new CollisionShape3D
+        _collider = new CollisionShape3D
         {
             Name = "CollisionShape3D",
             Position = new Vector3(0.0f, 0.9f, 0.0f),
             Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f }
         };
-        AddChild(shape);
+        AddChild(_collider);
     }
 
     private void BuildCameraRig()
