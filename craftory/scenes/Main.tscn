@@ -1,8 +1,9 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/Rendering/WorldTerrainView.cs" id="1_terrain"]
 [ext_resource type="Script" path="res://src/Interaction/PlayerController.cs" id="2_player"]
 [ext_resource type="Shader" path="res://shaders/lowpoly_world.gdshader" id="3_shader"]
+[ext_resource type="Script" path="res://src/UI/PauseMenu.cs" id="4_pause"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.36, 0.43, 0.45, 1)
@@ -54,3 +55,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 6, 120)
 script = ExtResource("2_player")
 TerrainPath = NodePath("../WorldTerrain")
 CharacterMaterial = SubResource("ShaderMaterial_world")
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("4_pause")
