@@ -1,0 +1,56 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/Rendering/WorldTerrainView.cs" id="1_terrain"]
+[ext_resource type="Script" path="res://src/Interaction/PlayerController.cs" id="2_player"]
+[ext_resource type="Shader" path="res://shaders/lowpoly_world.gdshader" id="3_shader"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
+sky_top_color = Color(0.36, 0.43, 0.45, 1)
+sky_horizon_color = Color(0.46, 0.51, 0.47, 1)
+ground_bottom_color = Color(0.24, 0.27, 0.24, 1)
+ground_horizon_color = Color(0.43, 0.48, 0.44, 1)
+sun_angle_max = 18.0
+
+[sub_resource type="Sky" id="Sky_overcast"]
+sky_material = SubResource("ProceduralSkyMaterial_overcast")
+
+[sub_resource type="Environment" id="Environment_votv"]
+background_mode = 2
+sky = SubResource("Sky_overcast")
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.62, 0.58, 1)
+ambient_light_energy = 0.42
+tonemap_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_world"]
+render_priority = 0
+shader = ExtResource("3_shader")
+shader_parameter/roughness_value = 0.88
+shader_parameter/specular_value = 0.12
+shader_parameter/grain_strength = 0.055
+shader_parameter/grain_scale = 3.5
+shader_parameter/fog_enabled = true
+shader_parameter/fog_color = Color(0.43, 0.48, 0.44, 1)
+shader_parameter/fog_start = 45.0
+shader_parameter/fog_end = 150.0
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_votv")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.32899, 0.470108, 0, 0.819152, 0.573576, -0.573576, -0.469846, 0.67101, 0, 30, 0)
+light_color = Color(0.98, 0.94, 0.86, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="WorldTerrain" type="Node3D" parent="."]
+script = ExtResource("1_terrain")
+WorldMaterial = SubResource("ShaderMaterial_world")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 6, 120)
+script = ExtResource("2_player")
+TerrainPath = NodePath("../WorldTerrain")
+CharacterMaterial = SubResource("ShaderMaterial_world")
