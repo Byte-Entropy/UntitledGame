@@ -1,0 +1,50 @@
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+
+uniform float roughness_value : hint_range(0.0, 1.0) = 0.88;
+uniform float specular_value : hint_range(0.0, 1.0) = 0.12;
+
+uniform float grain_strength : hint_range(0.0, 0.25) = 0.055;
+uniform float grain_scale : hint_range(0.5, 16.0) = 3.5;
+
+uniform bool fog_enabled = true;
+uniform vec3 fog_color : source_color = vec3(0.43, 0.48, 0.44);
+uniform float fog_start = 45.0;
+uniform float fog_end = 150.0;
+
+varying vec3 v_world_pos;
+varying float v_view_dist;
+
+float hash31(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+void vertex() {
+	vec4 world_pos = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	v_world_pos = world_pos.xyz;
+	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	v_view_dist = -view_pos.z;
+}
+
+void fragment() {
+	vec3 col = COLOR.rgb;
+
+	if (grain_strength > 0.001) {
+		vec3 cell = floor(v_world_pos * grain_scale);
+		float n = hash31(cell) - 0.5;
+		col += col * (n * grain_strength * 2.0);
+	}
+
+	if (fog_enabled) {
+		float fog_t = clamp((v_view_dist - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
+		fog_t = fog_t * fog_t;
+		col = mix(col, fog_color, fog_t);
+	}
+
+	ALBEDO = clamp(col, 0.0, 1.0);
+	ROUGHNESS = roughness_value;
+	SPECULAR = specular_value;
+	METALLIC = 0.0;
+}

@@ -1,0 +1,197 @@
+using System;
+using Craftory.Simulation;
+using Godot;
+
+namespace Craftory.Rendering;
+
+[Tool]
+public partial class WorldTerrainView : Node3D
+{
+    private int _mapWidth = 96;
+    private int _mapHeight = 96;
+    private int _chunkSize = 16;
+    private float _tileSize = 2.5f;
+    private float _vertexJitterAmount = 0.26f;
+    private float _maxHillHeight = 11.0f;
+    private int _seed = 1337;
+    private float _primaryFrequency = 0.025f;
+    private float _detailFrequency = 0.09f;
+    private ShaderMaterial? _worldMaterial;
+
+    [Export]
+    public int MapWidth
+    {
+        get => _mapWidth;
+        set { _mapWidth = Mathf.Max(8, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public int MapHeight
+    {
+        get => _mapHeight;
+        set { _mapHeight = Mathf.Max(8, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public int ChunkSize
+    {
+        get => _chunkSize;
+        set { _chunkSize = Mathf.Max(4, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public float TileSize
+    {
+        get => _tileSize;
+        set { _tileSize = Mathf.Max(0.25f, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public float VertexJitterAmount
+    {
+        get => _vertexJitterAmount;
+        set { _vertexJitterAmount = Mathf.Clamp(value, 0.0f, 0.45f); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public float MaxHillHeight
+    {
+        get => _maxHillHeight;
+        set { _maxHillHeight = Mathf.Max(0.0f, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public int Seed
+    {
+        get => _seed;
+        set { _seed = value; RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public bool RandomizeSeed
+    {
+        get => false;
+        set
+        {
+            if (!value) return;
+            _seed = Random.Shared.Next(1, 999999);
+            NotifyPropertyListChanged();
+            RequestEditorRebuild();
+        }
+    }
+
+    [Export] public bool RandomizeOnPlay { get; set; } = false;
+
+    [Export]
+    public float PrimaryFrequency
+    {
+        get => _primaryFrequency;
+        set { _primaryFrequency = Mathf.Max(0.001f, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public float DetailFrequency
+    {
+        get => _detailFrequency;
+        set { _detailFrequency = Mathf.Max(0.001f, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public ShaderMaterial? WorldMaterial
+    {
+        get => _worldMaterial;
+        set { _worldMaterial = value; RequestEditorRebuild(); }
+    }
+
+    public WorldGrid? Grid { get; private set; }
+
+    public override void _Ready()
+    {
+        if (!Engine.IsEditorHint() && RandomizeOnPlay)
+        {
+            _seed = Random.Shared.Next(1, 999999);
+        }
+
+        _worldMaterial ??= CreateDefaultMaterial();
+        BuildWorld();
+    }
+
+    private void RequestEditorRebuild()
+    {
+        if (!IsNodeReady()) return;
+        BuildWorld();
+    }
+
+    public void BuildWorld()
+    {
+        foreach (Node child in GetChildren())
+        {
+            child.QueueFree();
+        }
+
+        _worldMaterial ??= CreateDefaultMaterial();
+
+        var primaryNoise = new FastNoiseLite
+        {
+            Seed = _seed,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            FractalType = FastNoiseLite.FractalTypeEnum.Fbm,
+            FractalOctaves = 3,
+            Frequency = _primaryFrequency
+        };
+
+        var detailNoise = new FastNoiseLite
+        {
+            Seed = _seed + 7919,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            FractalType = FastNoiseLite.FractalTypeEnum.Fbm,
+            FractalOctaves = 2,
+            Frequency = _detailFrequency
+        };
+
+        Grid = new WorldGrid(_mapWidth, _mapHeight, _tileSize, _vertexJitterAmount);
+        Grid.GenerateRollingPlains(
+            (x, z) => primaryNoise.GetNoise2D(x, z),
+            (x, z) => detailNoise.GetNoise2D(x, z),
+            _maxHillHeight
+        );
+
+        int chunksX = Mathf.CeilToInt((float)_mapWidth / _chunkSize);
+        int chunksZ = Mathf.CeilToInt((float)_mapHeight / _chunkSize);
+        bool createColliders = !Engine.IsEditorHint();
+
+        for (int cz = 0; cz < chunksZ; cz++)
+        {
+            for (int cx = 0; cx < chunksX; cx++)
+            {
+                int startX = cx * _chunkSize;
+                int startZ = cz * _chunkSize;
+
+                ArrayMesh mesh = TerrainMeshBuilder.BuildChunkMesh(Grid, startX, startZ, _chunkSize);
+
+                var meshInstance = new MeshInstance3D
+                {
+                    Name = $"TerrainChunk_{cx}_{cz}",
+                    Mesh = mesh,
+                    MaterialOverride = _worldMaterial
+                };
+
+                if (createColliders)
+                {
+                    var body = new StaticBody3D { Name = "ColliderBody" };
+                    var shape = new CollisionShape3D { Shape = mesh.CreateTrimeshShape() };
+                    body.AddChild(shape);
+                    meshInstance.AddChild(body);
+                }
+
+                AddChild(meshInstance);
+            }
+        }
+    }
+
+    private static ShaderMaterial CreateDefaultMaterial()
+    {
+        var shader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader");
+        return new ShaderMaterial { Shader = shader };
+    }
+}
