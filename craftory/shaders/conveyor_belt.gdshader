@@ -28,7 +28,7 @@ void fragment() {
 
 	if (v_uv.x >= 0.0) {
 		float u = v_uv.x;
-		float v = fract(v_uv.y * chevron_repeat + TIME * belt_speed);
+		float v = fract(v_uv.y * chevron_repeat - TIME * belt_speed);
 
 		float rib = step(0.85, fract(v * 3.0));
 		col = mix(track_color, stripe_color, rib * 0.45);

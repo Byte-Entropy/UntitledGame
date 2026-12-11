@@ -10,7 +10,9 @@ public partial class BuildController : Node3D
 {
     [Export] public NodePath? PlayerPath { get; set; }
     [Export] public NodePath? TerrainPath { get; set; }
-    [Export] public float BuildReach { get; set; } = 22.0f;
+    [Export] public float BuildReach { get; set; } = 24.0f;
+
+    private const float BeltGroundClearance = 0.72f;
 
     private PlayerController? _player;
     private WorldTerrainView? _terrain;
@@ -18,6 +20,7 @@ public partial class BuildController : Node3D
     private ShaderMaterial _floorMaterial = null!;
     private ShaderMaterial _wallMaterial = null!;
     private ShaderMaterial _beltMaterial = null!;
+    private ShaderMaterial _leverMaterial = null!;
     private StandardMaterial3D _ghostValidMaterial = null!;
     private StandardMaterial3D _ghostInvalidMaterial = null!;
     private StandardMaterial3D _guideLineMaterial = null!;
@@ -29,6 +32,9 @@ public partial class BuildController : Node3D
     private readonly List<MeshInstance3D> _ghostPool = new();
     private readonly Dictionary<int, (PlacedStructure data, Node3D node)> _placed = new();
     private readonly Dictionary<StructureType, ArrayMesh> _meshCache = new();
+    private ArrayMesh _beltCornerLeftMesh = null!;
+    private ArrayMesh _beltCornerRightMesh = null!;
+    private ArrayMesh _redLeverMesh = null!;
     private readonly List<PlacementCandidate> _currentPreview = new();
 
     private int _nextId = 1;
@@ -42,6 +48,7 @@ public partial class BuildController : Node3D
 
     public event Action<StructureType>? StructureChanged;
     public event Action<BuildMode>? BuildModeChanged;
+    public event Action<string>? ActionToast;
 
     public StructureType SelectedType => _selectedType;
     public BuildMode CurrentBuildMode => _buildMode;
@@ -57,6 +64,8 @@ public partial class BuildController : Node3D
         public int GridZ;
         public float BaseY;
         public int YawSteps;
+        public int BeltTurn;
+        public float SlopePitch;
         public bool Valid;
     }
 
@@ -68,6 +77,7 @@ public partial class BuildController : Node3D
             if (_player != null)
             {
                 _player.EquipmentChanged += (_, _) => CancelAnchor();
+                _player.BeltLeverPulled += ReverseConnectedBeltNetwork;
             }
         }
 
@@ -87,6 +97,13 @@ public partial class BuildController : Node3D
 
         var beltShader = GD.Load<Shader>("res://shaders/conveyor_belt.gdshader");
         _beltMaterial = new ShaderMaterial { Shader = beltShader };
+
+        var worldShader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader");
+        _leverMaterial = new ShaderMaterial { Shader = worldShader };
+
+        _beltCornerLeftMesh = StructureMeshFactory.BuildBeltCornerMesh(turnRight: false);
+        _beltCornerRightMesh = StructureMeshFactory.BuildBeltCornerMesh(turnRight: true);
+        _redLeverMesh = StructureMeshFactory.BuildRedLeverMesh();
 
         _ghostValidMaterial = new StandardMaterial3D
         {
@@ -118,20 +135,48 @@ public partial class BuildController : Node3D
         BuildAlignmentGuides();
     }
 
+    public static bool IsModeSupported(StructureType type, BuildMode mode)
+    {
+        if (mode == BuildMode.Grid && (type == StructureType.Stairs || type == StructureType.Wall))
+        {
+            return false;
+        }
+        if (mode == BuildMode.Vertical && type != StructureType.Wall && type != StructureType.Floor)
+        {
+            return false;
+        }
+        return true;
+    }
+
     public void SelectStructure(StructureType type)
     {
         if (_selectedType == type) return;
         _selectedType = type;
         CancelAnchor();
+
+        if (!IsModeSupported(_selectedType, _buildMode))
+        {
+            _buildMode = BuildMode.Single;
+            BuildModeChanged?.Invoke(_buildMode);
+        }
+
         StructureChanged?.Invoke(_selectedType);
     }
 
     private void CycleBuildMode()
     {
-        int next = ((int)_buildMode + 1) % 5;
-        _buildMode = (BuildMode)next;
-        CancelAnchor();
-        BuildModeChanged?.Invoke(_buildMode);
+        int current = (int)_buildMode;
+        for (int i = 1; i <= 5; i++)
+        {
+            BuildMode candidate = (BuildMode)((current + i) % 5);
+            if (IsModeSupported(_selectedType, candidate))
+            {
+                _buildMode = candidate;
+                CancelAnchor();
+                BuildModeChanged?.Invoke(_buildMode);
+                return;
+            }
+        }
     }
 
     private void CancelAnchor()
@@ -156,6 +201,8 @@ public partial class BuildController : Node3D
         }
         else if (@event is InputEventMouseButton mb && mb.Pressed)
         {
+            if (_player != null && _player.HoveredBeltLeverId > 0) return;
+
             if (mb.ButtonIndex == MouseButton.Left)
             {
                 HandlePrimaryClick();
@@ -197,6 +244,7 @@ public partial class BuildController : Node3D
             if (c.Valid)
             {
                 SpawnStructure(c);
+                if (_selectedType == StructureType.Belt) RefreshBeltLevers();
             }
             return;
         }
@@ -210,14 +258,21 @@ public partial class BuildController : Node3D
             return;
         }
 
+        bool placedAnyBelt = false;
         foreach (PlacementCandidate c in _currentPreview)
         {
             if (c.Valid)
             {
                 SpawnStructure(c);
+                if (_selectedType == StructureType.Belt) placedAnyBelt = true;
             }
         }
         _anchorActive = false;
+
+        if (placedAnyBelt)
+        {
+            RefreshBeltLevers();
+        }
     }
 
     private void UpdatePlacementPreview()
@@ -229,7 +284,30 @@ public partial class BuildController : Node3D
         bool gridless = Input.IsKeyPressed(Key.Alt);
 
         Vector3 origin = cam.GlobalPosition;
-        Vector3 end = origin - cam.GlobalTransform.Basis.Z * BuildReach;
+        Vector3 forward = -cam.GlobalTransform.Basis.Z;
+
+        if (_anchorActive && _buildMode == BuildMode.Vertical && !gridless)
+        {
+            float targetY = IntersectVerticalAnchorPlaneY(origin, forward, _anchorPoint.WorldPos);
+            var endCand = new PlacementCandidate
+            {
+                WorldPos = new Vector3(_anchorPoint.WorldPos.X, targetY, _anchorPoint.WorldPos.Z),
+                GridX = _anchorPoint.GridX,
+                GridZ = _anchorPoint.GridZ,
+                BaseY = targetY,
+                YawSteps = _anchorPoint.YawSteps,
+                Valid = true
+            };
+
+            _currentPreview.Clear();
+            BuildMultiPreview(grid, _anchorPoint, endCand);
+            RenderPreviewGhosts();
+            _guidesRoot.Visible = hardSnap;
+            if (hardSnap && _currentPreview.Count > 0) _guidesRoot.Position = _currentPreview[^1].WorldPos;
+            return;
+        }
+
+        Vector3 end = origin + forward * BuildReach;
         var query = PhysicsRayQueryParameters3D.Create(origin, end);
         query.Exclude = new Godot.Collections.Array<Rid> { _player.GetRid() };
 
@@ -283,6 +361,20 @@ public partial class BuildController : Node3D
         }
     }
 
+    private static float IntersectVerticalAnchorPlaneY(Vector3 rayOrigin, Vector3 rayDir, Vector3 anchorPos)
+    {
+        Vector3 toAnchor = anchorPos - rayOrigin;
+        Vector3 horiz = new(toAnchor.X, 0.0f, toAnchor.Z);
+        float horizDist = horiz.Length();
+        Vector3 rayHoriz = new(rayDir.X, 0.0f, rayDir.Z);
+        float rayHorizLen = rayHoriz.Length();
+
+        if (rayHorizLen < 0.05f) return anchorPos.Y + 6.0f;
+
+        float t = horizDist / rayHorizLen;
+        return rayOrigin.Y + rayDir.Y * t;
+    }
+
     private PlacementCandidate ComputeSingleCandidate(
         WorldGrid grid,
         Vector3 hitPos,
@@ -316,8 +408,7 @@ public partial class BuildController : Node3D
             if (hitStruct != null && hitStruct.Type == StructureType.Floor)
             {
                 Vector3 structCenter = new((hitStruct.GridX + 0.5f) * grid.TileSize, hitStruct.BaseY, (hitStruct.GridZ + 0.5f) * grid.TileSize);
-                Vector3 local = hitPos - structCenter;
-                (int ox, int oz) = PickEdgeOffset(local, hitNormal);
+                (int ox, int oz) = PickEdgeOffset(hitPos - structCenter, hitNormal);
                 gx = hitStruct.GridX + ox;
                 gz = hitStruct.GridZ + oz;
                 baseY = hitStruct.BaseY;
@@ -403,7 +494,7 @@ public partial class BuildController : Node3D
                 (int ox, int oz) = PickEdgeOffset(hitPos - structCenter, hitNormal);
                 gx = hitStruct.GridX + ox;
                 gz = hitStruct.GridZ + oz;
-                baseY = hitStruct.BaseY;
+                baseY = ComputeBeltTerrainAdaptedY(grid, gx, gz);
                 yaw = OffsetToYaw(ox, oz, _yawSteps);
             }
             else if (hitStruct != null && (hitStruct.Type == StructureType.Floor || hitStruct.Type == StructureType.Roof))
@@ -411,14 +502,12 @@ public partial class BuildController : Node3D
                 gx = hitStruct.GridX;
                 gz = hitStruct.GridZ;
                 float thick = hitStruct.Type == StructureType.Floor ? StructureMeshFactory.FloorThickness : StructureMeshFactory.RoofThickness;
-                baseY = hitStruct.BaseY + thick;
+                baseY = hitStruct.BaseY + thick + 0.28f;
             }
             else
             {
                 (gx, gz) = grid.WorldToGrid(hitPos.X, hitPos.Z);
-                float wx = (gx + 0.5f) * grid.TileSize;
-                float wz = (gz + 0.5f) * grid.TileSize;
-                baseY = Mathf.Round(grid.SampleHeightAtWorld(wx, wz) * 4.0f) / 4.0f;
+                baseY = ComputeBeltTerrainAdaptedY(grid, gx, gz);
             }
         }
 
@@ -434,6 +523,27 @@ public partial class BuildController : Node3D
             YawSteps = yaw,
             Valid = inBounds && validRule && !occupied
         };
+    }
+
+    private float ComputeBeltTerrainAdaptedY(WorldGrid grid, int gx, int gz)
+    {
+        if (!grid.InBounds(gx, gz)) return 0.0f;
+
+        float wx = (gx + 0.5f) * grid.TileSize;
+        float wz = (gz + 0.5f) * grid.TileSize;
+        float groundY = grid.SampleHeightAtWorld(wx, wz) + BeltGroundClearance;
+
+        foreach (var entry in _placed.Values)
+        {
+            PlacedStructure s = entry.data;
+            if ((s.Type == StructureType.Floor || s.Type == StructureType.Roof) && s.GridX == gx && s.GridZ == gz)
+            {
+                float deckY = s.BaseY + (s.Type == StructureType.Floor ? StructureMeshFactory.FloorThickness : StructureMeshFactory.RoofThickness) + 0.28f;
+                if (deckY > groundY) groundY = deckY;
+            }
+        }
+
+        return groundY;
     }
 
     private void BuildMultiPreview(WorldGrid grid, PlacementCandidate start, PlacementCandidate end)
@@ -459,25 +569,41 @@ public partial class BuildController : Node3D
                 stepZ = dz >= 0 ? 1 : -1;
             }
 
-            int yaw = _selectedType == StructureType.Belt ? OffsetToYaw(stepX, stepZ, start.YawSteps) : start.YawSteps;
-            for (int i = 0; i <= steps; i++)
+            if (_selectedType == StructureType.Belt)
             {
-                AddGridCandidate(grid, start.GridX + stepX * i, start.GridZ + stepZ * i, start.BaseY, yaw);
+                int yaw = OffsetToYaw(stepX, stepZ, start.YawSteps);
+                var pts = new List<(int gx, int gz, int yaw, int turn)>();
+                for (int i = 0; i <= steps; i++)
+                {
+                    pts.Add((start.GridX + stepX * i, start.GridZ + stepZ * i, yaw, 0));
+                }
+                AddTerrainAdaptedBeltChain(grid, pts);
+            }
+            else
+            {
+                for (int i = 0; i <= steps; i++)
+                {
+                    AddGridCandidate(grid, start.GridX + stepX * i, start.GridZ + stepZ * i, start.BaseY, start.YawSteps, 0, 0f);
+                }
             }
         }
         else if (_buildMode == BuildMode.Vertical)
         {
-            float stepH = _selectedType == StructureType.Wall || _selectedType == StructureType.Stairs
+            if (_selectedType != StructureType.Wall && _selectedType != StructureType.Floor) return;
+
+            float stepH = _selectedType == StructureType.Wall
                 ? StructureMeshFactory.WallHeight
-                : StructureMeshFactory.FloorThickness;
+                : StructureMeshFactory.WallHeight;
             int count = Mathf.Clamp(Mathf.RoundToInt((end.BaseY - start.BaseY) / stepH), 0, 10);
             for (int i = 0; i <= count; i++)
             {
-                AddGridCandidate(grid, start.GridX, start.GridZ, start.BaseY + i * stepH, start.YawSteps);
+                AddGridCandidate(grid, start.GridX, start.GridZ, start.BaseY + i * stepH, start.YawSteps, 0, 0f);
             }
         }
         else if (_buildMode == BuildMode.Grid)
         {
+            if (_selectedType == StructureType.Stairs || _selectedType == StructureType.Wall) return;
+
             int minX = Mathf.Min(start.GridX, end.GridX);
             int maxX = Mathf.Min(Mathf.Max(start.GridX, end.GridX), minX + 9);
             int minZ = Mathf.Min(start.GridZ, end.GridZ);
@@ -487,7 +613,8 @@ public partial class BuildController : Node3D
             {
                 for (int x = minX; x <= maxX; x++)
                 {
-                    AddGridCandidate(grid, x, z, start.BaseY, start.YawSteps);
+                    float y = _selectedType == StructureType.Belt ? ComputeBeltTerrainAdaptedY(grid, x, z) : start.BaseY;
+                    AddGridCandidate(grid, x, z, y, start.YawSteps, 0, 0f);
                 }
             }
         }
@@ -504,21 +631,78 @@ public partial class BuildController : Node3D
             int xYaw = _selectedType == StructureType.Belt ? OffsetToYaw(sx, 0, start.YawSteps) : start.YawSteps;
             int zYaw = _selectedType == StructureType.Belt ? OffsetToYaw(0, sz, start.YawSteps) : start.YawSteps;
 
-            while (cx != tx)
+            bool hasX = cx != tx;
+            bool hasZ = cz != tz;
+
+            if (_selectedType == StructureType.Belt)
             {
-                AddGridCandidate(grid, cx, cz, start.BaseY, xYaw);
-                cx += sx;
+                var pts = new List<(int gx, int gz, int yaw, int turn)>();
+                while (cx != tx)
+                {
+                    pts.Add((cx, cz, xYaw, 0));
+                    cx += sx;
+                }
+
+                int cornerTurn = 0;
+                int cornerYaw = zYaw;
+                if (hasX && hasZ)
+                {
+                    cornerYaw = xYaw;
+                    int diff = (zYaw - xYaw + 4) % 4;
+                    cornerTurn = diff == 3 ? 1 : -1;
+                }
+
+                pts.Add((cx, cz, cornerYaw, cornerTurn));
+
+                while (cz != tz)
+                {
+                    cz += sz;
+                    pts.Add((cx, cz, zYaw, 0));
+                }
+
+                AddTerrainAdaptedBeltChain(grid, pts);
             }
-            while (cz != tz)
+            else
             {
-                AddGridCandidate(grid, cx, cz, start.BaseY, zYaw);
-                cz += sz;
+                while (cx != tx)
+                {
+                    AddGridCandidate(grid, cx, cz, start.BaseY, xYaw, 0, 0f);
+                    cx += sx;
+                }
+                while (cz != tz)
+                {
+                    AddGridCandidate(grid, cx, cz, start.BaseY, zYaw, 0, 0f);
+                    cz += sz;
+                }
+                AddGridCandidate(grid, cx, cz, start.BaseY, zYaw, 0, 0f);
             }
-            AddGridCandidate(grid, cx, cz, start.BaseY, zYaw);
         }
     }
 
-    private void AddGridCandidate(WorldGrid grid, int gx, int gz, float baseY, int yaw)
+    private void AddTerrainAdaptedBeltChain(WorldGrid grid, List<(int gx, int gz, int yaw, int turn)> pts)
+    {
+        float[] ys = new float[pts.Count];
+        for (int i = 0; i < pts.Count; i++)
+        {
+            ys[i] = ComputeBeltTerrainAdaptedY(grid, pts[i].gx, pts[i].gz);
+        }
+
+        for (int i = 0; i < pts.Count; i++)
+        {
+            float pitch = 0.0f;
+            if (pts[i].turn == 0 && pts.Count > 1)
+            {
+                float yPrev = i > 0 ? ys[i - 1] : ys[i];
+                float yNext = i < pts.Count - 1 ? ys[i + 1] : ys[i];
+                float dy = (yNext - yPrev) * (i > 0 && i < pts.Count - 1 ? 0.5f : 1.0f);
+                pitch = Mathf.Clamp(Mathf.Atan2(dy, grid.TileSize), -0.45f, 0.45f);
+            }
+
+            AddGridCandidate(grid, pts[i].gx, pts[i].gz, ys[i], pts[i].yaw, pts[i].turn, pitch);
+        }
+    }
+
+    private void AddGridCandidate(WorldGrid grid, int gx, int gz, float baseY, int yaw, int beltTurn, float slopePitch)
     {
         bool inBounds = grid.InBounds(gx, gz);
         bool occupied = inBounds && IsOccupied(_selectedType, gx, gz, baseY, yaw);
@@ -529,6 +713,8 @@ public partial class BuildController : Node3D
             GridZ = gz,
             BaseY = baseY,
             YawSteps = yaw,
+            BeltTurn = beltTurn,
+            SlopePitch = slopePitch,
             Valid = inBounds && !occupied
         });
     }
@@ -563,9 +749,17 @@ public partial class BuildController : Node3D
         return fallback;
     }
 
+    private static (int dx, int dz) YawToOffset(int yaw) => ((yaw % 4 + 4) % 4) switch
+    {
+        0 => (0, -1),
+        1 => (-1, 0),
+        2 => (0, 1),
+        3 => (1, 0),
+        _ => (0, -1)
+    };
+
     private void RenderPreviewGhosts()
     {
-        ArrayMesh mesh = GetCachedMesh(_selectedType);
         while (_ghostPool.Count < _currentPreview.Count)
         {
             var g = new MeshInstance3D
@@ -581,9 +775,9 @@ public partial class BuildController : Node3D
             if (i < _currentPreview.Count)
             {
                 PlacementCandidate c = _currentPreview[i];
-                _ghostPool[i].Mesh = mesh;
+                _ghostPool[i].Mesh = GetMeshForCandidate(_selectedType, c.BeltTurn);
                 _ghostPool[i].Position = c.WorldPos;
-                _ghostPool[i].Rotation = new Vector3(0.0f, c.YawSteps * Mathf.Pi * 0.5f, 0.0f);
+                _ghostPool[i].Rotation = new Vector3(c.SlopePitch, c.YawSteps * Mathf.Pi * 0.5f, 0.0f);
                 _ghostPool[i].MaterialOverride = c.Valid ? _ghostValidMaterial : _ghostInvalidMaterial;
                 _ghostPool[i].Visible = true;
             }
@@ -592,6 +786,16 @@ public partial class BuildController : Node3D
                 _ghostPool[i].Visible = false;
             }
         }
+    }
+
+    private ArrayMesh GetMeshForCandidate(StructureType type, int beltTurn)
+    {
+        if (type == StructureType.Belt)
+        {
+            if (beltTurn > 0) return _beltCornerRightMesh;
+            if (beltTurn < 0) return _beltCornerLeftMesh;
+        }
+        return GetCachedMesh(type);
     }
 
     private void HideAllGhosts()
@@ -629,7 +833,7 @@ public partial class BuildController : Node3D
         {
             PlacedStructure s = entry.data;
             if (s.Type != type || s.GridX != gx || s.GridZ != gz) continue;
-            if (Mathf.Abs(s.BaseY - baseY) > 0.2f) continue;
+            if (Mathf.Abs(s.BaseY - baseY) > 0.25f) continue;
             if (type == StructureType.Wall && s.YawSteps != yaw) continue;
             return true;
         }
@@ -638,13 +842,19 @@ public partial class BuildController : Node3D
 
     private void SpawnStructure(PlacementCandidate c)
     {
-        var data = new PlacedStructure(_nextId++, _selectedType, c.GridX, c.GridZ, c.BaseY, c.YawSteps);
+        var data = new PlacedStructure(_nextId++, _selectedType, c.GridX, c.GridZ, c.BaseY, c.YawSteps, c.BeltTurn, c.SlopePitch);
+        Node3D root = BuildStructureNode(data, c.WorldPos);
+        _structuresRoot.AddChild(root);
+        _placed[data.Id] = (data, root);
+    }
 
+    private Node3D BuildStructureNode(PlacedStructure data, Vector3 worldPos)
+    {
         var root = new Node3D
         {
             Name = $"Structure_{data.Id}_{data.Type}",
-            Position = c.WorldPos,
-            Rotation = new Vector3(0.0f, data.YawSteps * Mathf.Pi * 0.5f, 0.0f)
+            Position = worldPos,
+            Rotation = new Vector3(data.SlopePitch, data.YawSteps * Mathf.Pi * 0.5f, 0.0f)
         };
 
         Material mat = data.Type switch
@@ -657,7 +867,7 @@ public partial class BuildController : Node3D
         var meshInst = new MeshInstance3D
         {
             Name = "Mesh",
-            Mesh = GetCachedMesh(data.Type),
+            Mesh = GetMeshForCandidate(data.Type, data.BeltTurn),
             MaterialOverride = mat
         };
         root.AddChild(meshInst);
@@ -668,8 +878,25 @@ public partial class BuildController : Node3D
 
         if (data.Type == StructureType.Belt)
         {
-            Vector3 beltForward = -root.Basis.Z;
-            body.SetMeta("belt_dir", beltForward);
+            Vector3 beltDir = ComputeBeltPushDir(data);
+            body.SetMeta("belt_dir", beltDir);
+
+            if (_terrain?.Grid != null)
+            {
+                float groundY = _terrain.Grid.SampleHeightAtWorld(worldPos.X, worldPos.Z);
+                float postH = worldPos.Y - groundY;
+                if (postH > 0.12f)
+                {
+                    var post = new MeshInstance3D
+                    {
+                        Name = "SupportPost",
+                        Mesh = StructureMeshFactory.BuildBeltPostMesh(postH + 0.25f),
+                        MaterialOverride = _floorMaterial,
+                        Rotation = new Vector3(-data.SlopePitch, 0.0f, 0.0f)
+                    };
+                    root.AddChild(post);
+                }
+            }
         }
 
         var shape = new CollisionShape3D
@@ -680,8 +907,125 @@ public partial class BuildController : Node3D
         body.AddChild(shape);
         root.AddChild(body);
 
-        _structuresRoot.AddChild(root);
-        _placed[data.Id] = (data, root);
+        return root;
+    }
+
+    private static Vector3 ComputeBeltPushDir(PlacedStructure belt)
+    {
+        int outYaw = belt.BeltTurn == 0
+            ? belt.YawSteps
+            : (belt.YawSteps + (belt.BeltTurn > 0 ? 3 : 1)) % 4;
+        var (dx, dz) = YawToOffset(outYaw);
+        return new Vector3(dx, 0.0f, dz).Normalized();
+    }
+
+    private void RefreshBeltLevers()
+    {
+        var belts = new List<(PlacedStructure data, Node3D node)>();
+        foreach (var entry in _placed.Values)
+        {
+            if (entry.data.Type == StructureType.Belt)
+            {
+                belts.Add(entry);
+            }
+        }
+
+        foreach (var (data, node) in belts)
+        {
+            Node? existing = node.GetNodeOrNull("ReverseLever");
+            existing?.QueueFree();
+
+            int neighborCount = 0;
+            foreach (var (other, _) in belts)
+            {
+                if (other.Id == data.Id) continue;
+                int dist = Mathf.Abs(other.GridX - data.GridX) + Mathf.Abs(other.GridZ - data.GridZ);
+                if (dist == 1) neighborCount++;
+            }
+
+            if (neighborCount <= 1)
+            {
+                var leverRoot = new Node3D
+                {
+                    Name = "ReverseLever",
+                    Position = new Vector3(0.84f, 0.08f, 0.0f)
+                };
+
+                var leverMesh = new MeshInstance3D
+                {
+                    Mesh = _redLeverMesh,
+                    MaterialOverride = _leverMaterial
+                };
+                leverRoot.AddChild(leverMesh);
+
+                var leverBody = new StaticBody3D { Name = "LeverCollider" };
+                leverBody.SetMeta("belt_lever_id", data.Id);
+                leverBody.AddChild(new CollisionShape3D
+                {
+                    Position = new Vector3(0.0f, 0.25f, 0.0f),
+                    Shape = new BoxShape3D { Size = new Vector3(0.45f, 0.65f, 0.45f) }
+                });
+                leverRoot.AddChild(leverBody);
+
+                node.AddChild(leverRoot);
+            }
+        }
+    }
+
+    private void ReverseConnectedBeltNetwork(int startBeltId)
+    {
+        if (!_placed.TryGetValue(startBeltId, out var startEntry) || startEntry.data.Type != StructureType.Belt)
+        {
+            return;
+        }
+
+        var visited = new HashSet<int>();
+        var queue = new Queue<int>();
+        visited.Add(startBeltId);
+        queue.Enqueue(startBeltId);
+
+        while (queue.Count > 0)
+        {
+            int curId = queue.Dequeue();
+            PlacedStructure cur = _placed[curId].data;
+
+            foreach (var entry in _placed.Values)
+            {
+                if (entry.data.Type != StructureType.Belt || visited.Contains(entry.data.Id)) continue;
+                int dist = Mathf.Abs(entry.data.GridX - cur.GridX) + Mathf.Abs(entry.data.GridZ - cur.GridZ);
+                if (dist == 1)
+                {
+                    visited.Add(entry.data.Id);
+                    queue.Enqueue(entry.data.Id);
+                }
+            }
+        }
+
+        foreach (int id in visited)
+        {
+            var (data, oldNode) = _placed[id];
+            Vector3 pos = oldNode.Position;
+
+            if (data.BeltTurn == 0)
+            {
+                data.YawSteps = (data.YawSteps + 2) % 4;
+                data.SlopePitch = -data.SlopePitch;
+            }
+            else
+            {
+                int oldOutYaw = (data.YawSteps + (data.BeltTurn > 0 ? 3 : 1)) % 4;
+                data.YawSteps = (oldOutYaw + 2) % 4;
+                data.BeltTurn = -data.BeltTurn;
+            }
+
+            oldNode.QueueFree();
+            Node3D rebuilt = BuildStructureNode(data, pos);
+            _structuresRoot.AddChild(rebuilt);
+            _placed[id] = (data, rebuilt);
+        }
+
+        RefreshBeltLevers();
+        ActionToast?.Invoke($"Reversed belt line ({visited.Count} segments)");
     }
 
     private void TryRemoveHovered()
@@ -689,9 +1033,15 @@ public partial class BuildController : Node3D
         if (_hoveredStructureId <= 0) return;
         if (!_placed.TryGetValue(_hoveredStructureId, out var entry)) return;
 
+        bool wasBelt = entry.data.Type == StructureType.Belt;
         entry.node.QueueFree();
         _placed.Remove(_hoveredStructureId);
         _hoveredStructureId = -1;
+
+        if (wasBelt)
+        {
+            RefreshBeltLevers();
+        }
     }
 
     private ArrayMesh GetCachedMesh(StructureType type)

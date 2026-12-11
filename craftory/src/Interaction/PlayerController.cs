@@ -22,8 +22,8 @@ public partial class PlayerController : CharacterBody3D
     [Export] public float FallRespawnY { get; set; } = -20.0f;
     [Export] public float WalkStepDistance { get; set; } = 2.1f;
     [Export] public float SprintStepDistance { get; set; } = 2.75f;
-    [Export] public float MaxStepHeight { get; set; } = 0.52f;
-    [Export] public float BeltCarrySpeed { get; set; } = 4.5f;
+    [Export] public float MaxStepHeight { get; set; } = 0.85f;
+    [Export] public float BeltCarrySpeed { get; set; } = 5.2f;
 
     [Export] public float SlideMinSpeed { get; set; } = 6.8f;
     [Export] public float SlideStopSpeed { get; set; } = 4.8f;
@@ -92,6 +92,7 @@ public partial class PlayerController : CharacterBody3D
 
     public event Action<OreType, int, int>? DepositMined;
     public event Action<int, ToolType>? EquipmentChanged;
+    public event Action<int>? BeltLeverPulled;
 
     public float Health { get; private set; } = 100.0f;
     public float Stamina { get; private set; } = 100.0f;
@@ -101,6 +102,7 @@ public partial class PlayerController : CharacterBody3D
     public TerrainBiome CurrentBiome { get; private set; } = TerrainBiome.Plains;
     public Vector3? LookHitPosition { get; private set; }
     public MineralDeposit? HoveredDeposit { get; private set; }
+    public int HoveredBeltLeverId { get; private set; } = -1;
     public IReadOnlyDictionary<OreType, int> Inventory => _inventory;
     public IReadOnlyList<ToolType> Hotbar => _hotbar;
     public int SelectedSlot => _selectedSlot;
@@ -122,6 +124,10 @@ public partial class PlayerController : CharacterBody3D
         _hotbar[0] = ToolType.Chisel;
         _hotbar[1] = ToolType.Mallet;
         _selectedSlot = 0;
+
+        FloorMaxAngle = Mathf.DegToRad(58.0f);
+        FloorStopOnSlope = true;
+        FloorSnapLength = 0.35f;
 
         EnsureCollider();
         BuildCameraRig();
@@ -199,6 +205,10 @@ public partial class PlayerController : CharacterBody3D
                 if (Input.MouseMode != Input.MouseModeEnum.Captured)
                 {
                     Input.MouseMode = Input.MouseModeEnum.Captured;
+                }
+                else if (HoveredBeltLeverId > 0)
+                {
+                    BeltLeverPulled?.Invoke(HoveredBeltLeverId);
                 }
                 else
                 {
@@ -469,20 +479,18 @@ public partial class PlayerController : CharacterBody3D
 
     private Vector3 GetFloorBeltPush()
     {
-        if (!IsOnFloor()) return Vector3.Zero;
+        Vector3 origin = GlobalPosition + Vector3.Up * 0.25f;
+        Vector3 end = GlobalPosition + Vector3.Down * 0.45f;
+        var query = PhysicsRayQueryParameters3D.Create(origin, end);
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
 
-        int count = GetSlideCollisionCount();
-        for (int i = 0; i < count; i++)
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node node && node.HasMeta("belt_dir"))
         {
-            var col = GetSlideCollision(i);
-            if (col.GetNormal().Y < 0.6f) continue;
-
-            if (col.GetCollider() is Node node && node.HasMeta("belt_dir"))
-            {
-                Vector3 dir = node.GetMeta("belt_dir").AsVector3();
-                return dir * BeltCarrySpeed;
-            }
+            Vector3 dir = node.GetMeta("belt_dir").AsVector3();
+            return dir * BeltCarrySpeed;
         }
+
         return Vector3.Zero;
     }
 
@@ -566,16 +574,24 @@ public partial class PlayerController : CharacterBody3D
         LookHitPosition = hit.Count > 0 ? hit["position"].AsVector3() : null;
 
         HoveredDeposit = null;
-        if (hit.Count > 0 && _terrain?.Grid != null)
+        HoveredBeltLeverId = -1;
+        if (hit.Count > 0)
         {
             Vector3 hitPos = hit["position"].AsVector3();
             if (hitPos.DistanceTo(GlobalPosition + Vector3.Up * 1.0f) <= MineReach)
             {
                 var colliderObj = hit["collider"].AsGodotObject();
-                if (colliderObj is Node colNode && colNode.HasMeta("deposit_id"))
+                if (colliderObj is Node colNode)
                 {
-                    int depositId = colNode.GetMeta("deposit_id").AsInt32();
-                    HoveredDeposit = _terrain.Grid.GetDepositById(depositId);
+                    if (colNode.HasMeta("belt_lever_id"))
+                    {
+                        HoveredBeltLeverId = colNode.GetMeta("belt_lever_id").AsInt32();
+                    }
+                    else if (_terrain?.Grid != null && colNode.HasMeta("deposit_id"))
+                    {
+                        int depositId = colNode.GetMeta("deposit_id").AsInt32();
+                        HoveredDeposit = _terrain.Grid.GetDepositById(depositId);
+                    }
                 }
             }
         }

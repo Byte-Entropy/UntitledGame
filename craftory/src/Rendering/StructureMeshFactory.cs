@@ -124,6 +124,88 @@ public static class StructureMeshFactory
         return st.Commit();
     }
 
+    public static ArrayMesh BuildBeltCornerMesh(bool turnRight)
+    {
+        var st = BeginMesh();
+        Color chassis = new(0.46f, 0.50f, 0.54f);
+        Color rail = new(0.60f, 0.64f, 0.68f);
+
+        const int segs = 6;
+        float half = CellSize * 0.5f;
+        float rCenter = half;
+        float rTrackIn = rCenter - 0.52f;
+        float rTrackOut = rCenter + 0.52f;
+        float rRailIn = rCenter - 0.59f;
+        float rRailOut = rCenter + 0.59f;
+
+        Vector3 pivot = turnRight ? new Vector3(half, 0.0f, half) : new Vector3(-half, 0.0f, half);
+
+        for (int i = 0; i < segs; i++)
+        {
+            float t0 = i / (float)segs;
+            float t1 = (i + 1) / (float)segs;
+
+            float a0 = turnRight ? Mathf.Pi + t0 * (Mathf.Pi * 0.5f) : -t0 * (Mathf.Pi * 0.5f);
+            float a1 = turnRight ? Mathf.Pi + t1 * (Mathf.Pi * 0.5f) : -t1 * (Mathf.Pi * 0.5f);
+
+            Vector3 dir0 = new(Mathf.Cos(a0), 0.0f, Mathf.Sin(a0));
+            Vector3 dir1 = new(Mathf.Cos(a1), 0.0f, Mathf.Sin(a1));
+
+            Vector3 pIn0 = pivot + dir0 * rTrackIn + Vector3.Up * 0.19f;
+            Vector3 pOut0 = pivot + dir0 * rTrackOut + Vector3.Up * 0.19f;
+            Vector3 pIn1 = pivot + dir1 * rTrackIn + Vector3.Up * 0.19f;
+            Vector3 pOut1 = pivot + dir1 * rTrackOut + Vector3.Up * 0.19f;
+
+            if (turnRight)
+            {
+                AddUvQuad(st, pOut0, pOut1, pIn1, pIn0, new Vector2(0f, t0), new Vector2(0f, t1), new Vector2(1f, t1), new Vector2(1f, t0), Colors.White);
+            }
+            else
+            {
+                AddUvQuad(st, pIn0, pIn1, pOut1, pOut0, new Vector2(0f, t0), new Vector2(0f, t1), new Vector2(1f, t1), new Vector2(1f, t0), Colors.White);
+            }
+
+            Vector3 midDir = (dir0 + dir1).Normalized();
+            Vector3 midChassis = pivot + midDir * rCenter + Vector3.Up * 0.08f;
+            AddBox(st, midChassis, new Vector3(0.95f, 0.14f, 0.58f), chassis);
+
+            Vector3 railInPos = pivot + midDir * rRailIn + Vector3.Up * 0.17f;
+            Vector3 railOutPos = pivot + midDir * rRailOut + Vector3.Up * 0.17f;
+            AddBox(st, railInPos, new Vector3(0.14f, 0.16f, 0.36f), rail);
+            AddBox(st, railOutPos, new Vector3(0.14f, 0.16f, 0.48f), rail);
+        }
+
+        return st.Commit();
+    }
+
+    public static ArrayMesh BuildBeltPostMesh(float postHeight)
+    {
+        var st = BeginMesh();
+        Color postMetal = new(0.38f, 0.41f, 0.44f);
+        Color footMetal = new(0.28f, 0.30f, 0.33f);
+
+        float h = Mathf.Max(0.2f, postHeight);
+        AddBox(st, new Vector3(-0.45f, -h * 0.5f, 0.0f), new Vector3(0.14f, h, 0.14f), postMetal);
+        AddBox(st, new Vector3(0.45f, -h * 0.5f, 0.0f), new Vector3(0.14f, h, 0.14f), postMetal);
+        AddBox(st, new Vector3(0.0f, -h + 0.08f, 0.0f), new Vector3(1.16f, 0.16f, 0.32f), footMetal);
+
+        return st.Commit();
+    }
+
+    public static ArrayMesh BuildRedLeverMesh()
+    {
+        var st = BeginMesh();
+        Color boxDark = new(0.22f, 0.24f, 0.26f);
+        Color leverRed = new(0.86f, 0.16f, 0.14f);
+        Color knobRed = new(0.96f, 0.28f, 0.22f);
+
+        AddBox(st, new Vector3(0.0f, 0.12f, 0.0f), new Vector3(0.22f, 0.24f, 0.28f), boxDark);
+        AddBox(st, new Vector3(0.0f, 0.34f, -0.05f), new Vector3(0.06f, 0.32f, 0.06f), leverRed);
+        AddBox(st, new Vector3(0.0f, 0.50f, -0.08f), new Vector3(0.12f, 0.12f, 0.12f), knobRed);
+
+        return st.Commit();
+    }
+
     private static ArrayMesh BuildWallMesh()
     {
         var st = BeginMesh();

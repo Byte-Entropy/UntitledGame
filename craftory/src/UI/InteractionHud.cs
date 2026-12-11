@@ -45,6 +45,7 @@ public partial class InteractionHud : CanvasLayer
             {
                 _buildController.StructureChanged += t => ShowToast($"Selected: {PlacedStructure.GetDisplayName(t)}");
                 _buildController.BuildModeChanged += m => ShowToast($"Build Mode: {PlacedStructure.GetModeName(m)}");
+                _buildController.ActionToast += ShowToast;
             }
         }
     }
@@ -61,7 +62,12 @@ public partial class InteractionHud : CanvasLayer
             _staminaBar.Value = _player.Stamina;
         }
 
-        if (_crosshair.Visible && _buildController != null && _buildController.IsBuildModeActive)
+        if (_crosshair.Visible && _player != null && _player.HoveredBeltLeverId > 0)
+        {
+            _promptLabel.Text = "[LMB] Reverse Belt Line";
+            _promptLabel.Visible = true;
+        }
+        else if (_crosshair.Visible && _buildController != null && _buildController.IsBuildModeActive)
         {
             string piece = PlacedStructure.GetDisplayName(_buildController.SelectedType);
             string mode = PlacedStructure.GetModeName(_buildController.CurrentBuildMode);

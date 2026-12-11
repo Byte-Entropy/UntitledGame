@@ -25,9 +25,19 @@ public sealed class PlacedStructure
     public int GridX { get; }
     public int GridZ { get; }
     public float BaseY { get; }
-    public int YawSteps { get; }
+    public int YawSteps { get; set; }
+    public int BeltTurn { get; set; }
+    public float SlopePitch { get; set; }
 
-    public PlacedStructure(int id, StructureType type, int gridX, int gridZ, float baseY, int yawSteps)
+    public PlacedStructure(
+        int id,
+        StructureType type,
+        int gridX,
+        int gridZ,
+        float baseY,
+        int yawSteps,
+        int beltTurn = 0,
+        float slopePitch = 0.0f)
     {
         Id = id;
         Type = type;
@@ -35,6 +45,8 @@ public sealed class PlacedStructure
         GridZ = gridZ;
         BaseY = baseY;
         YawSteps = ((yawSteps % 4) + 4) % 4;
+        BeltTurn = beltTurn;
+        SlopePitch = slopePitch;
     }
 
     public static string GetDisplayName(StructureType type) => type switch
