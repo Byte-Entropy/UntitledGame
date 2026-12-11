@@ -103,6 +103,25 @@ public partial class InteractionHud : CanvasLayer
             _promptLabel.Text = "[LMB] Reverse Belt Line";
             _promptLabel.Visible = true;
         }
+        else if (_crosshair.Visible && _buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredPipe() is PipeSegment pipe)
+        {
+            _dismantleBar.Visible = false;
+            string fluidName = ItemCatalog.GetDisplayName(pipe.Fluid);
+            _promptLabel.Text = $"Fluid Pipe  |  Fluid: {fluidName}  |  Flow: {pipe.FlowRatePerMin:F0} m^3/min  |  Head Lift: {pipe.HeadLiftMeters:F1}m  |  Fill: {pipe.FillRatio * 100.0f:F0}%";
+            _promptLabel.Visible = true;
+        }
+        else if (_crosshair.Visible && _buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredMachine() is FactoryMachine m)
+        {
+            _dismantleBar.Visible = false;
+            string outText = m.OutputCount > 0 ? $"Out: {m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem)}" : "Out: 0";
+            string extra = m.Kind == MachineKind.ManualBloomery
+                ? $"  |  Fuel: {m.FuelCount}  Slag: {m.SlagCount}"
+                : m.Kind == MachineKind.WaterBoiler
+                    ? $"  |  Fuel: {m.FuelCount}  Press: {m.BoilerPressure * 100.0f:F0}%"
+                    : "";
+            _promptLabel.Text = $"{m.Kind} [{m.State}]  |  {outText}{extra}  |  [F] Interact";
+            _promptLabel.Visible = true;
+        }
         else if (_crosshair.Visible && _buildController != null && _buildController.IsBuildModeActive)
         {
             _dismantleBar.Visible = false;
@@ -112,7 +131,7 @@ public partial class InteractionHud : CanvasLayer
             string modeKey = KeybindConfig.GetKeyName(GameAction.BuildMode);
             string rotKey = KeybindConfig.GetKeyName(GameAction.RotateBuild);
             string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
-            string actionHint = _buildController.IsAnchoring ? "[LMB] Finish  [RMB] Cancel" : "[LMB] Place";
+            string actionHint = _buildController.IsAnchoring ? "[LMB] Finish  [RMB] Cancel" : "[LMB] Place  [MMB] Copy";
             _promptLabel.Text = $"{piece} ({mode})  |  {actionHint}  [{wheelKey}] Wheel  [{modeKey}] Mode  [{rotKey}] Rotate  [{disKey}] Dismantle";
             _promptLabel.Visible = true;
         }

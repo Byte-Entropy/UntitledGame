@@ -680,6 +680,14 @@ public partial class PlayerController : CharacterBody3D
         EquipmentChanged?.Invoke(_selectedSlot, EquippedTool);
     }
 
+    public void AddOreToInventory(OreType ore, int amount)
+    {
+        if (ore == OreType.None || amount <= 0) return;
+        int total = _inventory.GetValueOrDefault(ore) + amount;
+        _inventory[ore] = total;
+        DepositMined?.Invoke(ore, amount, total);
+    }
+
     private void TryMineHoveredDeposit()
     {
         if (HoveredDeposit == null || EquippedTool != ToolType.Chisel) return;

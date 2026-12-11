@@ -1,3 +1,4 @@
+using Craftory.Rendering.Structures;
 using Craftory.Simulation;
 using Godot;
 
@@ -17,8 +18,18 @@ public static class StructureMeshFactory
         StructureType.Wall => BuildWallMesh(),
         StructureType.Roof => BuildRoofMesh(),
         StructureType.Stairs => BuildStairsMesh(),
-        _ => BuildFloorMesh()
+        StructureType.FluidPipe => FluidPipeFactory.BuildStraightPipeMesh(),
+        _ => BuildMachineGhostProxy(type)
     };
+
+    private static ArrayMesh BuildMachineGhostProxy(StructureType type)
+    {
+        var st = BeginMesh();
+        Shape3D shape = CreateColliderShape(type, out Vector3 offset);
+        Vector3 size = shape is BoxShape3D box ? box.Size : new Vector3(2.4f, 2.4f, 2.4f);
+        AddBox(st, offset, size, new Color(0.55f, 0.60f, 0.64f));
+        return st.Commit();
+    }
 
     public static Shape3D CreateColliderShape(StructureType type, out Vector3 offset)
     {
@@ -59,6 +70,33 @@ public static class StructureMeshFactory
             case StructureType.Roof:
                 size = new Vector3(CellSize, RoofThickness, CellSize);
                 offset = new Vector3(0.0f, RoofThickness * 0.5f, 0.0f);
+                break;
+            case StructureType.FluidPipe:
+                size = new Vector3(0.90f, 0.90f, CellSize);
+                offset = new Vector3(0.0f, 0.48f, 0.0f);
+                break;
+            case StructureType.ManualBloomery:
+                size = new Vector3(2.3f, 2.8f, 2.3f);
+                offset = new Vector3(0.0f, 1.4f, 0.0f);
+                break;
+            case StructureType.WaterBoiler:
+                size = new Vector3(2.4f, 2.6f, 3.3f);
+                offset = new Vector3(0.0f, 1.3f, 0.0f);
+                break;
+            case StructureType.SteamMiner:
+            case StructureType.ElectricMiner:
+            case StructureType.LaserOpticMiner:
+                size = new Vector3(2.8f, 3.4f, 2.8f);
+                offset = new Vector3(0.0f, 1.7f, 0.0f);
+                break;
+            case StructureType.Smelter:
+                size = new Vector3(4.8f, 2.6f, 4.8f);
+                offset = new Vector3(0.0f, 1.3f, 0.0f);
+                break;
+            case StructureType.ChemicalReactor:
+            case StructureType.PcbAssembler:
+                size = new Vector3(4.8f, 2.8f, 7.2f);
+                offset = new Vector3(0.0f, 1.4f, 0.0f);
                 break;
             default:
                 size = new Vector3(CellSize, FloorThickness, CellSize);

@@ -6,7 +6,16 @@ public enum StructureType : byte
     Belt = 1,
     Wall = 2,
     Roof = 3,
-    Stairs = 4
+    Stairs = 4,
+    FluidPipe = 5,
+    ManualBloomery = 6,
+    WaterBoiler = 7,
+    SteamMiner = 8,
+    ElectricMiner = 9,
+    LaserOpticMiner = 10,
+    Smelter = 11,
+    ChemicalReactor = 12,
+    PcbAssembler = 13
 }
 
 public enum BuildMode : byte
@@ -49,6 +58,21 @@ public sealed class PlacedStructure
         SlopePitch = slopePitch;
     }
 
+    public static bool IsMachine(StructureType type) => type >= StructureType.ManualBloomery;
+
+    public static MachineKind ToMachineKind(StructureType type) => type switch
+    {
+        StructureType.ManualBloomery => MachineKind.ManualBloomery,
+        StructureType.WaterBoiler => MachineKind.WaterBoiler,
+        StructureType.SteamMiner => MachineKind.SteamMiner,
+        StructureType.ElectricMiner => MachineKind.ElectricMiner,
+        StructureType.LaserOpticMiner => MachineKind.LaserOpticMiner,
+        StructureType.Smelter => MachineKind.Smelter,
+        StructureType.ChemicalReactor => MachineKind.ChemicalReactor,
+        StructureType.PcbAssembler => MachineKind.PcbAssembler,
+        _ => MachineKind.ManualBloomery
+    };
+
     public static string GetDisplayName(StructureType type) => type switch
     {
         StructureType.Floor => "Titanium Floor",
@@ -56,6 +80,15 @@ public sealed class PlacedStructure
         StructureType.Wall => "Titanium Wall",
         StructureType.Roof => "Titanium Roof",
         StructureType.Stairs => "Titanium Stairs",
+        StructureType.FluidPipe => "Fluid Pipe",
+        StructureType.ManualBloomery => "Manual Bloomery",
+        StructureType.WaterBoiler => "Water Boiler",
+        StructureType.SteamMiner => "Steam Miner (50)",
+        StructureType.ElectricMiner => "Electric Miner (100)",
+        StructureType.LaserOpticMiner => "Laser Miner (150)",
+        StructureType.Smelter => "Smelter",
+        StructureType.ChemicalReactor => "Chemical Reactor",
+        StructureType.PcbAssembler => "PCB Assembler",
         _ => "Structure"
     };
 

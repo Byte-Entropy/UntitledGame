@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://bve8k5v5s5m5o" path="res://src/UI/BuildWheelMenu.cs" id="10_wheel"]
 [ext_resource type="Script" uid="uid://bjd0o0v6gsnij" path="res://src/Simulation/SimulationRunner.cs" id="11_sim"]
 [ext_resource type="Script" path="res://src/Rendering/HazardNodeSpawner.cs" id="12_hazards"]
+[ext_resource type="Script" path="res://src/Rendering/FactoryVisualManager.cs" id="13_factory_vis"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.36, 0.43, 0.45, 1)
@@ -83,10 +84,17 @@ PlayerPath = NodePath("../Player")
 SimulationPath = NodePath("../SimulationRunner")
 TerrainPath = NodePath("../WorldTerrain")
 
+[node name="FactoryVisualManager" type="Node3D" parent="."]
+script = ExtResource("13_factory_vis")
+SimulationPath = NodePath("../SimulationRunner")
+PlayerPath = NodePath("../Player")
+
 [node name="BuildController" type="Node3D" parent="." unique_id=858590173]
 script = ExtResource("9_builder")
 PlayerPath = NodePath("../Player")
 TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
+FactoryVisualPath = NodePath("../FactoryVisualManager")
 
 [node name="InteractionHud" type="CanvasLayer" parent="." unique_id=922486571]
 script = ExtResource("6_hud")

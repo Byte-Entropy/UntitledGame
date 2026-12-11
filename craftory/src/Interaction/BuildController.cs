@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Craftory.Rendering;
+using Craftory.Rendering.Structures;
 using Craftory.Simulation;
 using Godot;
 
@@ -10,6 +11,8 @@ public partial class BuildController : Node3D
 {
     [Export] public NodePath? PlayerPath { get; set; }
     [Export] public NodePath? TerrainPath { get; set; }
+    [Export] public NodePath? SimulationPath { get; set; }
+    [Export] public NodePath? FactoryVisualPath { get; set; }
     [Export] public float BuildReach { get; set; } = 24.0f;
 
     private const float BeltGroundClearance = 0.72f;
@@ -17,6 +20,8 @@ public partial class BuildController : Node3D
 
     private PlayerController? _player;
     private WorldTerrainView? _terrain;
+    private SimulationRunner? _simRunner;
+    private FactoryVisualManager? _factoryVisuals;
 
     private ShaderMaterial _floorMaterial = null!;
     private ShaderMaterial _wallMaterial = null!;
@@ -36,6 +41,8 @@ public partial class BuildController : Node3D
     private readonly Dictionary<StructureType, ArrayMesh> _meshCache = new();
     private ArrayMesh _beltCornerLeftMesh = null!;
     private ArrayMesh _beltCornerRightMesh = null!;
+    private ArrayMesh _pipeCornerLeftMesh = null!;
+    private ArrayMesh _pipeCornerRightMesh = null!;
     private ArrayMesh _redLeverMesh = null!;
     private readonly List<PlacementCandidate> _currentPreview = new();
 
@@ -102,6 +109,16 @@ public partial class BuildController : Node3D
             _terrain = GetNodeOrNull<WorldTerrainView>(TerrainPath);
         }
 
+        if (SimulationPath != null && !SimulationPath.IsEmpty)
+        {
+            _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
+        }
+
+        if (FactoryVisualPath != null && !FactoryVisualPath.IsEmpty)
+        {
+            _factoryVisuals = GetNodeOrNull<FactoryVisualManager>(FactoryVisualPath);
+        }
+
         var metalShader = GD.Load<Shader>("res://shaders/metal_structure.gdshader");
         _floorMaterial = new ShaderMaterial { Shader = metalShader };
 
@@ -119,6 +136,8 @@ public partial class BuildController : Node3D
 
         _beltCornerLeftMesh = StructureMeshFactory.BuildBeltCornerMesh(turnRight: false);
         _beltCornerRightMesh = StructureMeshFactory.BuildBeltCornerMesh(turnRight: true);
+        _pipeCornerLeftMesh = FluidPipeFactory.BuildPipeCornerMesh(turnRight: false);
+        _pipeCornerRightMesh = FluidPipeFactory.BuildPipeCornerMesh(turnRight: true);
         _redLeverMesh = StructureMeshFactory.BuildRedLeverMesh();
 
         _ghostValidMaterial = new StandardMaterial3D
@@ -160,11 +179,15 @@ public partial class BuildController : Node3D
 
     public static bool IsModeSupported(StructureType type, BuildMode mode)
     {
-        if (mode == BuildMode.AutoConnect && type != StructureType.Belt)
+        if (PlacedStructure.IsMachine(type))
+        {
+            return mode == BuildMode.Single;
+        }
+        if (mode == BuildMode.AutoConnect && type != StructureType.Belt && type != StructureType.FluidPipe)
         {
             return false;
         }
-        if (mode == BuildMode.Grid && (type == StructureType.Stairs || type == StructureType.Wall))
+        if (mode == BuildMode.Grid && (type == StructureType.Stairs || type == StructureType.Wall || type == StructureType.FluidPipe))
         {
             return false;
         }
@@ -213,11 +236,20 @@ public partial class BuildController : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!IsBuildModeActive || Input.MouseMode != Input.MouseModeEnum.Captured) return;
-
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
-            if (KeybindConfig.Matches(key, GameAction.DismantleMode))
+            if (key.Keycode == Key.F && !IsBuildModeActive && Input.MouseMode == Input.MouseModeEnum.Captured)
+            {
+                TryInteractHoveredMachine();
+                return;
+            }
+        }
+
+        if (!IsBuildModeActive || Input.MouseMode != Input.MouseModeEnum.Captured) return;
+
+        if (@event is InputEventKey bkey && bkey.Pressed && !bkey.Echo)
+        {
+            if (KeybindConfig.Matches(bkey, GameAction.DismantleMode))
             {
                 if (_isDismantleMode)
                 {
@@ -231,21 +263,27 @@ public partial class BuildController : Node3D
                     ActionToast?.Invoke("Dismantle Mode");
                 }
             }
-            else if (_isDismantleMode && KeybindConfig.Matches(key, GameAction.DismantleFilter))
+            else if (_isDismantleMode && KeybindConfig.Matches(bkey, GameAction.DismantleFilter))
             {
                 ToggleDismantleFilter();
             }
-            else if (!_isDismantleMode && KeybindConfig.Matches(key, GameAction.BuildMode))
+            else if (!_isDismantleMode && KeybindConfig.Matches(bkey, GameAction.BuildMode))
             {
                 CycleBuildMode();
             }
-            else if (!_isDismantleMode && KeybindConfig.Matches(key, GameAction.RotateBuild))
+            else if (!_isDismantleMode && KeybindConfig.Matches(bkey, GameAction.RotateBuild))
             {
                 _yawSteps = (_yawSteps + 1) % 4;
             }
         }
         else if (@event is InputEventMouseButton mb && mb.Pressed)
         {
+            if (mb.ButtonIndex == MouseButton.Middle)
+            {
+                TryCopyHoveredStructure();
+                return;
+            }
+
             if (_player != null && _player.HoveredBeltLeverId > 0) return;
 
             if (_isDismantleMode)
@@ -269,15 +307,92 @@ public partial class BuildController : Node3D
         }
     }
 
+    public FactoryMachine? GetHoveredMachine()
+    {
+        if (_hoveredStructureId <= 0 || _simRunner == null) return null;
+        return _simRunner.World.Machines.GetValueOrDefault(_hoveredStructureId);
+    }
+
+    public PipeSegment? GetHoveredPipe()
+    {
+        if (_hoveredStructureId <= 0 || _simRunner == null) return null;
+        return _simRunner.World.Pipes.GetValueOrDefault(_hoveredStructureId);
+    }
+
+    private void TryCopyHoveredStructure()
+    {
+        if (_hoveredStructureId <= 0 || !_placed.TryGetValue(_hoveredStructureId, out var entry)) return;
+
+        ExitDismantleMode();
+        CancelAnchor();
+        _yawSteps = entry.data.YawSteps;
+        SelectStructure(entry.data.Type);
+        ActionToast?.Invoke($"Copied: {PlacedStructure.GetDisplayName(entry.data.Type)}");
+    }
+
+    private void TryInteractHoveredMachine()
+    {
+        if (_player == null) return;
+        FactoryMachine? m = GetHoveredMachine();
+        if (m == null) return;
+
+        if (m.SlagCount > 0)
+        {
+            int slag = m.ClearSlag();
+            ActionToast?.Invoke($"Cleared {slag} Slag from {m.Kind}");
+            return;
+        }
+
+        if (m.OutputCount > 0)
+        {
+            int taken = m.CollectAllOutputs(out ItemId item);
+            if (taken > 0)
+            {
+                OreType asOre = ItemCatalog.ToOre(item);
+                if (asOre != OreType.None)
+                {
+                    _player.AddOreToInventory(asOre, taken);
+                }
+                ActionToast?.Invoke($"Collected {taken}x {ItemCatalog.GetDisplayName(item)}");
+                return;
+            }
+        }
+
+        if (m.Kind == MachineKind.ManualBloomery || m.Kind == MachineKind.WaterBoiler)
+        {
+            m.AddFuel(4);
+            ActionToast?.Invoke($"Stoked {m.Kind} (+4 Fuel, Total: {m.FuelCount})");
+            return;
+        }
+
+        if (m.Kind == MachineKind.Smelter || m.Kind == MachineKind.ChemicalReactor || m.Kind == MachineKind.PcbAssembler)
+        {
+            if (m.TryInsertItem(ItemId.Ilmenite))
+            {
+                ActionToast?.Invoke($"Loaded Ilmenite into {m.Kind}");
+            }
+        }
+    }
+
     public override void _PhysicsProcess(double delta)
     {
-        if (!IsBuildModeActive || Input.MouseMode != Input.MouseModeEnum.Captured || _player == null || _terrain?.Grid == null)
+        if (Input.MouseMode != Input.MouseModeEnum.Captured || _player == null || _terrain?.Grid == null)
         {
             HideAllGhosts();
             _guidesRoot.Visible = false;
             _hoveredStructureId = -1;
             _dismantleHoldTimer = 0.0f;
             ClearDismantleHighlights();
+            return;
+        }
+
+        if (!IsBuildModeActive)
+        {
+            HideAllGhosts();
+            _guidesRoot.Visible = false;
+            _dismantleHoldTimer = 0.0f;
+            ClearDismantleHighlights();
+            UpdateInspectRaycast();
             return;
         }
 
@@ -292,6 +407,26 @@ public partial class BuildController : Node3D
         ClearDismantleHighlights();
         _dismantleHoldTimer = 0.0f;
         UpdatePlacementPreview();
+    }
+
+    private void UpdateInspectRaycast()
+    {
+        Camera3D cam = _player!.ActiveCamera;
+        Vector3 origin = cam.GlobalPosition;
+        Vector3 end = origin - cam.GlobalTransform.Basis.Z * 10.0f;
+        var query = PhysicsRayQueryParameters3D.Create(origin, end);
+        query.Exclude = new Godot.Collections.Array<Rid> { _player.GetRid() };
+
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        _hoveredStructureId = -1;
+        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node colNode && colNode.HasMeta("structure_id"))
+        {
+            int sid = colNode.GetMeta("structure_id").AsInt32();
+            if (_placed.ContainsKey(sid))
+            {
+                _hoveredStructureId = sid;
+            }
+        }
     }
 
     private void ExitDismantleMode()
@@ -395,6 +530,7 @@ public partial class BuildController : Node3D
         {
             if (!_placed.TryGetValue(id, out var entry)) continue;
             if (entry.data.Type == StructureType.Belt) removedBelt = true;
+            UnregisterSimulationEntity(entry.data);
             entry.node.QueueFree();
             _placed.Remove(id);
             removedCount++;
@@ -451,12 +587,44 @@ public partial class BuildController : Node3D
         _highlightedIds.Clear();
     }
 
+    private void UnregisterSimulationEntity(PlacedStructure data)
+    {
+        if (_simRunner == null) return;
+
+        if (data.Type == StructureType.Belt)
+        {
+            _simRunner.World.UnregisterBelt(data.Id);
+        }
+        else if (data.Type == StructureType.FluidPipe)
+        {
+            _simRunner.World.UnregisterPipe(data.Id);
+            _factoryVisuals?.UntrackPipeVisual(data.Id);
+        }
+        else if (PlacedStructure.IsMachine(data.Type))
+        {
+            _simRunner.World.UnregisterMachine(data.Id);
+            _factoryVisuals?.UntrackMachineVisual(data.Id);
+        }
+    }
+
     private void SetNodeHighlight(Node3D structureNode, bool on)
     {
-        var mesh = structureNode.GetNodeOrNull<MeshInstance3D>("Mesh");
-        if (mesh != null)
+        foreach (Node child in structureNode.GetChildren())
         {
-            mesh.MaterialOverlay = on ? _dismantleHighlightMaterial : null;
+            if (child is MeshInstance3D mesh)
+            {
+                mesh.MaterialOverlay = on ? _dismantleHighlightMaterial : null;
+            }
+            else if (child is Node3D sub)
+            {
+                foreach (Node grand in sub.GetChildren())
+                {
+                    if (grand is MeshInstance3D gMesh)
+                    {
+                        gMesh.MaterialOverlay = on ? _dismantleHighlightMaterial : null;
+                    }
+                }
+            }
         }
     }
 
@@ -699,7 +867,7 @@ public partial class BuildController : Node3D
                 validRule = false;
             }
         }
-        else if (_selectedType == StructureType.Stairs)
+        else if (_selectedType == StructureType.Stairs || PlacedStructure.IsMachine(_selectedType))
         {
             if (hitStruct != null && (hitStruct.Type == StructureType.Floor || hitStruct.Type == StructureType.Roof))
             {
@@ -718,7 +886,7 @@ public partial class BuildController : Node3D
         }
         else
         {
-            if (hitStruct != null && hitStruct.Type == StructureType.Belt)
+            if (hitStruct != null && (hitStruct.Type == StructureType.Belt || hitStruct.Type == StructureType.FluidPipe) && hitStruct.Type == _selectedType)
             {
                 Vector3 structCenter = new((hitStruct.GridX + 0.5f) * grid.TileSize, hitStruct.BaseY, (hitStruct.GridZ + 0.5f) * grid.TileSize);
                 (int ox, int oz) = PickEdgeOffset(hitPos - structCenter, hitNormal);
@@ -799,7 +967,7 @@ public partial class BuildController : Node3D
                 stepZ = dz >= 0 ? 1 : -1;
             }
 
-            if (_selectedType == StructureType.Belt)
+            if (_selectedType == StructureType.Belt || _selectedType == StructureType.FluidPipe)
             {
                 int yaw = OffsetToYaw(stepX, stepZ, start.YawSteps);
                 var pts = new List<(int gx, int gz, int yaw, int turn)>();
@@ -864,7 +1032,7 @@ public partial class BuildController : Node3D
             bool hasX = cx != tx;
             bool hasZ = cz != tz;
 
-            if (_selectedType == StructureType.Belt)
+            if (_selectedType == StructureType.Belt || _selectedType == StructureType.FluidPipe)
             {
                 var pts = new List<(int gx, int gz, int yaw, int turn)>();
                 while (cx != tx)
@@ -1025,6 +1193,11 @@ public partial class BuildController : Node3D
             if (beltTurn > 0) return _beltCornerRightMesh;
             if (beltTurn < 0) return _beltCornerLeftMesh;
         }
+        if (type == StructureType.FluidPipe)
+        {
+            if (beltTurn > 0) return _pipeCornerRightMesh;
+            if (beltTurn < 0) return _pipeCornerLeftMesh;
+        }
         return GetCachedMesh(type);
     }
 
@@ -1076,6 +1249,82 @@ public partial class BuildController : Node3D
         Node3D root = BuildStructureNode(data, c.WorldPos);
         _structuresRoot.AddChild(root);
         _placed[data.Id] = (data, root);
+        RegisterSimulationEntity(data, root, c.WorldPos);
+    }
+
+    private void RegisterSimulationEntity(PlacedStructure data, Node3D root, Vector3 worldPos)
+    {
+        if (_simRunner == null) return;
+
+        if (data.Type == StructureType.Belt)
+        {
+            var seg = new BeltSegment(
+                data.Id, data.GridX, data.GridZ,
+                worldPos.X, worldPos.Y, worldPos.Z,
+                data.YawSteps, data.BeltTurn, data.SlopePitch);
+            _simRunner.World.RegisterBelt(seg);
+        }
+        else if (data.Type == StructureType.FluidPipe)
+        {
+            var pipe = new PipeSegment(
+                data.Id, data.GridX, data.GridZ,
+                worldPos.X, worldPos.Y, worldPos.Z,
+                data.YawSteps, data.BeltTurn);
+            _simRunner.World.RegisterPipe(pipe);
+            _factoryVisuals?.TrackPipeVisual(data.Id, root);
+        }
+        else if (PlacedStructure.IsMachine(data.Type))
+        {
+            MachineKind kind = PlacedStructure.ToMachineKind(data.Type);
+            ItemId extractOre = FindNearbyOreForMiner(worldPos);
+            ItemId waterSource = FindNearbyWaterForBoiler(data.GridX, data.GridZ);
+
+            var machine = new FactoryMachine(
+                data.Id, kind, data.GridX, data.GridZ,
+                worldPos.X, worldPos.Y, worldPos.Z,
+                data.YawSteps,
+                extractionSource: extractOre,
+                fluidOutput: waterSource);
+            _simRunner.World.RegisterMachine(machine);
+            _factoryVisuals?.TrackMachineVisual(data.Id, root);
+        }
+    }
+
+    private ItemId FindNearbyOreForMiner(Vector3 worldPos)
+    {
+        if (_terrain?.Grid == null) return ItemId.None;
+
+        foreach (MineralDeposit d in _terrain.Grid.Deposits)
+        {
+            float dx = d.WorldX - worldPos.X;
+            float dz = d.WorldZ - worldPos.Z;
+            if (dx * dx + dz * dz <= 6.5f * 6.5f)
+            {
+                return ItemCatalog.FromOre(d.Ore);
+            }
+        }
+        return ItemId.None;
+    }
+
+    private ItemId FindNearbyWaterForBoiler(int gx, int gz)
+    {
+        if (_terrain?.Grid == null) return ItemId.None;
+
+        for (int dz = -4; dz <= 4; dz++)
+        {
+            for (int dx = -4; dx <= 4; dx++)
+            {
+                int nx = gx + dx;
+                int nz = gz + dz;
+                if (!_terrain.Grid.InBounds(nx, nz)) continue;
+                GridTile tile = _terrain.Grid.GetTile(nx, nz);
+                if (tile.IsWater)
+                {
+                    return tile.WaterType == WaterResource.Brine ? ItemId.Brine : ItemId.FreshWater;
+                }
+            }
+        }
+        return ItemId.FreshWater;
     }
 
     private Node3D BuildStructureNode(PlacedStructure data, Vector3 worldPos)
@@ -1087,20 +1336,74 @@ public partial class BuildController : Node3D
             Rotation = new Vector3(data.SlopePitch, data.YawSteps * Mathf.Pi * 0.5f, 0.0f)
         };
 
-        Material mat = data.Type switch
+        if (PlacedStructure.IsMachine(data.Type))
         {
-            StructureType.Wall => _wallMaterial,
-            StructureType.Belt => _beltMaterial,
-            _ => _floorMaterial
-        };
+            MachineArchetype arch = data.Type switch
+            {
+                StructureType.ManualBloomery => MachineArchetype.ManualBloomery,
+                StructureType.WaterBoiler => MachineArchetype.WaterBoiler,
+                StructureType.SteamMiner => MachineArchetype.SteamMiner,
+                StructureType.ElectricMiner => MachineArchetype.ElectricMiner,
+                StructureType.LaserOpticMiner => MachineArchetype.LaserOpticMiner,
+                StructureType.Smelter => MachineArchetype.Smelter,
+                StructureType.ChemicalReactor => MachineArchetype.ChemicalReactor,
+                StructureType.PcbAssembler => MachineArchetype.PcbAssembler,
+                _ => MachineArchetype.ManualBloomery
+            };
 
-        var meshInst = new MeshInstance3D
+            Node3D machineVis = AssetCatalog.CreateMachineVisual(arch, _floorMaterial, _leverMaterial);
+            machineVis.Name = "MachineVisual";
+            root.AddChild(machineVis);
+        }
+        else if (data.Type == StructureType.FluidPipe)
         {
-            Name = "Mesh",
-            Mesh = GetMeshForCandidate(data.Type, data.BeltTurn),
-            MaterialOverride = mat
-        };
-        root.AddChild(meshInst);
+            if (data.BeltTurn == 0)
+            {
+                Node3D pipeVis = FluidPipeFactory.CreateStraightPipe(_floorMaterial);
+                pipeVis.Name = "PipeVisual";
+                root.AddChild(pipeVis);
+            }
+            else
+            {
+                root.AddChild(new MeshInstance3D
+                {
+                    Name = "Mesh",
+                    Mesh = GetMeshForCandidate(data.Type, data.BeltTurn),
+                    MaterialOverride = _floorMaterial
+                });
+            }
+
+            if (_terrain?.Grid != null)
+            {
+                float groundY = _terrain.Grid.SampleHeightAtWorld(worldPos.X, worldPos.Z);
+                float postH = worldPos.Y - groundY;
+                if (postH > 0.12f)
+                {
+                    root.AddChild(new MeshInstance3D
+                    {
+                        Name = "SupportPost",
+                        Mesh = FluidPipeFactory.BuildPipePostMesh(postH + 0.25f),
+                        MaterialOverride = _floorMaterial
+                    });
+                }
+            }
+        }
+        else
+        {
+            Material mat = data.Type switch
+            {
+                StructureType.Wall => _wallMaterial,
+                StructureType.Belt => _beltMaterial,
+                _ => _floorMaterial
+            };
+
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "Mesh",
+                Mesh = GetMeshForCandidate(data.Type, data.BeltTurn),
+                MaterialOverride = mat
+            });
+        }
 
         Shape3D colShape = StructureMeshFactory.CreateColliderShape(data.Type, out Vector3 colOffset);
         var body = new StaticBody3D { Name = "Collider" };
@@ -1252,8 +1555,16 @@ public partial class BuildController : Node3D
             Node3D rebuilt = BuildStructureNode(data, pos);
             _structuresRoot.AddChild(rebuilt);
             _placed[id] = (data, rebuilt);
+
+            if (_simRunner != null && _simRunner.World.Belts.TryGetValue(id, out BeltSegment? simBelt))
+            {
+                simBelt.YawSteps = data.YawSteps;
+                simBelt.BeltTurn = data.BeltTurn;
+                simBelt.SlopePitch = data.SlopePitch;
+            }
         }
 
+        _simRunner?.World.RebuildTopology();
         RefreshBeltLevers();
         ActionToast?.Invoke($"Reversed belt line ({visited.Count} segments)");
     }
