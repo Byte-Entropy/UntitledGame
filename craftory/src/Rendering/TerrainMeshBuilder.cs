@@ -18,6 +18,8 @@ public static class TerrainMeshBuilder
         {
             for (int x = startX; x < endX; x++)
             {
+                TerrainBiome biome = grid.GetTile(x, z).Biome;
+
                 Vector3 v00 = ToVec3(grid.GetVertexPosition(x, z));
                 Vector3 v10 = ToVec3(grid.GetVertexPosition(x + 1, z));
                 Vector3 v11 = ToVec3(grid.GetVertexPosition(x + 1, z + 1));
@@ -26,13 +28,13 @@ public static class TerrainMeshBuilder
                 bool flipDiag = ((x + z) & 1) == 1;
                 if (!flipDiag)
                 {
-                    AddFacetTriangle(st, v00, v10, v11, x, z, 0);
-                    AddFacetTriangle(st, v00, v11, v01, x, z, 1);
+                    AddFacetTriangle(st, biome, v00, v10, v11, x, z, 0);
+                    AddFacetTriangle(st, biome, v00, v11, v01, x, z, 1);
                 }
                 else
                 {
-                    AddFacetTriangle(st, v00, v10, v01, x, z, 0);
-                    AddFacetTriangle(st, v10, v11, v01, x, z, 1);
+                    AddFacetTriangle(st, biome, v00, v10, v01, x, z, 0);
+                    AddFacetTriangle(st, biome, v10, v11, v01, x, z, 1);
                 }
             }
         }
@@ -42,6 +44,7 @@ public static class TerrainMeshBuilder
 
     private static void AddFacetTriangle(
         SurfaceTool st,
+        TerrainBiome biome,
         Vector3 a,
         Vector3 b,
         Vector3 c,
@@ -51,7 +54,7 @@ public static class TerrainMeshBuilder
     {
         Vector3 normal = (c - a).Cross(b - a).Normalized();
         float avgY = (a.Y + b.Y + c.Y) / 3.0f;
-        Color color = WorldPalette.GetTriangleColor(normal, avgY, cellX, cellZ, triIndex);
+        Color color = WorldPalette.GetTriangleColor(biome, normal, avgY, cellX, cellZ, triIndex);
 
         st.SetNormal(normal);
         st.SetColor(color);

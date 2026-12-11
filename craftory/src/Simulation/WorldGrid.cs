@@ -12,7 +12,7 @@ public sealed class WorldGrid
     private readonly float[,] _vertexHeights;
     private readonly GridTile[,] _tiles;
 
-    public WorldGrid(int width, int height, float tileSize = 2.0f, float vertexJitterAmount = 0.26f)
+    public WorldGrid(int width, int height, float tileSize = 2.5f, float vertexJitterAmount = 0.26f)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
         if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
@@ -90,10 +90,11 @@ public sealed class WorldGrid
         return (wx, wy, wz);
     }
 
-    public void GenerateRollingPlains(
+    public void GenerateFourBiomeWorld(
         Func<float, float, float> primaryNoise,
         Func<float, float, float> detailNoise,
-        float maxHillHeight = 10.0f)
+        Func<float, float, float> warpNoise,
+        float maxHillHeight = 14.0f)
     {
         float halfW = Width * 0.5f;
         float halfH = Height * 0.5f;
@@ -102,20 +103,26 @@ public sealed class WorldGrid
         {
             for (int vx = 0; vx <= Width; vx++)
             {
-                float nx = (vx - halfW) / halfW;
-                float nz = (vz - halfH) / halfH;
-                float radialDist = MathF.Sqrt(nx * nx + nz * nz);
-
-                float valleyMask = SmoothStep(0.18f, 0.95f, radialDist);
+                var (wPlains, wMountains, wSalt, wVolcanic) = ComputeBiomeWeights(vx, vz, halfW, halfH, warpNoise);
 
                 float n1 = primaryNoise(vx, vz);
                 float n2 = detailNoise(vx, vz);
 
-                float basePlain = n1 * 0.85f + n2 * 0.22f;
-                float outerHills = MathF.Max(0f, n1 * 0.5f + 0.5f) * maxHillHeight * valleyMask
-                                   + MathF.Pow(MathF.Max(0f, radialDist - 0.55f), 1.8f) * 8.0f;
+                float hPlains = 1.6f + n1 * 1.15f + n2 * 0.25f;
 
-                _vertexHeights[vx, vz] = basePlain + outerHills;
+                float ridge = 1.0f - MathF.Abs(n1);
+                float hMountains = 3.2f + MathF.Pow(ridge, 1.5f) * (maxHillHeight * 1.65f) + MathF.Max(0f, n2) * 3.0f;
+
+                float hSalt = -1.75f + n2 * 0.14f + MathF.Min(0f, n1) * 0.45f;
+
+                float crater = n1 < -0.28f ? (n1 + 0.28f) * 5.0f : 0.0f;
+                float hVolcanic = 2.0f + MathF.Abs(n1) * (maxHillHeight * 0.65f) + n2 * 1.35f + crater;
+
+                _vertexHeights[vx, vz] =
+                    wPlains * hPlains +
+                    wMountains * hMountains +
+                    wSalt * hSalt +
+                    wVolcanic * hVolcanic;
             }
         }
 
@@ -133,23 +140,8 @@ public sealed class WorldGrid
                 float maxH = MathF.Max(MathF.Max(h00, h10), MathF.Max(h01, h11));
                 float slope = (maxH - minH) / TileSize;
 
-                TerrainBiome biome;
-                if (slope > 0.55f || avg > maxHillHeight * 0.72f)
-                {
-                    biome = TerrainBiome.Rock;
-                }
-                else if (slope > 0.34f)
-                {
-                    biome = TerrainBiome.Dirt;
-                }
-                else if (avg > 2.4f)
-                {
-                    biome = TerrainBiome.ForestFloor;
-                }
-                else
-                {
-                    biome = TerrainBiome.Meadow;
-                }
+                var (wPlains, wMountains, wSalt, wVolcanic) = ComputeBiomeWeights(x + 0.5f, z + 0.5f, halfW, halfH, warpNoise);
+                TerrainBiome biome = PickDominantBiome(wPlains, wMountains, wSalt, wVolcanic);
 
                 _tiles[x, z] = new GridTile
                 {
@@ -161,6 +153,61 @@ public sealed class WorldGrid
                 };
             }
         }
+    }
+
+    private static (float plains, float mountains, float salt, float volcanic) ComputeBiomeWeights(
+        float vx,
+        float vz,
+        float halfW,
+        float halfH,
+        Func<float, float, float> warpNoise)
+    {
+        float nx = (vx - halfW) / halfW;
+        float nz = (vz - halfH) / halfH;
+
+        float wx = nx + warpNoise(vx, vz) * 0.22f;
+        float wz = nz + warpNoise(vx + 317.0f, vz - 191.0f) * 0.22f;
+
+        float radial = MathF.Sqrt(wx * wx + wz * wz);
+        float wPlains = 1.0f - SmoothStep(0.28f, 0.56f, radial);
+        float outer = 1.0f - wPlains;
+
+        float angle = MathF.Atan2(wz, wx);
+
+        float lMountains = DirectionalLobe(angle, -MathF.PI * 0.5f);
+        float lSalt = DirectionalLobe(angle, MathF.PI / 6.0f);
+        float lVolcanic = DirectionalLobe(angle, 5.0f * MathF.PI / 6.0f);
+
+        float lobeSum = lMountains + lSalt + lVolcanic;
+        if (lobeSum < 0.0001f)
+        {
+            return (1.0f, 0.0f, 0.0f, 0.0f);
+        }
+
+        float wMountains = outer * (lMountains / lobeSum);
+        float wSalt = outer * (lSalt / lobeSum);
+        float wVolcanic = outer * (lVolcanic / lobeSum);
+
+        return (wPlains, wMountains, wSalt, wVolcanic);
+    }
+
+    private static float DirectionalLobe(float angle, float targetAngle)
+    {
+        float cosDiff = MathF.Cos(angle - targetAngle);
+        float mapped = Math.Clamp((cosDiff + 0.45f) / 1.45f, 0.0f, 1.0f);
+        return MathF.Pow(mapped, 2.6f);
+    }
+
+    private static TerrainBiome PickDominantBiome(float plains, float mountains, float salt, float volcanic)
+    {
+        TerrainBiome best = TerrainBiome.Plains;
+        float maxW = plains;
+
+        if (mountains > maxW) { maxW = mountains; best = TerrainBiome.Mountains; }
+        if (salt > maxW) { maxW = salt; best = TerrainBiome.SaltFlats; }
+        if (volcanic > maxW) { best = TerrainBiome.Volcanic; }
+
+        return best;
     }
 
     public static float Hash01(int x, int z, int salt)

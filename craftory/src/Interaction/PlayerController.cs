@@ -356,10 +356,10 @@ public partial class PlayerController : CharacterBody3D
 
     private TerrainBiome SampleCurrentBiome()
     {
-        if (_terrain?.Grid == null) return TerrainBiome.Meadow;
+        if (_terrain?.Grid == null) return TerrainBiome.Plains;
 
         var (gx, gz) = _terrain.Grid.WorldToGrid(GlobalPosition.X, GlobalPosition.Z);
-        if (!_terrain.Grid.InBounds(gx, gz)) return TerrainBiome.Meadow;
+        if (!_terrain.Grid.InBounds(gx, gz)) return TerrainBiome.Plains;
 
         return _terrain.Grid.GetTile(gx, gz).Biome;
     }

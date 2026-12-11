@@ -14,6 +14,8 @@ public partial class FootstepPlayer : Node
     private AudioStreamPlayer _sfxPlayer = null!;
     private AudioStream[] _plainsClips = Array.Empty<AudioStream>();
     private AudioStream[] _mountainClips = Array.Empty<AudioStream>();
+    private AudioStream[] _saltClips = Array.Empty<AudioStream>();
+    private AudioStream[] _volcanicClips = Array.Empty<AudioStream>();
     private AudioStream? _doubleJumpClip;
     private int _lastIndex = -1;
 
@@ -35,6 +37,8 @@ public partial class FootstepPlayer : Node
 
         _plainsClips = LoadClipBank("plains", 4);
         _mountainClips = LoadClipBank("mountains", 4);
+        _saltClips = LoadClipBank("saltflats", 4);
+        _volcanicClips = LoadClipBank("volcanic", 4);
 
         const string djPath = "res://assets/audio/footsteps/double_jump.wav";
         if (ResourceLoader.Exists(djPath))
@@ -45,10 +49,15 @@ public partial class FootstepPlayer : Node
 
     public void PlayStep(TerrainBiome biome, bool isLanding = false)
     {
-        AudioStream[] bank = biome == TerrainBiome.Rock && _mountainClips.Length > 0
-            ? _mountainClips
-            : _plainsClips;
+        AudioStream[] bank = biome switch
+        {
+            TerrainBiome.Mountains => _mountainClips,
+            TerrainBiome.SaltFlats => _saltClips,
+            TerrainBiome.Volcanic => _volcanicClips,
+            _ => _plainsClips
+        };
 
+        if (bank.Length == 0) bank = _plainsClips;
         if (bank.Length == 0) return;
 
         int index = PickNonRepeatingIndex(bank.Length);

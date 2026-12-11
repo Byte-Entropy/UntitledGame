@@ -7,29 +7,30 @@ namespace Craftory.Rendering;
 [Tool]
 public partial class WorldTerrainView : Node3D
 {
-    private int _mapWidth = 96;
-    private int _mapHeight = 96;
+    private int _mapWidth = 160;
+    private int _mapHeight = 160;
     private int _chunkSize = 16;
     private float _tileSize = 2.5f;
     private float _vertexJitterAmount = 0.26f;
-    private float _maxHillHeight = 11.0f;
+    private float _maxHillHeight = 14.0f;
     private int _seed = 1337;
-    private float _primaryFrequency = 0.025f;
-    private float _detailFrequency = 0.09f;
+    private float _primaryFrequency = 0.022f;
+    private float _detailFrequency = 0.085f;
+    private float _biomeWarpFrequency = 0.014f;
     private ShaderMaterial? _worldMaterial;
 
     [Export]
     public int MapWidth
     {
         get => _mapWidth;
-        set { _mapWidth = Mathf.Max(8, value); RequestEditorRebuild(); }
+        set { _mapWidth = Mathf.Max(16, value); RequestEditorRebuild(); }
     }
 
     [Export]
     public int MapHeight
     {
         get => _mapHeight;
-        set { _mapHeight = Mathf.Max(8, value); RequestEditorRebuild(); }
+        set { _mapHeight = Mathf.Max(16, value); RequestEditorRebuild(); }
     }
 
     [Export]
@@ -97,6 +98,13 @@ public partial class WorldTerrainView : Node3D
     }
 
     [Export]
+    public float BiomeWarpFrequency
+    {
+        get => _biomeWarpFrequency;
+        set { _biomeWarpFrequency = Mathf.Max(0.001f, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
     public ShaderMaterial? WorldMaterial
     {
         get => _worldMaterial;
@@ -149,10 +157,20 @@ public partial class WorldTerrainView : Node3D
             Frequency = _detailFrequency
         };
 
+        var warpNoise = new FastNoiseLite
+        {
+            Seed = _seed + 15485,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            FractalType = FastNoiseLite.FractalTypeEnum.Fbm,
+            FractalOctaves = 2,
+            Frequency = _biomeWarpFrequency
+        };
+
         Grid = new WorldGrid(_mapWidth, _mapHeight, _tileSize, _vertexJitterAmount);
-        Grid.GenerateRollingPlains(
+        Grid.GenerateFourBiomeWorld(
             (x, z) => primaryNoise.GetNoise2D(x, z),
             (x, z) => detailNoise.GetNoise2D(x, z),
+            (x, z) => warpNoise.GetNoise2D(x, z),
             _maxHillHeight
         );
 

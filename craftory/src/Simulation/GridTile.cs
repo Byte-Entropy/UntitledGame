@@ -2,10 +2,10 @@ namespace Craftory.Simulation;
 
 public enum TerrainBiome : byte
 {
-    Meadow = 0,
-    ForestFloor = 1,
-    Dirt = 2,
-    Rock = 3
+    Plains = 0,
+    Mountains = 1,
+    SaltFlats = 2,
+    Volcanic = 3
 }
 
 public enum OreType : byte

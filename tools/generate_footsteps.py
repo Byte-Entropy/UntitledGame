@@ -195,6 +195,30 @@ def main():
             heel_toe_delay_ms=40.0,
             seed_base=2001,
         ),
+        "saltflats": dict(
+            pink_mix=0.10,
+            attack_ms=5.0,
+            decay_ms=68.0,
+            release_ms=22.0,
+            bit_depth=6,
+            base_downsample_hz=10400.0,
+            base_cutoff_hz=2300.0,
+            resonance_pct=20.0,
+            heel_toe_delay_ms=36.0,
+            seed_base=3001,
+        ),
+        "volcanic": dict(
+            pink_mix=0.70,
+            attack_ms=11.0,
+            decay_ms=110.0,
+            release_ms=35.0,
+            bit_depth=5,
+            base_downsample_hz=6200.0,
+            base_cutoff_hz=1080.0,
+            resonance_pct=28.0,
+            heel_toe_delay_ms=44.0,
+            seed_base=4001,
+        ),
     }
 
     for biome, cfg in presets.items():
