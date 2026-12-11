@@ -135,6 +135,26 @@ def render_step(
     return [max(-1.0, min(1.0, s * scale)) for s in mixed]
 
 
+def render_double_jump(seed):
+    rng = random.Random(seed)
+    dur_n = int(SAMPLE_RATE * 0.16)
+    raw = make_noise_burst(rng, dur_n, attack_ms=6.0, decay_ms=110.0, release_ms=35.0, pink_mix=0.55)
+    crushed = bitcrush(raw, bit_depth=6, downsample_hz=9200.0)
+
+    chunk = 256
+    out = []
+    for start in range(0, dur_n, chunk):
+        end = min(dur_n, start + chunk)
+        t = start / float(dur_n)
+        cutoff = 700.0 + t * 1800.0
+        seg = biquad_lowpass(crushed[start:end], cutoff, resonance_pct=28.0)
+        out.extend(seg)
+
+    peak = max((abs(s) for s in out), default=1.0)
+    scale = 0.72 / peak if peak > 1e-6 else 1.0
+    return [max(-1.0, min(1.0, s * scale)) for s in out]
+
+
 def write_wav(path, samples):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with wave.open(path, "wb") as wf:
@@ -185,6 +205,11 @@ def main():
             out_path = os.path.join(out_dir, filename)
             write_wav(out_path, samples)
             print(f"Generated {out_path} ({len(samples)} samples)")
+
+    dj_path = os.path.join(out_dir, "double_jump.wav")
+    dj_samples = render_double_jump(seed=9001)
+    write_wav(dj_path, dj_samples)
+    print(f"Generated {dj_path} ({len(dj_samples)} samples)")
 
 
 if __name__ == "__main__":

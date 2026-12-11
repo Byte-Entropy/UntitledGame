@@ -9,13 +9,29 @@ public partial class PlayerController : CharacterBody3D
 {
     [Export] public float WalkSpeed { get; set; } = 7.0f;
     [Export] public float SprintSpeed { get; set; } = 12.5f;
+    [Export] public float CrouchSpeed { get; set; } = 3.5f;
     [Export] public float Acceleration { get; set; } = 12.0f;
-    [Export] public float JumpVelocity { get; set; } = 6.0f;
+    [Export] public float AirControl { get; set; } = 4.0f;
+    [Export] public float JumpVelocity { get; set; } = 6.2f;
+    [Export] public float DoubleJumpVelocity { get; set; } = 6.5f;
+    [Export] public int MaxJumps { get; set; } = 2;
     [Export] public float Gravity { get; set; } = 16.0f;
     [Export] public float MouseSensitivity { get; set; } = 0.0026f;
     [Export] public float FallRespawnY { get; set; } = -20.0f;
     [Export] public float WalkStepDistance { get; set; } = 2.1f;
     [Export] public float SprintStepDistance { get; set; } = 2.75f;
+
+    [Export] public float SlideMinSpeed { get; set; } = 6.5f;
+    [Export] public float SlideInitialBoost { get; set; } = 1.22f;
+    [Export] public float SlideFriction { get; set; } = 4.2f;
+    [Export] public float SlideDownslopeAccel { get; set; } = 24.0f;
+    [Export] public float SlideSteerStrength { get; set; } = 2.8f;
+    [Export] public float SlideJumpBoost { get; set; } = 1.30f;
+    [Export] public float MaxSlideSpeed { get; set; } = 22.0f;
+    [Export] public float RunDownslopeBoost { get; set; } = 4.5f;
+
+    [Export] public float StandEyeHeight { get; set; } = 1.55f;
+    [Export] public float CrouchEyeHeight { get; set; } = 0.92f;
 
     [Export] public bool StartInThirdPerson { get; set; } = false;
     [Export] public float ThirdPersonDistance { get; set; } = 5.0f;
@@ -39,11 +55,17 @@ public partial class PlayerController : CharacterBody3D
     private float _stepDistanceAccum;
     private bool _wasOnFloor;
 
+    private int _jumpsRemaining;
+    private bool _jumpQueued;
+    private bool _isCrouching;
+    private bool _isSliding;
+
     public override void _Ready()
     {
         _isThirdPerson = StartInThirdPerson;
         _currentArmLength = _isThirdPerson ? ThirdPersonDistance : 0.0f;
         _spawnPosition = GlobalPosition;
+        _jumpsRemaining = MaxJumps;
 
         EnsureCollider();
         BuildCameraRig();
@@ -74,6 +96,9 @@ public partial class PlayerController : CharacterBody3D
     {
         GlobalPosition = _spawnPosition;
         Velocity = Vector3.Zero;
+        _isSliding = false;
+        _isCrouching = false;
+        _jumpsRemaining = MaxJumps;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -85,11 +110,9 @@ public partial class PlayerController : CharacterBody3D
                 _isThirdPerson = !_isThirdPerson;
                 UpdateBodyVisibility();
             }
-            else if (key.Keycode == Key.Escape)
+            else if (key.Keycode == Key.Space)
             {
-                Input.MouseMode = Input.MouseMode == Input.MouseModeEnum.Captured
-                    ? Input.MouseModeEnum.Visible
-                    : Input.MouseModeEnum.Captured;
+                _jumpQueued = true;
             }
         }
         else if (@event is InputEventMouseButton mb && mb.Pressed)
@@ -130,14 +153,15 @@ public partial class PlayerController : CharacterBody3D
     {
         float dt = (float)delta;
         Vector3 vel = Velocity;
+        bool onFloor = IsOnFloor();
 
-        if (!IsOnFloor())
+        if (onFloor)
+        {
+            _jumpsRemaining = MaxJumps;
+        }
+        else
         {
             vel.Y -= Gravity * dt;
-        }
-        else if (Input.IsKeyPressed(Key.Space))
-        {
-            vel.Y = JumpVelocity;
         }
 
         Vector2 inputDir = Vector2.Zero;
@@ -152,30 +176,145 @@ public partial class PlayerController : CharacterBody3D
         }
 
         Vector3 wishDir = (Transform.Basis * new Vector3(inputDir.X, 0.0f, inputDir.Y)).Normalized();
-        float speed = Input.IsKeyPressed(Key.Shift) ? SprintSpeed : WalkSpeed;
+        bool crouchHeld = Input.IsKeyPressed(Key.C);
+        bool sprinting = Input.IsKeyPressed(Key.Shift) && !crouchHeld;
 
-        Vector3 targetHoriz = wishDir * speed;
-        vel.X = Mathf.Lerp(vel.X, targetHoriz.X, Mathf.Clamp(Acceleration * dt, 0f, 1f));
-        vel.Z = Mathf.Lerp(vel.Z, targetHoriz.Z, Mathf.Clamp(Acceleration * dt, 0f, 1f));
+        Vector3 horizVel = new(vel.X, 0.0f, vel.Z);
+        float horizSpeed = horizVel.Length();
+
+        if (crouchHeld && onFloor)
+        {
+            if (!_isSliding && !_isCrouching)
+            {
+                if (horizSpeed >= SlideMinSpeed)
+                {
+                    _isSliding = true;
+                    Vector3 boostDir = horizSpeed > 0.1f ? horizVel.Normalized() : -Transform.Basis.Z;
+                    horizVel = boostDir * Mathf.Min(horizSpeed * SlideInitialBoost, MaxSlideSpeed);
+                }
+                else
+                {
+                    _isCrouching = true;
+                }
+            }
+        }
+        else
+        {
+            _isSliding = false;
+            _isCrouching = false;
+        }
+
+        if (_isSliding && onFloor)
+        {
+            Vector3 floorNormal = GetFloorNormal();
+            Vector3 slopeHoriz = new(floorNormal.X, 0.0f, floorNormal.Z);
+            float slopeMag = slopeHoriz.Length();
+
+            if (slopeMag > 0.02f)
+            {
+                horizVel += slopeHoriz * SlideDownslopeAccel * dt;
+            }
+
+            if (wishDir.LengthSquared() > 0.001f)
+            {
+                horizVel += wishDir * SlideSteerStrength * dt;
+            }
+
+            float currentSpeed = horizVel.Length();
+            if (currentSpeed > 0.01f)
+            {
+                float drop = SlideFriction * dt;
+                float newSpeed = Mathf.Max(0.0f, currentSpeed - drop);
+                horizVel = horizVel.Normalized() * Mathf.Min(newSpeed, MaxSlideSpeed);
+            }
+
+            if (horizVel.Length() <= CrouchSpeed && slopeMag < 0.08f)
+            {
+                _isSliding = false;
+                _isCrouching = true;
+            }
+        }
+        else if (onFloor)
+        {
+            float targetSpeed = _isCrouching ? CrouchSpeed : (sprinting ? SprintSpeed : WalkSpeed);
+
+            Vector3 floorNormal = GetFloorNormal();
+            Vector3 slopeHoriz = new(floorNormal.X, 0.0f, floorNormal.Z);
+            float downslopeAlign = wishDir.LengthSquared() > 0.001f ? Mathf.Max(0.0f, wishDir.Dot(slopeHoriz)) : 0.0f;
+            targetSpeed += downslopeAlign * RunDownslopeBoost;
+
+            Vector3 targetHoriz = wishDir * targetSpeed;
+            horizVel = horizVel.Lerp(targetHoriz, Mathf.Clamp(Acceleration * dt, 0.0f, 1.0f));
+        }
+        else
+        {
+            if (wishDir.LengthSquared() > 0.001f)
+            {
+                float airTargetSpeed = Mathf.Max(horizSpeed, sprinting ? SprintSpeed : WalkSpeed);
+                Vector3 targetHoriz = wishDir * airTargetSpeed;
+                horizVel = horizVel.Lerp(targetHoriz, Mathf.Clamp(AirControl * dt, 0.0f, 1.0f));
+            }
+        }
+
+        if (_jumpQueued)
+        {
+            _jumpQueued = false;
+            if (onFloor)
+            {
+                if (_isSliding)
+                {
+                    float boosted = Mathf.Min(Mathf.Max(horizVel.Length(), WalkSpeed) * SlideJumpBoost, MaxSlideSpeed);
+                    Vector3 jumpDir = horizVel.LengthSquared() > 0.01f ? horizVel.Normalized() : -Transform.Basis.Z;
+                    horizVel = jumpDir * boosted;
+                    _isSliding = false;
+                    _isCrouching = false;
+                }
+                vel.Y = JumpVelocity;
+                _jumpsRemaining = Mathf.Max(0, MaxJumps - 1);
+            }
+            else if (_jumpsRemaining > 0)
+            {
+                vel.Y = DoubleJumpVelocity;
+                _jumpsRemaining--;
+                _footsteps.PlayDoubleJump();
+            }
+        }
+
+        vel.X = horizVel.X;
+        vel.Z = horizVel.Z;
 
         Velocity = vel;
         MoveAndSlide();
 
-        UpdateFootsteps(dt, Input.IsKeyPressed(Key.Shift));
+        UpdateFootsteps(dt, sprinting);
 
         if (GlobalPosition.Y < FallRespawnY)
         {
             Respawn();
         }
 
+        UpdateCameraAndPosture(dt);
+    }
+
+    private void UpdateCameraAndPosture(float dt)
+    {
         float targetArm = _isThirdPerson ? ThirdPersonDistance : 0.0f;
         _currentArmLength = Mathf.Lerp(_currentArmLength, targetArm, Mathf.Clamp(dt * 12.0f, 0f, 1f));
         _springArm.SpringLength = _currentArmLength;
 
+        bool lowPosture = _isCrouching || _isSliding;
+        float targetEyeY = lowPosture ? CrouchEyeHeight : StandEyeHeight;
         float targetShoulderX = _isThirdPerson ? 0.45f : 0.0f;
+
         Vector3 pivotPos = _headPivot.Position;
         pivotPos.X = Mathf.Lerp(pivotPos.X, targetShoulderX, Mathf.Clamp(dt * 12.0f, 0f, 1f));
+        pivotPos.Y = Mathf.Lerp(pivotPos.Y, targetEyeY, Mathf.Clamp(dt * 14.0f, 0f, 1f));
         _headPivot.Position = pivotPos;
+
+        float targetScaleY = _isSliding ? 0.55f : (_isCrouching ? 0.68f : 1.0f);
+        Vector3 bodyScale = _visualBody.Scale;
+        bodyScale.Y = Mathf.Lerp(bodyScale.Y, targetScaleY, Mathf.Clamp(dt * 14.0f, 0f, 1f));
+        _visualBody.Scale = bodyScale;
     }
 
     private void BuildFootstepPlayer()
@@ -193,7 +332,7 @@ public partial class PlayerController : CharacterBody3D
             _footsteps.PlayStep(SampleCurrentBiome(), isLanding: true);
             _stepDistanceAccum = 0.0f;
         }
-        else if (onFloor)
+        else if (onFloor && !_isSliding)
         {
             float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
             if (horizSpeed > 0.4f)
@@ -251,7 +390,7 @@ public partial class PlayerController : CharacterBody3D
         _headPivot = new Node3D
         {
             Name = "HeadPivot",
-            Position = new Vector3(0.0f, 1.55f, 0.0f)
+            Position = new Vector3(0.0f, StandEyeHeight, 0.0f)
         };
         AddChild(_headPivot);
 
