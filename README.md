@@ -1,91 +1,37 @@
-# Isometric Souls-like (2D) — Project Roadmap
+# Craftory
 
-## Project Summary
+A low-poly 3D automation game built in **Godot 4 (.NET / C#)**.
 
-A 2D action RPG built in `Godot 4.x` focused on high-stakes combat, stamina management, and "fake" 3D depth. The game uses a 2:1 isometric projection to create a sense of verticality and exploration typical of the "Souls" genre.
+## Aesthetic & Design Direction
+- **Visual Style:** Low-poly PS2 / Source-era atmosphere (*Voices of the Void* mood and overcast palette) paired with flatter, continuous, flat-shaded triangulated terrain (*Astroneer*-style visible facets, no caves for now).
+- **Camera:** Seamless **1st-person** and **3rd-person** POV (`V` to toggle).
+- **Architecture:** Headless pure C# simulation (`src/Simulation`) decoupled from Godot 3D rendering (`src/Rendering`), interaction (`src/Interaction`), and audio (`src/Audio`).
 
-- **Engine:** `Godot 4.x`
-- **Language:** `GDScript`
-- **Art Style:** Pixel Art / Isometric
+## Project Layout
+```text
+craftory/
+├── assets/audio/footsteps/   # Pre-baked lo-fi biome footstep WAV clips
+├── scenes/                   # Main.tscn and playable scenes
+├── shaders/                  # Shared low-poly world shader
+└── src/
+    ├── Audio/                # Biome-aware footstep playback
+    ├── Interaction/          # 1st/3rd-person player controller & tools
+    ├── Rendering/            # Chunked terrain meshes, palettes, procedural models
+    └── Simulation/           # Pure C# world grid, tick loop, logistics, FSMs
+tools/
+└── generate_footsteps.py     # Offline DSP generator for lo-fi footstep WAVs
+```
 
----
+## Roadmap
+- [x] **Step 1 — Foundation & World Terrain:** Pure C# continuous `WorldGrid` heightfield, fixed-seed chunked flat-shaded terrain with live `[Tool]` editor preview, PS2/VotV world shader, 1st/3rd-person low-poly pill controller with fall respawn, and pre-baked lo-fi biome footsteps.
+- [ ] **Step 2 — Placement & Interaction:** Look-raycast build cursor, grid/foundation snapping, and placing/removing test structures.
+- [ ] **Step 3 — Resource Nodes:** Satisfactory-style ground rock/crack ore deposits (silver iron, rusted-green copper, dark coal).
+- [ ] **Step 4 — Deterministic Tick Scheduler:** Fixed `20 TPS` headless `SimulationWorld` (`Extractors -> Machines -> Logistics`).
+- [ ] **Step 5 — Logistics System:** Data-driven belts with backwards backpressure and `MultiMeshInstance3D` item rendering.
+- [ ] **Step 6 — Machine FSM & Procedural Kitbashing:** `Idle` / `Working` / `Blocked` / `Starved` states and code-generated low-poly machines (miner, smelter, belt).
 
-## Current Status
-
-> We are currently in the transition between Phase 1 (Core Foundation) and Phase 2 (Combat).
-
-- **Active Sprint:** Implementing I-Frames for dodging and finishing the Y-Sort depth system.
-- **Recent Milestone:** Standardized Hitbox/Hurtbox system completed.
-
----
-
-## 1. Core Logic & Mechanics
-
-This section covers the "under the hood" systems and player interactions.
-
-### Movement & Physics
-
-- Custom Cartesian-to-Isometric vector conversion.
-- State Machine: `IDLE`, `MOVE`, `JUMP`, `ROLL`, and `ATTACK`.
-- Z-Axis Simulation: Visual jumping independent of ground collision.
-
-### Combat Systems
-
-- Impact & Stagger: Heavy hits interrupt enemy actions or player movement.
-- Stamina Management: Resource drain for sprinting, jumping, and rolling.
-- Armor Weight: Equipment affects movement speed and dodge efficiency.
-
-### Interaction & Persistence
-
-- Swords in Stones: Acts as the primary saving mechanic and world checkpoint.
-- Environmental Interaction: Terrain effects like water slowing movement or grass hiding entities.
-
----
-
-## 2. World Design & Art
-
-Focuses on the "Isometric Illusion" and the progression of the game world.
-
-### Perspective Puzzles
-
-- Utilizing the 2:1 projection for verticality puzzles, hidden shortcuts, and ladders.
-- Lever-based mechanics to alter the environment.
-
-### Depth Management
-
-- Dynamic Y-Sorting for actors and tile layers.
-- Transparency triggers for occluded players behind walls.
-
-### The World (Zones)
-
-- **The Prairies:** A chill starting area with NPCs, shops, and minor slime threats.
-- **The Forest:** Increased difficulty featuring bears and skeletons.
-- **The Sunken Cathedral:** A magic-heavy zone filled with Deacons.
-- **The Overgrown Fortress:** A semi-abandoned military site (Outskirts → Outer → Inner).
-- **The Obsidian Peak:** The final imposing climb through snow and darkness.
-
----
-
-## 3. Enemies & AI
-
-The game features a variety of threats ranging from simple blobs to complex sentinels.
-
-### Enemy Roster
-
-- **Slimes:** Basic "Move Toward" AI found in the Prairies and Forest.
-- **Skeletons & Bears:** Aggressive melee threats with telegraphing.
-- **Deacons:** Magic-based ranged enemies.
-- **Sentinels:** Advanced AI found guarding the Overgrown Fortress.
-
-### AI Logic
-
-- `NavigationAgent2D` for pathfinding around isometric obstacles.
-- State-based behavior: `Idle` → `Patrol` → `Aggro` → `Attack`.
-
----
-
-## 4. Roadmap & Future Tasks
-
-- [ ] Visual Juice: Screen shake on heavy impact and dust particles for movement.
-- [ ] Elevation Logic: Dynamic collision mask swapping for multi-layer stairs.
-- [ ] Persistence: Save system for player stats and world state to `user://savegame.json`.
+## Controls
+- `WASD` — Move | `Shift` — Sprint | `Space` — Jump
+- `Mouse` — Look (`Esc` to release cursor, `Left-Click` to recapture)
+- `V` — Toggle 1st-person / 3rd-person POV
+- `Scroll Wheel` — Adjust 3rd-person follow distance
