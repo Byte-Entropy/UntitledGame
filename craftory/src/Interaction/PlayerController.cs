@@ -23,7 +23,7 @@ public partial class PlayerController : CharacterBody3D
     [Export] public float WalkStepDistance { get; set; } = 2.1f;
     [Export] public float SprintStepDistance { get; set; } = 2.75f;
     [Export] public float MaxStepHeight { get; set; } = 0.85f;
-    [Export] public float BeltCarrySpeed { get; set; } = 5.2f;
+    [Export] public float BeltCarrySpeed { get; set; } = 2.25f;
 
     [Export] public float SlideMinSpeed { get; set; } = 6.8f;
     [Export] public float SlideStopSpeed { get; set; } = 4.8f;
@@ -85,6 +85,7 @@ public partial class PlayerController : CharacterBody3D
     private float _elapsedTime;
     private float _rollTimer;
     private Vector3 _rollDir;
+    private Vector3 _lastBeltPush;
 
     private readonly Dictionary<OreType, int> _inventory = new();
     private readonly ToolType[] _hotbar = new ToolType[6];
@@ -307,7 +308,7 @@ public partial class PlayerController : CharacterBody3D
         bool crouchHeld = KeybindConfig.IsActionPressed(GameAction.CrouchSlide);
         bool sprinting = KeybindConfig.IsActionPressed(GameAction.SprintRoll) && !crouchHeld && wishDir.LengthSquared() > 0.001f;
 
-        Vector3 horizVel = new(vel.X, 0.0f, vel.Z);
+        Vector3 horizVel = new(vel.X - _lastBeltPush.X, 0.0f, vel.Z - _lastBeltPush.Z);
         float horizSpeed = horizVel.Length();
 
         if (_rollTimer > 0.0f)
@@ -424,6 +425,7 @@ public partial class PlayerController : CharacterBody3D
         }
 
         Vector3 beltPush = GetFloorBeltPush();
+        _lastBeltPush = beltPush;
         vel.X = horizVel.X + beltPush.X;
         vel.Z = horizVel.Z + beltPush.Z;
 

@@ -217,6 +217,9 @@ public partial class WorldTerrainView : Node3D
             depositsRoot.AddChild(node);
         }
 
+        MultiMeshInstance3D grass = PlainsGrassRenderer.BuildPlainsGrass(Grid, _seed);
+        AddChild(grass);
+
         _beaconsRoot = new Node3D { Name = "ScannerBeacons" };
         AddChild(_beaconsRoot);
     }

@@ -8,7 +8,7 @@ public static class StructureMeshFactory
     public const float CellSize = 2.5f;
     public const float FloorThickness = 0.36f;
     public const float RoofThickness = 0.28f;
-    public const float WallHeight = 3.0f;
+    public const float WallHeight = 2.25f;
 
     public static ArrayMesh BuildStructureMesh(StructureType type) => type switch
     {
