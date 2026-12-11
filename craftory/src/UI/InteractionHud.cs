@@ -7,8 +7,10 @@ namespace Craftory.UI;
 public partial class InteractionHud : CanvasLayer
 {
     [Export] public NodePath? PlayerPath { get; set; }
+    [Export] public NodePath? BuildControllerPath { get; set; }
 
     private PlayerController? _player;
+    private BuildController? _buildController;
     private ColorRect _crosshair = null!;
     private Label _promptLabel = null!;
     private Label _toastLabel = null!;
@@ -35,6 +37,11 @@ public partial class InteractionHud : CanvasLayer
                 RefreshHotbar();
             }
         }
+
+        if (BuildControllerPath != null && !BuildControllerPath.IsEmpty)
+        {
+            _buildController = GetNodeOrNull<BuildController>(BuildControllerPath);
+        }
     }
 
     public override void _Process(double delta)
@@ -49,7 +56,14 @@ public partial class InteractionHud : CanvasLayer
             _staminaBar.Value = _player.Stamina;
         }
 
-        if (_player?.HoveredDeposit != null && _crosshair.Visible)
+        if (_crosshair.Visible && _buildController != null && _buildController.IsBuildModeActive)
+        {
+            string piece = PlacedStructure.GetDisplayName(_buildController.SelectedType);
+            string removeHint = _buildController.HasHoveredStructure ? "  [RMB] Remove" : "";
+            _promptLabel.Text = $"Build: {piece}  |  [LMB] Place{removeHint}  [Q/E] Switch  [R] Rotate";
+            _promptLabel.Visible = true;
+        }
+        else if (_player?.HoveredDeposit != null && _crosshair.Visible)
         {
             MineralDeposit d = _player.HoveredDeposit;
             string name = MineralDeposit.GetDisplayName(d.Ore);

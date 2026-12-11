@@ -30,6 +30,18 @@ public static class PlayerModelFactory
             };
             root.AddChild(chisel);
         }
+        else if (equippedTool == ToolType.Mallet)
+        {
+            var mallet = new MeshInstance3D
+            {
+                Name = "MalletMesh",
+                Mesh = BuildMalletMesh(),
+                MaterialOverride = mat,
+                Position = new Vector3(0.48f, 0.98f, -0.24f),
+                RotationDegrees = new Vector3(-24.0f, 0.0f, -12.0f)
+            };
+            root.AddChild(mallet);
+        }
 
         return root;
     }
@@ -98,6 +110,24 @@ public static class PlayerModelFactory
         AddBox(st, new Vector3(0.0f, -0.14f, 0.0f), new Vector3(0.09f, 0.24f, 0.09f), handleWood);
         AddBox(st, new Vector3(0.0f, 0.11f, 0.0f), new Vector3(0.06f, 0.28f, 0.05f), steelShaft);
         AddBox(st, new Vector3(0.0f, 0.29f, 0.0f), new Vector3(0.08f, 0.10f, 0.025f), steelTip);
+
+        return st.Commit();
+    }
+
+    public static ArrayMesh BuildMalletMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        st.SetSmoothGroup(uint.MaxValue);
+
+        Color handleWood = new(0.44f, 0.27f, 0.15f);
+        Color titaniumHead = new(0.56f, 0.60f, 0.64f);
+        Color headCap = new(0.42f, 0.45f, 0.49f);
+
+        AddBox(st, new Vector3(0.0f, -0.08f, 0.0f), new Vector3(0.075f, 0.48f, 0.075f), handleWood);
+        AddBox(st, new Vector3(0.0f, 0.22f, 0.0f), new Vector3(0.18f, 0.17f, 0.32f), titaniumHead);
+        AddBox(st, new Vector3(0.0f, 0.22f, -0.17f), new Vector3(0.16f, 0.15f, 0.04f), headCap);
+        AddBox(st, new Vector3(0.0f, 0.22f, 0.17f), new Vector3(0.16f, 0.15f, 0.04f), headCap);
 
         return st.Commit();
     }

@@ -110,6 +110,7 @@ public partial class PlayerController : CharacterBody3D
         Health = MaxHealth;
         Stamina = MaxStamina;
         _hotbar[0] = ToolType.Chisel;
+        _hotbar[1] = ToolType.Mallet;
         _selectedSlot = 0;
 
         EnsureCollider();
