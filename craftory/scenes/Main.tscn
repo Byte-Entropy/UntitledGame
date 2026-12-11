@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://src/Rendering/WorldTerrainView.cs" id="1_terrain"]
 [ext_resource type="Script" path="res://src/Interaction/PlayerController.cs" id="2_player"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://src/UI/InventoryMenu.cs" id="8_inventory"]
 [ext_resource type="Script" path="res://src/Interaction/BuildController.cs" id="9_builder"]
 [ext_resource type="Script" path="res://src/UI/BuildWheelMenu.cs" id="10_wheel"]
+[ext_resource type="Script" path="res://src/Simulation/SimulationRunner.cs" id="11_sim"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.36, 0.43, 0.45, 1)
@@ -65,9 +66,13 @@ CharacterMaterial = SubResource("ShaderMaterial_world")
 [node name="PauseMenu" type="CanvasLayer" parent="."]
 script = ExtResource("4_pause")
 
+[node name="SimulationRunner" type="Node" parent="."]
+script = ExtResource("11_sim")
+
 [node name="DebugOverlay" type="CanvasLayer" parent="."]
 script = ExtResource("5_debug")
 PlayerPath = NodePath("../Player")
+SimulationPath = NodePath("../SimulationRunner")
 
 [node name="BuildController" type="Node3D" parent="."]
 script = ExtResource("9_builder")

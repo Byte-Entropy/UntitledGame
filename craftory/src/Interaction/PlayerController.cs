@@ -83,9 +83,9 @@ public partial class PlayerController : CharacterBody3D
 
     private float _lastShiftTapTime = -10.0f;
     private float _elapsedTime;
-    private float _rollTimer;
     private Vector3 _rollDir;
     private Vector3 _lastBeltPush;
+    private PlayerFsm _fsm = null!;
 
     private readonly Dictionary<OreType, int> _inventory = new();
     private readonly ToolType[] _hotbar = new ToolType[6];
@@ -95,7 +95,7 @@ public partial class PlayerController : CharacterBody3D
     public event Action<int, ToolType>? EquipmentChanged;
     public event Action<int>? BeltLeverPulled;
 
-    public float Health { get; private set; } = 100.0f;
+    public float Health => _fsm.Health;
     public float Stamina { get; private set; } = 100.0f;
     public float CurrentSpeed { get; private set; }
     public float HorizontalSpeed { get; private set; }
@@ -111,7 +111,9 @@ public partial class PlayerController : CharacterBody3D
     public bool IsNoclip => _isNoclip;
     public bool IsSliding => _isSliding;
     public bool IsCrouching => _isCrouching;
-    public bool IsRolling => _rollTimer > 0.0f;
+    public bool IsRolling => _fsm.IsRolling;
+    public bool IsInvulnerable => _fsm.IsInvulnerable;
+    public PlayerState FsmState => _fsm.State;
     public Camera3D ActiveCamera => _camera;
 
     public override void _Ready()
@@ -120,7 +122,8 @@ public partial class PlayerController : CharacterBody3D
         _currentArmLength = _isThirdPerson ? ThirdPersonDistance : 0.0f;
         _spawnPosition = GlobalPosition;
         _jumpsRemaining = MaxJumps;
-        Health = MaxHealth;
+        _fsm = new PlayerFsm(MaxHealth);
+        _fsm.Died += Respawn;
         Stamina = MaxStamina;
         _hotbar[0] = ToolType.Chisel;
         _hotbar[1] = ToolType.Mallet;
@@ -161,8 +164,13 @@ public partial class PlayerController : CharacterBody3D
         Velocity = Vector3.Zero;
         _isSliding = false;
         _isCrouching = false;
-        _rollTimer = 0.0f;
+        _fsm.Reset();
         _jumpsRemaining = MaxJumps;
+    }
+
+    public bool TakeDamage(float amount)
+    {
+        return _fsm.TryApplyDamage(amount);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -255,14 +263,14 @@ public partial class PlayerController : CharacterBody3D
 
     private void TryStartRoll()
     {
-        if (_isNoclip || _rollTimer > 0.0f || !IsOnFloor() || Stamina < RollStaminaCost) return;
+        if (_isNoclip || !IsOnFloor() || Stamina < RollStaminaCost) return;
+        if (!_fsm.TryStartRoll()) return;
 
         Vector3 wishDir = GetWishDirection();
         _rollDir = wishDir.LengthSquared() > 0.001f ? wishDir : -Transform.Basis.Z;
         _rollDir.Y = 0.0f;
         _rollDir = _rollDir.Normalized();
 
-        _rollTimer = RollDuration;
         _isSliding = false;
         _isCrouching = false;
         ConsumeStamina(RollStaminaCost);
@@ -275,7 +283,6 @@ public partial class PlayerController : CharacterBody3D
         _collider.Disabled = _isNoclip;
         _isSliding = false;
         _isCrouching = false;
-        _rollTimer = 0.0f;
         Velocity = Vector3.Zero;
     }
 
@@ -311,11 +318,10 @@ public partial class PlayerController : CharacterBody3D
         Vector3 horizVel = new(vel.X - _lastBeltPush.X, 0.0f, vel.Z - _lastBeltPush.Z);
         float horizSpeed = horizVel.Length();
 
-        if (_rollTimer > 0.0f)
+        if (_fsm.IsRolling)
         {
-            _rollTimer -= dt;
-            float rollT = Mathf.Clamp(_rollTimer / RollDuration, 0.0f, 1.0f);
-            float speed = Mathf.Lerp(WalkSpeed, RollSpeed, rollT);
+            float rollRemaining = 1.0f - _fsm.RollProgress;
+            float speed = Mathf.Lerp(WalkSpeed, RollSpeed, rollRemaining);
             horizVel = _rollDir * speed;
             _jumpQueued = false;
         }
@@ -429,10 +435,12 @@ public partial class PlayerController : CharacterBody3D
         vel.X = horizVel.X + beltPush.X;
         vel.Z = horizVel.Z + beltPush.Z;
 
-        UpdateStaminaRegen(dt, _rollTimer > 0.0f);
+        UpdateStaminaRegen(dt, _fsm.IsRolling);
 
         Velocity = vel;
         MoveWithStepUp(dt, onFloor);
+
+        _fsm.StepTick(IsOnFloor(), horizVel.LengthSquared() > 0.15f, _isSliding);
 
         UpdateFootsteps(dt, sprinting);
         UpdateTelemetry(dt);
@@ -627,7 +635,7 @@ public partial class PlayerController : CharacterBody3D
         _currentArmLength = Mathf.Lerp(_currentArmLength, targetArm, Mathf.Clamp(dt * 12.0f, 0f, 1f));
         _springArm.SpringLength = _currentArmLength;
 
-        bool lowPosture = _isCrouching || _isSliding || _rollTimer > 0.0f;
+        bool lowPosture = _isCrouching || _isSliding || _fsm.IsRolling;
         float targetEyeY = lowPosture ? CrouchEyeHeight : StandEyeHeight;
         float targetShoulderX = _isThirdPerson ? 0.45f : 0.0f;
 
@@ -636,15 +644,14 @@ public partial class PlayerController : CharacterBody3D
         pivotPos.Y = Mathf.Lerp(pivotPos.Y, targetEyeY, Mathf.Clamp(dt * 14.0f, 0f, 1f));
         _headPivot.Position = pivotPos;
 
-        float targetScaleY = _isSliding || _rollTimer > 0.0f ? 0.55f : (_isCrouching ? 0.68f : 1.0f);
+        float targetScaleY = _isSliding || _fsm.IsRolling ? 0.55f : (_isCrouching ? 0.68f : 1.0f);
         Vector3 bodyScale = _visualBody.Scale;
         bodyScale.Y = Mathf.Lerp(bodyScale.Y, targetScaleY, Mathf.Clamp(dt * 14.0f, 0f, 1f));
         _visualBody.Scale = bodyScale;
 
-        if (_rollTimer > 0.0f)
+        if (_fsm.IsRolling)
         {
-            float progress = 1.0f - (_rollTimer / RollDuration);
-            _visualBody.Rotation = new Vector3(-progress * Mathf.Tau, 0.0f, 0.0f);
+            _visualBody.Rotation = new Vector3(-_fsm.RollProgress * Mathf.Tau, 0.0f, 0.0f);
         }
         else
         {
@@ -667,7 +674,7 @@ public partial class PlayerController : CharacterBody3D
             _footsteps.PlayStep(SampleCurrentBiome(), isLanding: true);
             _stepDistanceAccum = 0.0f;
         }
-        else if (onFloor && !_isSliding && _rollTimer <= 0.0f)
+        else if (onFloor && !_isSliding && !_fsm.IsRolling)
         {
             float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
             if (horizSpeed > 0.4f)

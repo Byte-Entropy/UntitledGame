@@ -1,4 +1,5 @@
 using Craftory.Interaction;
+using Craftory.Simulation;
 using Godot;
 
 namespace Craftory.UI;
@@ -6,8 +7,10 @@ namespace Craftory.UI;
 public partial class DebugOverlay : CanvasLayer
 {
     [Export] public NodePath? PlayerPath { get; set; }
+    [Export] public NodePath? SimulationPath { get; set; }
 
     private PlayerController? _player;
+    private SimulationRunner? _simRunner;
     private PanelContainer _panel = null!;
     private Label _label = null!;
     private bool _visible;
@@ -21,6 +24,11 @@ public partial class DebugOverlay : CanvasLayer
         if (PlayerPath != null && !PlayerPath.IsEmpty)
         {
             _player = GetNodeOrNull<PlayerController>(PlayerPath);
+        }
+
+        if (SimulationPath != null && !SimulationPath.IsEmpty)
+        {
+            _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
         }
     }
 
@@ -44,21 +52,20 @@ public partial class DebugOverlay : CanvasLayer
 
         string state = _player.IsNoclip
             ? "NOCLIP"
-            : _player.IsSliding
-                ? "SLIDE"
-                : _player.IsCrouching
-                    ? "CROUCH"
-                    : _player.IsOnFloor() ? "GROUND" : "AIR";
+            : _player.FsmState.ToString().ToUpperInvariant();
+
+        long simTick = _simRunner?.World.CurrentTick ?? 0;
 
         _label.Text =
-            $"FPS:    {Engine.GetFramesPerSecond():F0}\n" +
-            $"XYZ:    {pos.X:F2}, {pos.Y:F2}, {pos.Z:F2}\n" +
-            $"Look:   {lookText}\n" +
-            $"Health: {_player.Health:F0} / {_player.MaxHealth:F0}\n" +
-            $"Speed:  {_player.CurrentSpeed:F2} m/s (H: {_player.HorizontalSpeed:F2})\n" +
-            $"Accel:  {_player.CurrentAccel:F2} m/s^2\n" +
-            $"Biome:  {_player.CurrentBiome}\n" +
-            $"State:  {state}";
+            $"FPS:      {Engine.GetFramesPerSecond():F0}\n" +
+            $"XYZ:      {pos.X:F2}, {pos.Y:F2}, {pos.Z:F2}\n" +
+            $"Look:     {lookText}\n" +
+            $"Health:   {_player.Health:F0} / {_player.MaxHealth:F0}\n" +
+            $"Speed:    {_player.CurrentSpeed:F2} m/s (H: {_player.HorizontalSpeed:F2})\n" +
+            $"Accel:    {_player.CurrentAccel:F2} m/s^2\n" +
+            $"Biome:    {_player.CurrentBiome}\n" +
+            $"FSM:      {state} | I-Frames: {(_player.IsInvulnerable ? "YES" : "no")}\n" +
+            $"SimTick:  {simTick} (20 TPS)";
     }
 
     private void BuildUi()
