@@ -23,20 +23,27 @@ public partial class PlayerController : CharacterBody3D
     [Export] public float WalkStepDistance { get; set; } = 2.1f;
     [Export] public float SprintStepDistance { get; set; } = 2.75f;
 
-    [Export] public float SlideMinSpeed { get; set; } = 6.5f;
+    [Export] public float SlideMinSpeed { get; set; } = 6.8f;
+    [Export] public float SlideStopSpeed { get; set; } = 4.8f;
     [Export] public float SlideInitialBoost { get; set; } = 1.22f;
-    [Export] public float SlideFriction { get; set; } = 4.2f;
-    [Export] public float SlideDownslopeAccel { get; set; } = 24.0f;
-    [Export] public float SlideSteerStrength { get; set; } = 2.8f;
-    [Export] public float SlideJumpBoost { get; set; } = 1.30f;
-    [Export] public float MaxSlideSpeed { get; set; } = 22.0f;
-    [Export] public float RunDownslopeBoost { get; set; } = 4.5f;
+    [Export] public float SlideFriction { get; set; } = 10.5f;
+    [Export] public float SlideDownslopeAccel { get; set; } = 22.0f;
+    [Export] public float SlideSteerStrength { get; set; } = 2.4f;
+    [Export] public float SlideJumpBoost { get; set; } = 1.28f;
+    [Export] public float MaxSlideSpeed { get; set; } = 21.0f;
+    [Export] public float RunDownslopeBoost { get; set; } = 4.0f;
 
     [Export] public float StandEyeHeight { get; set; } = 1.55f;
     [Export] public float CrouchEyeHeight { get; set; } = 0.92f;
     [Export] public float NoclipSpeed { get; set; } = 18.0f;
     [Export] public float NoclipSprintSpeed { get; set; } = 42.0f;
     [Export] public float MaxHealth { get; set; } = 100.0f;
+    [Export] public float MaxStamina { get; set; } = 100.0f;
+    [Export] public float SprintStaminaDrain { get; set; } = 22.0f;
+    [Export] public float SlideStaminaCost { get; set; } = 14.0f;
+    [Export] public float DoubleJumpStaminaCost { get; set; } = 12.0f;
+    [Export] public float StaminaRegenRate { get; set; } = 26.0f;
+    [Export] public float StaminaRegenDelay { get; set; } = 0.65f;
     [Export] public float MineReach { get; set; } = 7.0f;
 
     [Export] public bool StartInThirdPerson { get; set; } = false;
@@ -68,12 +75,14 @@ public partial class PlayerController : CharacterBody3D
     private bool _isSliding;
     private bool _isNoclip;
     private Vector3 _prevVelocity;
+    private float _staminaRegenTimer;
 
     private readonly Dictionary<OreType, int> _inventory = new();
 
     public event Action<OreType, int, int>? DepositMined;
 
     public float Health { get; private set; } = 100.0f;
+    public float Stamina { get; private set; } = 100.0f;
     public float CurrentSpeed { get; private set; }
     public float HorizontalSpeed { get; private set; }
     public float CurrentAccel { get; private set; }
@@ -93,6 +102,7 @@ public partial class PlayerController : CharacterBody3D
         _spawnPosition = GlobalPosition;
         _jumpsRemaining = MaxJumps;
         Health = MaxHealth;
+        Stamina = MaxStamina;
 
         EnsureCollider();
         BuildCameraRig();
@@ -233,7 +243,13 @@ public partial class PlayerController : CharacterBody3D
 
         Vector3 wishDir = (Transform.Basis * new Vector3(inputDir.X, 0.0f, inputDir.Y)).Normalized();
         bool crouchHeld = Input.IsKeyPressed(Key.C);
-        bool sprinting = Input.IsKeyPressed(Key.Shift) && !crouchHeld;
+        bool wantsSprint = Input.IsKeyPressed(Key.Shift) && !crouchHeld && wishDir.LengthSquared() > 0.001f;
+        bool sprinting = wantsSprint && Stamina > 1.0f;
+
+        if (sprinting && onFloor && !_isSliding)
+        {
+            ConsumeStamina(SprintStaminaDrain * dt);
+        }
 
         Vector3 horizVel = new(vel.X, 0.0f, vel.Z);
         float horizSpeed = horizVel.Length();
@@ -242,9 +258,10 @@ public partial class PlayerController : CharacterBody3D
         {
             if (!_isSliding && !_isCrouching)
             {
-                if (horizSpeed >= SlideMinSpeed)
+                if (horizSpeed >= SlideMinSpeed && Stamina >= 10.0f)
                 {
                     _isSliding = true;
+                    ConsumeStamina(SlideStaminaCost);
                     Vector3 boostDir = horizSpeed > 0.1f ? horizVel.Normalized() : -Transform.Basis.Z;
                     horizVel = boostDir * Mathf.Min(horizSpeed * SlideInitialBoost, MaxSlideSpeed);
                 }
@@ -266,7 +283,7 @@ public partial class PlayerController : CharacterBody3D
             Vector3 slopeHoriz = new(floorNormal.X, 0.0f, floorNormal.Z);
             float slopeMag = slopeHoriz.Length();
 
-            if (slopeMag > 0.02f)
+            if (slopeMag > 0.14f)
             {
                 horizVel += slopeHoriz * SlideDownslopeAccel * dt;
             }
@@ -284,7 +301,11 @@ public partial class PlayerController : CharacterBody3D
                 horizVel = horizVel.Normalized() * Mathf.Min(newSpeed, MaxSlideSpeed);
             }
 
-            if (horizVel.Length() <= CrouchSpeed && slopeMag < 0.08f)
+            float downhillDot = horizVel.LengthSquared() > 0.01f && slopeMag > 0.01f
+                ? horizVel.Normalized().Dot(slopeHoriz)
+                : 0.0f;
+
+            if (horizVel.Length() <= SlideStopSpeed && downhillDot < 0.16f)
             {
                 _isSliding = false;
                 _isCrouching = true;
@@ -332,9 +353,12 @@ public partial class PlayerController : CharacterBody3D
             {
                 vel.Y = DoubleJumpVelocity;
                 _jumpsRemaining--;
+                ConsumeStamina(DoubleJumpStaminaCost);
                 _footsteps.PlayDoubleJump();
             }
         }
+
+        UpdateStaminaRegen(dt, sprinting || _isSliding);
 
         vel.X = horizVel.X;
         vel.Z = horizVel.Z;
@@ -351,6 +375,25 @@ public partial class PlayerController : CharacterBody3D
         }
 
         UpdateCameraAndPosture(dt);
+    }
+
+    private void ConsumeStamina(float amount)
+    {
+        Stamina = Mathf.Max(0.0f, Stamina - amount);
+        _staminaRegenTimer = StaminaRegenDelay;
+    }
+
+    private void UpdateStaminaRegen(float dt, bool draining)
+    {
+        if (draining) return;
+
+        if (_staminaRegenTimer > 0.0f)
+        {
+            _staminaRegenTimer -= dt;
+            return;
+        }
+
+        Stamina = Mathf.Min(MaxStamina, Stamina + StaminaRegenRate * dt);
     }
 
     private void ProcessNoclip(float dt)
