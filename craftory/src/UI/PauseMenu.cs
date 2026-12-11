@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Craftory.Interaction;
 using Godot;
 
 namespace Craftory.UI;
@@ -8,10 +10,13 @@ public partial class PauseMenu : CanvasLayer
     private VBoxContainer _mainPanel = null!;
     private VBoxContainer _soundPanel = null!;
     private VBoxContainer _videoPanel = null!;
+    private VBoxContainer _controlsPanel = null!;
     private Label _volumeValueLabel = null!;
     private HSlider _volumeSlider = null!;
     private CheckBox _muteCheck = null!;
 
+    private readonly Dictionary<GameAction, Button> _bindButtons = new();
+    private GameAction? _listeningAction;
     private bool _isOpen;
 
     public override void _Ready()
@@ -25,28 +30,44 @@ public partial class PauseMenu : CanvasLayer
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape)
+        if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
-            if (!_isOpen)
+            if (_listeningAction.HasValue)
             {
-                SetMenuOpen(true);
-            }
-            else if (!_mainPanel.Visible)
-            {
-                ShowPanel(_mainPanel);
-            }
-            else
-            {
-                SetMenuOpen(false);
+                if (key.Keycode != Key.Escape)
+                {
+                    KeybindConfig.SetKey(_listeningAction.Value, key.Keycode);
+                }
+                _listeningAction = null;
+                RefreshBindButtons();
+                GetViewport().SetInputAsHandled();
+                return;
             }
 
-            GetViewport().SetInputAsHandled();
+            if (key.Keycode == Key.Escape)
+            {
+                if (!_isOpen)
+                {
+                    SetMenuOpen(true);
+                }
+                else if (!_mainPanel.Visible)
+                {
+                    ShowPanel(_mainPanel);
+                }
+                else
+                {
+                    SetMenuOpen(false);
+                }
+
+                GetViewport().SetInputAsHandled();
+            }
         }
     }
 
     private void SetMenuOpen(bool open)
     {
         _isOpen = open;
+        _listeningAction = null;
         _root.Visible = open;
         GetTree().Paused = open;
 
@@ -63,9 +84,16 @@ public partial class PauseMenu : CanvasLayer
 
     private void ShowPanel(VBoxContainer panel)
     {
+        _listeningAction = null;
         _mainPanel.Visible = panel == _mainPanel;
         _soundPanel.Visible = panel == _soundPanel;
         _videoPanel.Visible = panel == _videoPanel;
+        _controlsPanel.Visible = panel == _controlsPanel;
+
+        if (panel == _controlsPanel)
+        {
+            RefreshBindButtons();
+        }
     }
 
     private void BuildUi()
@@ -89,7 +117,7 @@ public partial class PauseMenu : CanvasLayer
         var panelBox = new PanelContainer
         {
             Name = "MenuBox",
-            CustomMinimumSize = new Vector2(320, 0)
+            CustomMinimumSize = new Vector2(400, 0)
         };
         var panelStyle = new StyleBoxFlat
         {
@@ -99,10 +127,10 @@ public partial class PauseMenu : CanvasLayer
             BorderWidthBottom = 2,
             BorderWidthLeft = 2,
             BorderWidthRight = 2,
-            ContentMarginTop = 24,
-            ContentMarginBottom = 24,
-            ContentMarginLeft = 24,
-            ContentMarginRight = 24
+            ContentMarginTop = 22,
+            ContentMarginBottom = 22,
+            ContentMarginLeft = 22,
+            ContentMarginRight = 22
         };
         panelBox.AddThemeStyleboxOverride("panel", panelStyle);
         center.AddChild(panelBox);
@@ -113,6 +141,7 @@ public partial class PauseMenu : CanvasLayer
         BuildMainPanel(stack);
         BuildSoundPanel(stack);
         BuildVideoPanel(stack);
+        BuildControlsPanel(stack);
     }
 
     private void BuildMainPanel(VBoxContainer parent)
@@ -127,6 +156,10 @@ public partial class PauseMenu : CanvasLayer
         resumeBtn.Pressed += () => SetMenuOpen(false);
         _mainPanel.AddChild(resumeBtn);
 
+        var controlsBtn = CreateButton("Controls");
+        controlsBtn.Pressed += () => ShowPanel(_controlsPanel);
+        _mainPanel.AddChild(controlsBtn);
+
         var soundBtn = CreateButton("Sound");
         soundBtn.Pressed += () => ShowPanel(_soundPanel);
         _mainPanel.AddChild(soundBtn);
@@ -138,6 +171,73 @@ public partial class PauseMenu : CanvasLayer
         var exitBtn = CreateButton("Exit");
         exitBtn.Pressed += () => GetTree().Quit();
         _mainPanel.AddChild(exitBtn);
+    }
+
+    private void BuildControlsPanel(VBoxContainer parent)
+    {
+        _controlsPanel = new VBoxContainer { Name = "ControlsPanel", Visible = false };
+        _controlsPanel.AddThemeConstantOverride("separation", 10);
+        parent.AddChild(_controlsPanel);
+
+        _controlsPanel.AddChild(CreateHeader("CONTROLS (Click to Rebind)"));
+
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(360, 320)
+        };
+        _controlsPanel.AddChild(scroll);
+
+        var list = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        list.AddThemeConstantOverride("separation", 6);
+        scroll.AddChild(list);
+
+        foreach (GameAction action in KeybindConfig.AllActions)
+        {
+            var row = new HBoxContainer();
+            var label = new Label
+            {
+                Text = KeybindConfig.GetActionLabel(action),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
+
+            GameAction captured = action;
+            var btn = new Button
+            {
+                Text = KeybindConfig.GetKeyName(captured),
+                CustomMinimumSize = new Vector2(115, 30)
+            };
+            btn.Pressed += () => StartRebind(captured);
+
+            _bindButtons[captured] = btn;
+            row.AddChild(label);
+            row.AddChild(btn);
+            list.AddChild(row);
+        }
+
+        var backBtn = CreateButton("Back");
+        backBtn.Pressed += () => ShowPanel(_mainPanel);
+        _controlsPanel.AddChild(backBtn);
+    }
+
+    private void StartRebind(GameAction action)
+    {
+        _listeningAction = action;
+        RefreshBindButtons();
+        if (_bindButtons.TryGetValue(action, out var btn))
+        {
+            btn.Text = "Press key...";
+        }
+    }
+
+    private void RefreshBindButtons()
+    {
+        foreach (var kvp in _bindButtons)
+        {
+            kvp.Value.Text = KeybindConfig.GetKeyName(kvp.Key);
+        }
     }
 
     private void BuildSoundPanel(VBoxContainer parent)
@@ -234,7 +334,7 @@ public partial class PauseMenu : CanvasLayer
         return new Button
         {
             Text = text,
-            CustomMinimumSize = new Vector2(0, 38)
+            CustomMinimumSize = new Vector2(0, 36)
         };
     }
 }

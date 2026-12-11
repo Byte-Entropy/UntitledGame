@@ -22,6 +22,8 @@ public partial class PlayerController : CharacterBody3D
     [Export] public float FallRespawnY { get; set; } = -20.0f;
     [Export] public float WalkStepDistance { get; set; } = 2.1f;
     [Export] public float SprintStepDistance { get; set; } = 2.75f;
+    [Export] public float MaxStepHeight { get; set; } = 0.52f;
+    [Export] public float BeltCarrySpeed { get; set; } = 4.5f;
 
     [Export] public float SlideMinSpeed { get; set; } = 6.8f;
     [Export] public float SlideStopSpeed { get; set; } = 4.8f;
@@ -33,15 +35,17 @@ public partial class PlayerController : CharacterBody3D
     [Export] public float MaxSlideSpeed { get; set; } = 21.0f;
     [Export] public float RunDownslopeBoost { get; set; } = 4.0f;
 
+    [Export] public float RollSpeed { get; set; } = 14.5f;
+    [Export] public float RollDuration { get; set; } = 0.36f;
+    [Export] public float RollStaminaCost { get; set; } = 28.0f;
+    [Export] public float RollDoubleTapWindow { get; set; } = 0.28f;
+
     [Export] public float StandEyeHeight { get; set; } = 1.55f;
     [Export] public float CrouchEyeHeight { get; set; } = 0.92f;
     [Export] public float NoclipSpeed { get; set; } = 18.0f;
     [Export] public float NoclipSprintSpeed { get; set; } = 42.0f;
     [Export] public float MaxHealth { get; set; } = 100.0f;
     [Export] public float MaxStamina { get; set; } = 100.0f;
-    [Export] public float SprintStaminaDrain { get; set; } = 22.0f;
-    [Export] public float SlideStaminaCost { get; set; } = 14.0f;
-    [Export] public float DoubleJumpStaminaCost { get; set; } = 12.0f;
     [Export] public float StaminaRegenRate { get; set; } = 26.0f;
     [Export] public float StaminaRegenDelay { get; set; } = 0.65f;
     [Export] public float MineReach { get; set; } = 7.0f;
@@ -77,6 +81,11 @@ public partial class PlayerController : CharacterBody3D
     private Vector3 _prevVelocity;
     private float _staminaRegenTimer;
 
+    private float _lastShiftTapTime = -10.0f;
+    private float _elapsedTime;
+    private float _rollTimer;
+    private Vector3 _rollDir;
+
     private readonly Dictionary<OreType, int> _inventory = new();
     private readonly ToolType[] _hotbar = new ToolType[6];
     private int _selectedSlot;
@@ -99,6 +108,7 @@ public partial class PlayerController : CharacterBody3D
     public bool IsNoclip => _isNoclip;
     public bool IsSliding => _isSliding;
     public bool IsCrouching => _isCrouching;
+    public bool IsRolling => _rollTimer > 0.0f;
     public Camera3D ActiveCamera => _camera;
 
     public override void _Ready()
@@ -144,6 +154,7 @@ public partial class PlayerController : CharacterBody3D
         Velocity = Vector3.Zero;
         _isSliding = false;
         _isCrouching = false;
+        _rollTimer = 0.0f;
         _jumpsRemaining = MaxJumps;
     }
 
@@ -151,18 +162,30 @@ public partial class PlayerController : CharacterBody3D
     {
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
-            if (key.Keycode == Key.F5)
+            if (KeybindConfig.Matches(key, GameAction.TogglePov))
             {
                 _isThirdPerson = !_isThirdPerson;
                 UpdateBodyVisibility();
             }
-            else if (key.Keycode == Key.N)
+            else if (KeybindConfig.Matches(key, GameAction.Noclip))
             {
                 ToggleNoclip();
             }
-            else if (key.Keycode == Key.Space)
+            else if (KeybindConfig.Matches(key, GameAction.Jump))
             {
                 _jumpQueued = true;
+            }
+            else if (KeybindConfig.Matches(key, GameAction.SprintRoll))
+            {
+                if (_elapsedTime - _lastShiftTapTime <= RollDoubleTapWindow)
+                {
+                    TryStartRoll();
+                    _lastShiftTapTime = -10.0f;
+                }
+                else
+                {
+                    _lastShiftTapTime = _elapsedTime;
+                }
             }
             else if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key6)
             {
@@ -186,7 +209,15 @@ public partial class PlayerController : CharacterBody3D
             {
                 if (_isThirdPerson)
                 {
-                    ThirdPersonDistance = Mathf.Clamp(ThirdPersonDistance - 0.6f, MinThirdPersonDistance, MaxThirdPersonDistance);
+                    if (ThirdPersonDistance <= MinThirdPersonDistance + 0.05f)
+                    {
+                        _isThirdPerson = false;
+                        UpdateBodyVisibility();
+                    }
+                    else
+                    {
+                        ThirdPersonDistance = Mathf.Clamp(ThirdPersonDistance - 0.65f, MinThirdPersonDistance, MaxThirdPersonDistance);
+                    }
                 }
             }
             else if (mb.ButtonIndex == MouseButton.WheelDown)
@@ -194,11 +225,12 @@ public partial class PlayerController : CharacterBody3D
                 if (!_isThirdPerson)
                 {
                     _isThirdPerson = true;
+                    ThirdPersonDistance = MinThirdPersonDistance;
                     UpdateBodyVisibility();
                 }
                 else
                 {
-                    ThirdPersonDistance = Mathf.Clamp(ThirdPersonDistance + 0.6f, MinThirdPersonDistance, MaxThirdPersonDistance);
+                    ThirdPersonDistance = Mathf.Clamp(ThirdPersonDistance + 0.65f, MinThirdPersonDistance, MaxThirdPersonDistance);
                 }
             }
         }
@@ -210,18 +242,36 @@ public partial class PlayerController : CharacterBody3D
         }
     }
 
+    private void TryStartRoll()
+    {
+        if (_isNoclip || _rollTimer > 0.0f || !IsOnFloor() || Stamina < RollStaminaCost) return;
+
+        Vector3 wishDir = GetWishDirection();
+        _rollDir = wishDir.LengthSquared() > 0.001f ? wishDir : -Transform.Basis.Z;
+        _rollDir.Y = 0.0f;
+        _rollDir = _rollDir.Normalized();
+
+        _rollTimer = RollDuration;
+        _isSliding = false;
+        _isCrouching = false;
+        ConsumeStamina(RollStaminaCost);
+        _footsteps.PlayDoubleJump();
+    }
+
     private void ToggleNoclip()
     {
         _isNoclip = !_isNoclip;
         _collider.Disabled = _isNoclip;
         _isSliding = false;
         _isCrouching = false;
+        _rollTimer = 0.0f;
         Velocity = Vector3.Zero;
     }
 
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        _elapsedTime += dt;
 
         if (_isNoclip)
         {
@@ -243,141 +293,134 @@ public partial class PlayerController : CharacterBody3D
             vel.Y -= Gravity * dt;
         }
 
-        Vector2 inputDir = Vector2.Zero;
-        if (Input.IsKeyPressed(Key.W)) inputDir.Y -= 1.0f;
-        if (Input.IsKeyPressed(Key.S)) inputDir.Y += 1.0f;
-        if (Input.IsKeyPressed(Key.A)) inputDir.X -= 1.0f;
-        if (Input.IsKeyPressed(Key.D)) inputDir.X += 1.0f;
-
-        if (inputDir.LengthSquared() > 0.001f)
-        {
-            inputDir = inputDir.Normalized();
-        }
-
-        Vector3 wishDir = (Transform.Basis * new Vector3(inputDir.X, 0.0f, inputDir.Y)).Normalized();
-        bool crouchHeld = Input.IsKeyPressed(Key.C);
-        bool wantsSprint = Input.IsKeyPressed(Key.Shift) && !crouchHeld && wishDir.LengthSquared() > 0.001f;
-        bool sprinting = wantsSprint && Stamina > 1.0f;
-
-        if (sprinting && onFloor && !_isSliding)
-        {
-            ConsumeStamina(SprintStaminaDrain * dt);
-        }
+        Vector3 wishDir = GetWishDirection();
+        bool crouchHeld = KeybindConfig.IsActionPressed(GameAction.CrouchSlide);
+        bool sprinting = KeybindConfig.IsActionPressed(GameAction.SprintRoll) && !crouchHeld && wishDir.LengthSquared() > 0.001f;
 
         Vector3 horizVel = new(vel.X, 0.0f, vel.Z);
         float horizSpeed = horizVel.Length();
 
-        if (crouchHeld && onFloor)
+        if (_rollTimer > 0.0f)
         {
-            if (!_isSliding && !_isCrouching)
+            _rollTimer -= dt;
+            float rollT = Mathf.Clamp(_rollTimer / RollDuration, 0.0f, 1.0f);
+            float speed = Mathf.Lerp(WalkSpeed, RollSpeed, rollT);
+            horizVel = _rollDir * speed;
+            _jumpQueued = false;
+        }
+        else
+        {
+            if (crouchHeld && onFloor)
             {
-                if (horizSpeed >= SlideMinSpeed && Stamina >= 10.0f)
+                if (!_isSliding && !_isCrouching)
                 {
-                    _isSliding = true;
-                    ConsumeStamina(SlideStaminaCost);
-                    Vector3 boostDir = horizSpeed > 0.1f ? horizVel.Normalized() : -Transform.Basis.Z;
-                    horizVel = boostDir * Mathf.Min(horizSpeed * SlideInitialBoost, MaxSlideSpeed);
+                    if (horizSpeed >= SlideMinSpeed)
+                    {
+                        _isSliding = true;
+                        Vector3 boostDir = horizSpeed > 0.1f ? horizVel.Normalized() : -Transform.Basis.Z;
+                        horizVel = boostDir * Mathf.Min(horizSpeed * SlideInitialBoost, MaxSlideSpeed);
+                    }
+                    else
+                    {
+                        _isCrouching = true;
+                    }
                 }
-                else
+            }
+            else
+            {
+                _isSliding = false;
+                _isCrouching = false;
+            }
+
+            if (_isSliding && onFloor)
+            {
+                Vector3 floorNormal = GetFloorNormal();
+                Vector3 slopeHoriz = new(floorNormal.X, 0.0f, floorNormal.Z);
+                float slopeMag = slopeHoriz.Length();
+
+                if (slopeMag > 0.14f)
                 {
+                    horizVel += slopeHoriz * SlideDownslopeAccel * dt;
+                }
+
+                if (wishDir.LengthSquared() > 0.001f)
+                {
+                    horizVel += wishDir * SlideSteerStrength * dt;
+                }
+
+                float currentSpeed = horizVel.Length();
+                if (currentSpeed > 0.01f)
+                {
+                    float drop = SlideFriction * dt;
+                    float newSpeed = Mathf.Max(0.0f, currentSpeed - drop);
+                    horizVel = horizVel.Normalized() * Mathf.Min(newSpeed, MaxSlideSpeed);
+                }
+
+                float downhillDot = horizVel.LengthSquared() > 0.01f && slopeMag > 0.01f
+                    ? horizVel.Normalized().Dot(slopeHoriz)
+                    : 0.0f;
+
+                if (horizVel.Length() <= SlideStopSpeed && downhillDot < 0.16f)
+                {
+                    _isSliding = false;
                     _isCrouching = true;
                 }
             }
-        }
-        else
-        {
-            _isSliding = false;
-            _isCrouching = false;
-        }
-
-        if (_isSliding && onFloor)
-        {
-            Vector3 floorNormal = GetFloorNormal();
-            Vector3 slopeHoriz = new(floorNormal.X, 0.0f, floorNormal.Z);
-            float slopeMag = slopeHoriz.Length();
-
-            if (slopeMag > 0.14f)
+            else if (onFloor)
             {
-                horizVel += slopeHoriz * SlideDownslopeAccel * dt;
+                float targetSpeed = _isCrouching ? CrouchSpeed : (sprinting ? SprintSpeed : WalkSpeed);
+
+                Vector3 floorNormal = GetFloorNormal();
+                Vector3 slopeHoriz = new(floorNormal.X, 0.0f, floorNormal.Z);
+                float downslopeAlign = wishDir.LengthSquared() > 0.001f ? Mathf.Max(0.0f, wishDir.Dot(slopeHoriz)) : 0.0f;
+                targetSpeed += downslopeAlign * RunDownslopeBoost;
+
+                Vector3 targetHoriz = wishDir * targetSpeed;
+                horizVel = horizVel.Lerp(targetHoriz, Mathf.Clamp(Acceleration * dt, 0.0f, 1.0f));
             }
-
-            if (wishDir.LengthSquared() > 0.001f)
+            else
             {
-                horizVel += wishDir * SlideSteerStrength * dt;
-            }
-
-            float currentSpeed = horizVel.Length();
-            if (currentSpeed > 0.01f)
-            {
-                float drop = SlideFriction * dt;
-                float newSpeed = Mathf.Max(0.0f, currentSpeed - drop);
-                horizVel = horizVel.Normalized() * Mathf.Min(newSpeed, MaxSlideSpeed);
-            }
-
-            float downhillDot = horizVel.LengthSquared() > 0.01f && slopeMag > 0.01f
-                ? horizVel.Normalized().Dot(slopeHoriz)
-                : 0.0f;
-
-            if (horizVel.Length() <= SlideStopSpeed && downhillDot < 0.16f)
-            {
-                _isSliding = false;
-                _isCrouching = true;
-            }
-        }
-        else if (onFloor)
-        {
-            float targetSpeed = _isCrouching ? CrouchSpeed : (sprinting ? SprintSpeed : WalkSpeed);
-
-            Vector3 floorNormal = GetFloorNormal();
-            Vector3 slopeHoriz = new(floorNormal.X, 0.0f, floorNormal.Z);
-            float downslopeAlign = wishDir.LengthSquared() > 0.001f ? Mathf.Max(0.0f, wishDir.Dot(slopeHoriz)) : 0.0f;
-            targetSpeed += downslopeAlign * RunDownslopeBoost;
-
-            Vector3 targetHoriz = wishDir * targetSpeed;
-            horizVel = horizVel.Lerp(targetHoriz, Mathf.Clamp(Acceleration * dt, 0.0f, 1.0f));
-        }
-        else
-        {
-            if (wishDir.LengthSquared() > 0.001f)
-            {
-                float airTargetSpeed = Mathf.Max(horizSpeed, sprinting ? SprintSpeed : WalkSpeed);
-                Vector3 targetHoriz = wishDir * airTargetSpeed;
-                horizVel = horizVel.Lerp(targetHoriz, Mathf.Clamp(AirControl * dt, 0.0f, 1.0f));
-            }
-        }
-
-        if (_jumpQueued)
-        {
-            _jumpQueued = false;
-            if (onFloor)
-            {
-                if (_isSliding)
+                if (wishDir.LengthSquared() > 0.001f)
                 {
-                    float boosted = Mathf.Min(Mathf.Max(horizVel.Length(), WalkSpeed) * SlideJumpBoost, MaxSlideSpeed);
-                    Vector3 jumpDir = horizVel.LengthSquared() > 0.01f ? horizVel.Normalized() : -Transform.Basis.Z;
-                    horizVel = jumpDir * boosted;
-                    _isSliding = false;
-                    _isCrouching = false;
+                    float airTargetSpeed = Mathf.Max(horizSpeed, sprinting ? SprintSpeed : WalkSpeed);
+                    Vector3 targetHoriz = wishDir * airTargetSpeed;
+                    horizVel = horizVel.Lerp(targetHoriz, Mathf.Clamp(AirControl * dt, 0.0f, 1.0f));
                 }
-                vel.Y = JumpVelocity;
-                _jumpsRemaining = Mathf.Max(0, MaxJumps - 1);
             }
-            else if (_jumpsRemaining > 0)
+
+            if (_jumpQueued)
             {
-                vel.Y = DoubleJumpVelocity;
-                _jumpsRemaining--;
-                ConsumeStamina(DoubleJumpStaminaCost);
-                _footsteps.PlayDoubleJump();
+                _jumpQueued = false;
+                if (onFloor)
+                {
+                    if (_isSliding)
+                    {
+                        float boosted = Mathf.Min(Mathf.Max(horizVel.Length(), WalkSpeed) * SlideJumpBoost, MaxSlideSpeed);
+                        Vector3 jumpDir = horizVel.LengthSquared() > 0.01f ? horizVel.Normalized() : -Transform.Basis.Z;
+                        horizVel = jumpDir * boosted;
+                        _isSliding = false;
+                        _isCrouching = false;
+                    }
+                    vel.Y = JumpVelocity;
+                    _jumpsRemaining = Mathf.Max(0, MaxJumps - 1);
+                }
+                else if (_jumpsRemaining > 0)
+                {
+                    vel.Y = DoubleJumpVelocity;
+                    _jumpsRemaining--;
+                    _footsteps.PlayDoubleJump();
+                }
             }
         }
 
-        UpdateStaminaRegen(dt, sprinting || _isSliding);
+        Vector3 beltPush = GetFloorBeltPush();
+        vel.X = horizVel.X + beltPush.X;
+        vel.Z = horizVel.Z + beltPush.Z;
 
-        vel.X = horizVel.X;
-        vel.Z = horizVel.Z;
+        UpdateStaminaRegen(dt, _rollTimer > 0.0f);
 
         Velocity = vel;
-        MoveAndSlide();
+        MoveWithStepUp(dt, onFloor);
 
         UpdateFootsteps(dt, sprinting);
         UpdateTelemetry(dt);
@@ -388,6 +431,75 @@ public partial class PlayerController : CharacterBody3D
         }
 
         UpdateCameraAndPosture(dt);
+    }
+
+    private void MoveWithStepUp(float dt, bool wasOnFloor)
+    {
+        Vector3 horizMotion = new(Velocity.X * dt, 0.0f, Velocity.Z * dt);
+        bool tryStep = wasOnFloor && Velocity.Y <= 0.1f && horizMotion.LengthSquared() > 0.00001f;
+
+        if (!tryStep)
+        {
+            MoveAndSlide();
+            return;
+        }
+
+        var collision = new KinematicCollision3D();
+        bool hitHoriz = TestMove(GlobalTransform, horizMotion, collision);
+
+        if (hitHoriz && Mathf.Abs(collision.GetNormal().Y) < 0.5f)
+        {
+            Transform3D upXform = GlobalTransform;
+            upXform.Origin.Y += MaxStepHeight;
+
+            if (!TestMove(GlobalTransform, Vector3.Up * MaxStepHeight) && !TestMove(upXform, horizMotion))
+            {
+                GlobalPosition = upXform.Origin + horizMotion;
+                var downCol = new KinematicCollision3D();
+                if (TestMove(GlobalTransform, Vector3.Down * (MaxStepHeight + 0.15f), downCol))
+                {
+                    GlobalPosition += downCol.GetTravel();
+                }
+                return;
+            }
+        }
+
+        MoveAndSlide();
+    }
+
+    private Vector3 GetFloorBeltPush()
+    {
+        if (!IsOnFloor()) return Vector3.Zero;
+
+        int count = GetSlideCollisionCount();
+        for (int i = 0; i < count; i++)
+        {
+            var col = GetSlideCollision(i);
+            if (col.GetNormal().Y < 0.6f) continue;
+
+            if (col.GetCollider() is Node node && node.HasMeta("belt_dir"))
+            {
+                Vector3 dir = node.GetMeta("belt_dir").AsVector3();
+                return dir * BeltCarrySpeed;
+            }
+        }
+        return Vector3.Zero;
+    }
+
+    private Vector3 GetWishDirection()
+    {
+        Vector2 inputDir = Vector2.Zero;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveForward)) inputDir.Y -= 1.0f;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveBack)) inputDir.Y += 1.0f;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveLeft)) inputDir.X -= 1.0f;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveRight)) inputDir.X += 1.0f;
+
+        if (inputDir.LengthSquared() > 0.001f)
+        {
+            inputDir = inputDir.Normalized();
+        }
+
+        return (Transform.Basis * new Vector3(inputDir.X, 0.0f, inputDir.Y)).Normalized();
     }
 
     private void ConsumeStamina(float amount)
@@ -415,19 +527,19 @@ public partial class PlayerController : CharacterBody3D
         Vector3 right = _camera.GlobalTransform.Basis.X;
 
         Vector3 move = Vector3.Zero;
-        if (Input.IsKeyPressed(Key.W)) move += forward;
-        if (Input.IsKeyPressed(Key.S)) move -= forward;
-        if (Input.IsKeyPressed(Key.D)) move += right;
-        if (Input.IsKeyPressed(Key.A)) move -= right;
-        if (Input.IsKeyPressed(Key.Space)) move += Vector3.Up;
-        if (Input.IsKeyPressed(Key.C)) move -= Vector3.Up;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveForward)) move += forward;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveBack)) move -= forward;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveRight)) move += right;
+        if (KeybindConfig.IsActionPressed(GameAction.MoveLeft)) move -= right;
+        if (KeybindConfig.IsActionPressed(GameAction.Jump)) move += Vector3.Up;
+        if (KeybindConfig.IsActionPressed(GameAction.CrouchSlide)) move -= Vector3.Up;
 
         if (move.LengthSquared() > 0.001f)
         {
             move = move.Normalized();
         }
 
-        float speed = Input.IsKeyPressed(Key.Shift) ? NoclipSprintSpeed : NoclipSpeed;
+        float speed = KeybindConfig.IsActionPressed(GameAction.SprintRoll) ? NoclipSprintSpeed : NoclipSpeed;
         Velocity = move * speed;
         GlobalPosition += Velocity * dt;
         _jumpQueued = false;
@@ -497,7 +609,7 @@ public partial class PlayerController : CharacterBody3D
         _currentArmLength = Mathf.Lerp(_currentArmLength, targetArm, Mathf.Clamp(dt * 12.0f, 0f, 1f));
         _springArm.SpringLength = _currentArmLength;
 
-        bool lowPosture = _isCrouching || _isSliding;
+        bool lowPosture = _isCrouching || _isSliding || _rollTimer > 0.0f;
         float targetEyeY = lowPosture ? CrouchEyeHeight : StandEyeHeight;
         float targetShoulderX = _isThirdPerson ? 0.45f : 0.0f;
 
@@ -506,10 +618,20 @@ public partial class PlayerController : CharacterBody3D
         pivotPos.Y = Mathf.Lerp(pivotPos.Y, targetEyeY, Mathf.Clamp(dt * 14.0f, 0f, 1f));
         _headPivot.Position = pivotPos;
 
-        float targetScaleY = _isSliding ? 0.55f : (_isCrouching ? 0.68f : 1.0f);
+        float targetScaleY = _isSliding || _rollTimer > 0.0f ? 0.55f : (_isCrouching ? 0.68f : 1.0f);
         Vector3 bodyScale = _visualBody.Scale;
         bodyScale.Y = Mathf.Lerp(bodyScale.Y, targetScaleY, Mathf.Clamp(dt * 14.0f, 0f, 1f));
         _visualBody.Scale = bodyScale;
+
+        if (_rollTimer > 0.0f)
+        {
+            float progress = 1.0f - (_rollTimer / RollDuration);
+            _visualBody.Rotation = new Vector3(-progress * Mathf.Tau, 0.0f, 0.0f);
+        }
+        else
+        {
+            _visualBody.Rotation = _visualBody.Rotation.Lerp(Vector3.Zero, Mathf.Clamp(dt * 16.0f, 0f, 1f));
+        }
     }
 
     private void BuildFootstepPlayer()
@@ -527,7 +649,7 @@ public partial class PlayerController : CharacterBody3D
             _footsteps.PlayStep(SampleCurrentBiome(), isLanding: true);
             _stepDistanceAccum = 0.0f;
         }
-        else if (onFloor && !_isSliding)
+        else if (onFloor && !_isSliding && _rollTimer <= 0.0f)
         {
             float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
             if (horizSpeed > 0.4f)

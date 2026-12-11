@@ -40,7 +40,7 @@ public partial class InventoryMenu : CanvasLayer
     {
         if (GetTree().Paused) return;
 
-        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Tab)
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && KeybindConfig.Matches(key, GameAction.Inventory))
         {
             SetOpen(!_isOpen);
             GetViewport().SetInputAsHandled();

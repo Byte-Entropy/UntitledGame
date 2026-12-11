@@ -26,7 +26,7 @@ public partial class DebugOverlay : CanvasLayer
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.F3)
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && KeybindConfig.Matches(key, GameAction.DebugOverlay))
         {
             _visible = !_visible;
             _panel.Visible = _visible;

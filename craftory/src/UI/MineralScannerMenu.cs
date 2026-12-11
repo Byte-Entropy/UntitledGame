@@ -1,3 +1,4 @@
+using Craftory.Interaction;
 using Craftory.Rendering;
 using Craftory.Simulation;
 using Godot;
@@ -31,7 +32,7 @@ public partial class MineralScannerMenu : CanvasLayer
     {
         if (GetTree().Paused) return;
 
-        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.V)
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && KeybindConfig.Matches(key, GameAction.Scanner))
         {
             SetOpen(!_isOpen);
             GetViewport().SetInputAsHandled();
