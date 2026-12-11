@@ -112,6 +112,7 @@ public partial class WorldTerrainView : Node3D
     }
 
     public WorldGrid? Grid { get; private set; }
+    private Node3D? _beaconsRoot;
 
     public override void _Ready()
     {
@@ -214,6 +215,33 @@ public partial class WorldTerrainView : Node3D
         {
             Node3D node = MineralDepositView.CreateDepositNode(deposit, Grid, _worldMaterial, createColliders);
             depositsRoot.AddChild(node);
+        }
+
+        _beaconsRoot = new Node3D { Name = "ScannerBeacons" };
+        AddChild(_beaconsRoot);
+    }
+
+    public void HighlightMineral(OreType ore)
+    {
+        if (_beaconsRoot == null || Grid == null) return;
+
+        foreach (Node child in _beaconsRoot.GetChildren())
+        {
+            child.QueueFree();
+        }
+
+        if (ore == OreType.None) return;
+
+        foreach (MineralDeposit deposit in Grid.Deposits)
+        {
+            if (deposit.Ore != ore) continue;
+
+            var beacon = new ScannerBeacon
+            {
+                Name = $"Beacon_{deposit.Id}",
+                Position = new Vector3(deposit.WorldX, deposit.WorldY + 4.8f, deposit.WorldZ)
+            };
+            _beaconsRoot.AddChild(beacon);
         }
     }
 

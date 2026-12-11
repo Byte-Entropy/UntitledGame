@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/Rendering/WorldTerrainView.cs" id="1_terrain"]
 [ext_resource type="Script" path="res://src/Interaction/PlayerController.cs" id="2_player"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/UI/PauseMenu.cs" id="4_pause"]
 [ext_resource type="Script" path="res://src/UI/DebugOverlay.cs" id="5_debug"]
 [ext_resource type="Script" path="res://src/UI/InteractionHud.cs" id="6_hud"]
+[ext_resource type="Script" path="res://src/UI/MineralScannerMenu.cs" id="7_scanner"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.36, 0.43, 0.45, 1)
@@ -68,3 +69,7 @@ PlayerPath = NodePath("../Player")
 [node name="InteractionHud" type="CanvasLayer" parent="."]
 script = ExtResource("6_hud")
 PlayerPath = NodePath("../Player")
+
+[node name="MineralScannerMenu" type="CanvasLayer" parent="."]
+script = ExtResource("7_scanner")
+TerrainPath = NodePath("../WorldTerrain")

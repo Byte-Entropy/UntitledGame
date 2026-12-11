@@ -142,7 +142,7 @@ public partial class PlayerController : CharacterBody3D
     {
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
-            if (key.Keycode == Key.V)
+            if (key.Keycode == Key.F5)
             {
                 _isThirdPerson = !_isThirdPerson;
                 UpdateBodyVisibility();
