@@ -41,6 +41,11 @@ public partial class InteractionHud : CanvasLayer
         if (BuildControllerPath != null && !BuildControllerPath.IsEmpty)
         {
             _buildController = GetNodeOrNull<BuildController>(BuildControllerPath);
+            if (_buildController != null)
+            {
+                _buildController.StructureChanged += t => ShowToast($"Selected: {PlacedStructure.GetDisplayName(t)}");
+                _buildController.BuildModeChanged += m => ShowToast($"Build Mode: {PlacedStructure.GetModeName(m)}");
+            }
         }
     }
 
@@ -59,8 +64,12 @@ public partial class InteractionHud : CanvasLayer
         if (_crosshair.Visible && _buildController != null && _buildController.IsBuildModeActive)
         {
             string piece = PlacedStructure.GetDisplayName(_buildController.SelectedType);
-            string removeHint = _buildController.HasHoveredStructure ? "  [RMB] Remove" : "";
-            _promptLabel.Text = $"Build: {piece}  |  [LMB] Place{removeHint}  [Q/E] Switch  [R] Rotate";
+            string mode = PlacedStructure.GetModeName(_buildController.CurrentBuildMode);
+            string wheelKey = KeybindConfig.GetKeyName(GameAction.BuildWheel);
+            string modeKey = KeybindConfig.GetKeyName(GameAction.BuildMode);
+            string rotKey = KeybindConfig.GetKeyName(GameAction.RotateBuild);
+            string actionHint = _buildController.IsAnchoring ? "[LMB] Finish  [RMB] Cancel" : (_buildController.HasHoveredStructure ? "[LMB] Place  [RMB] Remove" : "[LMB] Place");
+            _promptLabel.Text = $"{piece} ({mode})  |  {actionHint}  [{wheelKey}] Wheel  [{modeKey}] Mode  [{rotKey}] Rotate  [Ctrl] Snap  [Alt] Free";
             _promptLabel.Visible = true;
         }
         else if (_player?.HoveredDeposit != null && _crosshair.Visible)
