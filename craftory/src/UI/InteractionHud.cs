@@ -14,6 +14,10 @@ public partial class InteractionHud : CanvasLayer
     private Label _toastLabel = null!;
     private ProgressBar _healthBar = null!;
     private ProgressBar _staminaBar = null!;
+    private PanelContainer[] _hotbarSlots = new PanelContainer[6];
+    private Label[] _hotbarLabels = new Label[6];
+    private StyleBoxFlat _slotNormalStyle = null!;
+    private StyleBoxFlat _slotActiveStyle = null!;
     private float _toastTimer;
 
     public override void _Ready()
@@ -27,6 +31,8 @@ public partial class InteractionHud : CanvasLayer
             if (_player != null)
             {
                 _player.DepositMined += OnDepositMined;
+                _player.EquipmentChanged += (_, _) => RefreshHotbar();
+                RefreshHotbar();
             }
         }
     }
@@ -47,7 +53,9 @@ public partial class InteractionHud : CanvasLayer
         {
             MineralDeposit d = _player.HoveredDeposit;
             string name = MineralDeposit.GetDisplayName(d.Ore);
-            _promptLabel.Text = $"[LMB] Mine {name}";
+            _promptLabel.Text = _player.EquippedTool == ToolType.Chisel
+                ? $"[LMB] Mine {name}"
+                : $"Equip Chisel [1] to mine {name}";
             _promptLabel.Visible = true;
         }
         else
@@ -72,6 +80,21 @@ public partial class InteractionHud : CanvasLayer
         _toastTimer = 2.2f;
     }
 
+    private void RefreshHotbar()
+    {
+        if (_player == null) return;
+
+        for (int i = 0; i < _hotbarSlots.Length; i++)
+        {
+            bool active = i == _player.SelectedSlot;
+            _hotbarSlots[i].AddThemeStyleboxOverride("panel", active ? _slotActiveStyle : _slotNormalStyle);
+
+            ToolType tool = i < _player.Hotbar.Count ? _player.Hotbar[i] : ToolType.None;
+            string name = ToolInfo.GetDisplayName(tool);
+            _hotbarLabels[i].Text = string.IsNullOrEmpty(name) ? $"[{i + 1}]\n-" : $"[{i + 1}]\n{name}";
+        }
+    }
+
     private void BuildUi()
     {
         var root = new Control { Name = "HudRoot" };
@@ -80,6 +103,7 @@ public partial class InteractionHud : CanvasLayer
         AddChild(root);
 
         BuildVitalsBars(root);
+        BuildHotbar(root);
 
         var center = new CenterContainer { Name = "CrosshairCenter" };
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -103,8 +127,8 @@ public partial class InteractionHud : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _promptLabel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        _promptLabel.OffsetTop = -92;
-        _promptLabel.OffsetBottom = -62;
+        _promptLabel.OffsetTop = -124;
+        _promptLabel.OffsetBottom = -94;
         _promptLabel.OffsetLeft = -240;
         _promptLabel.OffsetRight = 240;
         _promptLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.96f, 0.88f));
@@ -118,8 +142,8 @@ public partial class InteractionHud : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _toastLabel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        _toastLabel.OffsetTop = -126;
-        _toastLabel.OffsetBottom = -96;
+        _toastLabel.OffsetTop = -156;
+        _toastLabel.OffsetBottom = -126;
         _toastLabel.OffsetLeft = -260;
         _toastLabel.OffsetRight = 260;
         _toastLabel.AddThemeColorOverride("font_color", new Color(0.75f, 0.96f, 0.72f));
@@ -146,6 +170,74 @@ public partial class InteractionHud : CanvasLayer
 
         box.AddChild(_healthBar);
         box.AddChild(_staminaBar);
+    }
+
+    private void BuildHotbar(Control root)
+    {
+        _slotNormalStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.08f, 0.10f, 0.09f, 0.80f),
+            BorderColor = new Color(0.30f, 0.34f, 0.31f, 0.9f),
+            BorderWidthTop = 1,
+            BorderWidthBottom = 1,
+            BorderWidthLeft = 1,
+            BorderWidthRight = 1,
+            ContentMarginTop = 4,
+            ContentMarginBottom = 4,
+            ContentMarginLeft = 6,
+            ContentMarginRight = 6
+        };
+
+        _slotActiveStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.14f, 0.20f, 0.15f, 0.92f),
+            BorderColor = new Color(0.42f, 0.86f, 0.48f, 1.0f),
+            BorderWidthTop = 2,
+            BorderWidthBottom = 2,
+            BorderWidthLeft = 2,
+            BorderWidthRight = 2,
+            ContentMarginTop = 4,
+            ContentMarginBottom = 4,
+            ContentMarginLeft = 6,
+            ContentMarginRight = 6
+        };
+
+        var row = new HBoxContainer
+        {
+            Name = "HotbarRow",
+            Alignment = BoxContainer.AlignmentMode.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        row.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        row.OffsetLeft = -240;
+        row.OffsetRight = 240;
+        row.OffsetTop = -74;
+        row.OffsetBottom = -16;
+        row.AddThemeConstantOverride("separation", 6);
+        root.AddChild(row);
+
+        for (int i = 0; i < 6; i++)
+        {
+            var slot = new PanelContainer
+            {
+                CustomMinimumSize = new Vector2(72, 54),
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            slot.AddThemeStyleboxOverride("panel", _slotNormalStyle);
+
+            var lbl = new Label
+            {
+                Text = $"[{i + 1}]\n-",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            slot.AddChild(lbl);
+
+            _hotbarSlots[i] = slot;
+            _hotbarLabels[i] = lbl;
+            row.AddChild(slot);
+        }
     }
 
     private static ProgressBar CreateBar(Color fillColor, float height)

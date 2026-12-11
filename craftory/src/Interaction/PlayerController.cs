@@ -78,8 +78,11 @@ public partial class PlayerController : CharacterBody3D
     private float _staminaRegenTimer;
 
     private readonly Dictionary<OreType, int> _inventory = new();
+    private readonly ToolType[] _hotbar = new ToolType[6];
+    private int _selectedSlot;
 
     public event Action<OreType, int, int>? DepositMined;
+    public event Action<int, ToolType>? EquipmentChanged;
 
     public float Health { get; private set; } = 100.0f;
     public float Stamina { get; private set; } = 100.0f;
@@ -90,6 +93,9 @@ public partial class PlayerController : CharacterBody3D
     public Vector3? LookHitPosition { get; private set; }
     public MineralDeposit? HoveredDeposit { get; private set; }
     public IReadOnlyDictionary<OreType, int> Inventory => _inventory;
+    public IReadOnlyList<ToolType> Hotbar => _hotbar;
+    public int SelectedSlot => _selectedSlot;
+    public ToolType EquippedTool => _hotbar[_selectedSlot];
     public bool IsNoclip => _isNoclip;
     public bool IsSliding => _isSliding;
     public bool IsCrouching => _isCrouching;
@@ -103,6 +109,8 @@ public partial class PlayerController : CharacterBody3D
         _jumpsRemaining = MaxJumps;
         Health = MaxHealth;
         Stamina = MaxStamina;
+        _hotbar[0] = ToolType.Chisel;
+        _selectedSlot = 0;
 
         EnsureCollider();
         BuildCameraRig();
@@ -154,6 +162,10 @@ public partial class PlayerController : CharacterBody3D
             else if (key.Keycode == Key.Space)
             {
                 _jumpQueued = true;
+            }
+            else if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key6)
+            {
+                SelectHotbarSlot((int)(key.Keycode - Key.Key1));
             }
         }
         else if (@event is InputEventMouseButton mb && mb.Pressed)
@@ -456,9 +468,17 @@ public partial class PlayerController : CharacterBody3D
         }
     }
 
+    private void SelectHotbarSlot(int slot)
+    {
+        if (slot < 0 || slot >= _hotbar.Length || slot == _selectedSlot) return;
+        _selectedSlot = slot;
+        RebuildVisualBody();
+        EquipmentChanged?.Invoke(_selectedSlot, EquippedTool);
+    }
+
     private void TryMineHoveredDeposit()
     {
-        if (HoveredDeposit == null) return;
+        if (HoveredDeposit == null || EquippedTool != ToolType.Chisel) return;
 
         int gained = HoveredDeposit.Mine(1);
         if (gained <= 0) return;
@@ -595,88 +615,19 @@ public partial class PlayerController : CharacterBody3D
     {
         _visualBody = new Node3D { Name = "VisualBody" };
         AddChild(_visualBody);
-
-        Material mat = CharacterMaterial ?? CreateDefaultBodyMaterial();
-
-        var meshInst = new MeshInstance3D
-        {
-            Name = "PillMesh",
-            Mesh = BuildFacetedPillMesh(0.35f, 1.8f, 8),
-            MaterialOverride = mat
-        };
-        _visualBody.AddChild(meshInst);
+        RebuildVisualBody();
     }
 
-    private static ArrayMesh BuildFacetedPillMesh(float radius, float totalHeight, int sides)
+    private void RebuildVisualBody()
     {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.SetSmoothGroup(uint.MaxValue);
+        if (_visualBody == null) return;
 
-        float cylHalf = Mathf.Max(0.01f, (totalHeight - 2.0f * radius) * 0.5f);
-        float centerY = totalHeight * 0.5f;
-        float topCylY = centerY + cylHalf;
-        float botCylY = centerY - cylHalf;
-
-        float capMidAngle = Mathf.Pi * 0.25f;
-        float capMidR = Mathf.Cos(capMidAngle) * radius;
-        float capMidOffset = Mathf.Sin(capMidAngle) * radius;
-
-        Vector3 topApex = new(0.0f, topCylY + radius, 0.0f);
-        Vector3 botApex = new(0.0f, botCylY - radius, 0.0f);
-
-        Color bodyColor = new(0.72f, 0.70f, 0.64f);
-        Color capColor = new(0.64f, 0.62f, 0.56f);
-
-        for (int i = 0; i < sides; i++)
+        foreach (Node child in _visualBody.GetChildren())
         {
-            float a0 = (i / (float)sides) * Mathf.Tau;
-            float a1 = ((i + 1) / (float)sides) * Mathf.Tau;
-
-            float c0 = Mathf.Cos(a0);
-            float s0 = Mathf.Sin(a0);
-            float c1 = Mathf.Cos(a1);
-            float s1 = Mathf.Sin(a1);
-
-            Vector3 t0 = new(c0 * radius, topCylY, s0 * radius);
-            Vector3 t1 = new(c1 * radius, topCylY, s1 * radius);
-            Vector3 b0 = new(c0 * radius, botCylY, s0 * radius);
-            Vector3 b1 = new(c1 * radius, botCylY, s1 * radius);
-
-            Vector3 tm0 = new(c0 * capMidR, topCylY + capMidOffset, s0 * capMidR);
-            Vector3 tm1 = new(c1 * capMidR, topCylY + capMidOffset, s1 * capMidR);
-            Vector3 bm0 = new(c0 * capMidR, botCylY - capMidOffset, s0 * capMidR);
-            Vector3 bm1 = new(c1 * capMidR, botCylY - capMidOffset, s1 * capMidR);
-
-            AddFacetQuad(st, t1, t0, b0, b1, bodyColor);
-            AddFacetQuad(st, tm1, tm0, t0, t1, capColor);
-            AddFacetTri(st, topApex, tm0, tm1, capColor);
-            AddFacetQuad(st, b1, b0, bm0, bm1, capColor);
-            AddFacetTri(st, bm1, bm0, botApex, capColor);
+            child.QueueFree();
         }
 
-        return st.Commit();
-    }
-
-    private static void AddFacetQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
-    {
-        AddFacetTri(st, a, b, c, color);
-        AddFacetTri(st, a, c, d, color);
-    }
-
-    private static void AddFacetTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color color)
-    {
-        Vector3 normal = (c - a).Cross(b - a).Normalized();
-        st.SetNormal(normal);
-        st.SetColor(color);
-        st.AddVertex(a);
-        st.AddVertex(b);
-        st.AddVertex(c);
-    }
-
-    private static ShaderMaterial CreateDefaultBodyMaterial()
-    {
-        var shader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader");
-        return new ShaderMaterial { Shader = shader };
+        Node3D model = PlayerModelFactory.BuildPlayerModel(EquippedTool, CharacterMaterial);
+        _visualBody.AddChild(model);
     }
 }
