@@ -10,7 +10,6 @@ public sealed class MineralDeposit
     public float WorldX { get; }
     public float WorldY { get; }
     public float WorldZ { get; }
-    public int Remaining { get; private set; }
 
     public MineralDeposit(
         int id,
@@ -20,8 +19,7 @@ public sealed class MineralDeposit
         int gridZ,
         float worldX,
         float worldY,
-        float worldZ,
-        int initialAmount = 500)
+        float worldZ)
     {
         Id = id;
         Ore = ore;
@@ -31,15 +29,11 @@ public sealed class MineralDeposit
         WorldX = worldX;
         WorldY = worldY;
         WorldZ = worldZ;
-        Remaining = initialAmount;
     }
 
     public int Mine(int amount = 1)
     {
-        if (Remaining <= 0 || amount <= 0) return 0;
-        int taken = amount > Remaining ? Remaining : amount;
-        Remaining -= taken;
-        return taken;
+        return amount > 0 ? amount : 0;
     }
 
     public static string GetDisplayName(OreType ore) => ore switch

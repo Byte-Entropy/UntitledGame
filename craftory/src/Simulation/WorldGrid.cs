@@ -163,49 +163,88 @@ public sealed class WorldGrid
         }
     }
 
-    public void GenerateMineralDeposits(int seed)
+    public void GenerateMineralDeposits(int seed, int nodesPerMineral = 2)
     {
         _deposits.Clear();
         _depositsById.Clear();
 
         var rng = new Random(seed ^ 0x51A7F3);
         int nextId = 1;
+        const float minNodeSpacingSq = 24.0f * 24.0f;
+
+        TerrainBiome[] biomes =
+        {
+            TerrainBiome.Plains,
+            TerrainBiome.Mountains,
+            TerrainBiome.SaltFlats,
+            TerrainBiome.Volcanic
+        };
+
+        var candidatesByBiome = new Dictionary<TerrainBiome, List<(int gx, int gz)>>();
+        foreach (TerrainBiome b in biomes)
+        {
+            candidatesByBiome[b] = new List<(int, int)>();
+        }
 
         int centerX = Width / 2;
         int centerZ = Height / 2;
 
-        (int dx, int dz, OreType ore)[] starterDeposits =
+        for (int z = 8; z < Height - 8; z += 2)
         {
-            (7, -5, OreType.Ilmenite),
-            (-8, -4, OreType.Silicon),
-            (2, 9, OreType.Coal)
-        };
-
-        foreach (var (dx, dz, ore) in starterDeposits)
-        {
-            int gx = Math.Clamp(centerX + dx, 4, Width - 5);
-            int gz = Math.Clamp(centerZ + dz, 4, Height - 5);
-            AddDeposit(ref nextId, gx, gz, ore);
-        }
-
-        const int cellStep = 14;
-        for (int bz = 6; bz < Height - 6; bz += cellStep)
-        {
-            for (int bx = 6; bx < Width - 6; bx += cellStep)
+            for (int x = 8; x < Width - 8; x += 2)
             {
-                int gx = Math.Clamp(bx + rng.Next(-4, 5), 4, Width - 5);
-                int gz = Math.Clamp(bz + rng.Next(-4, 5), 4, Height - 5);
+                if (Math.Abs(x - centerX) < 5 && Math.Abs(z - centerZ) < 5) continue;
 
-                if (Math.Abs(gx - centerX) < 11 && Math.Abs(gz - centerZ) < 11) continue;
+                GridTile tile = _tiles[x, z];
+                if (tile.Slope > 0.72f) continue;
 
-                GridTile tile = _tiles[gx, gz];
-                if (tile.Ore != OreType.None || tile.Slope > 0.85f) continue;
-
-                OreType[] pool = MineralDeposit.GetBiomeMinerals(tile.Biome);
-                OreType chosen = pool[rng.Next(pool.Length)];
-                AddDeposit(ref nextId, gx, gz, chosen);
+                candidatesByBiome[tile.Biome].Add((x, z));
             }
         }
+
+        foreach (TerrainBiome b in biomes)
+        {
+            var list = candidatesByBiome[b];
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+        }
+
+        foreach (TerrainBiome biome in biomes)
+        {
+            OreType[] minerals = MineralDeposit.GetBiomeMinerals(biome);
+            var candidates = candidatesByBiome[biome];
+            int cursor = 0;
+
+            foreach (OreType ore in minerals)
+            {
+                int placed = 0;
+                while (placed < nodesPerMineral && cursor < candidates.Count)
+                {
+                    var (gx, gz) = candidates[cursor++];
+                    if (_tiles[gx, gz].Ore != OreType.None) continue;
+
+                    var (wx, _, wz) = GridToWorldCenter(gx, gz);
+                    if (!IsFarEnoughFromDeposits(wx, wz, minNodeSpacingSq)) continue;
+
+                    AddDeposit(ref nextId, gx, gz, ore);
+                    placed++;
+                }
+            }
+        }
+    }
+
+    private bool IsFarEnoughFromDeposits(float wx, float wz, float minDistSq)
+    {
+        for (int i = 0; i < _deposits.Count; i++)
+        {
+            float dx = _deposits[i].WorldX - wx;
+            float dz = _deposits[i].WorldZ - wz;
+            if (dx * dx + dz * dz < minDistSq) return false;
+        }
+        return true;
     }
 
     private void AddDeposit(ref int nextId, int gx, int gz, OreType ore)
@@ -214,7 +253,7 @@ public sealed class WorldGrid
         tile.Ore = ore;
 
         var (wx, wy, wz) = GridToWorldCenter(gx, gz);
-        var deposit = new MineralDeposit(nextId++, ore, tile.Biome, gx, gz, wx, wy, wz, 500);
+        var deposit = new MineralDeposit(nextId++, ore, tile.Biome, gx, gz, wx, wy, wz);
         _deposits.Add(deposit);
         _depositsById[deposit.Id] = deposit;
     }

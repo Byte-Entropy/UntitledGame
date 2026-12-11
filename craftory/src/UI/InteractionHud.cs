@@ -37,9 +37,7 @@ public partial class InteractionHud : CanvasLayer
         {
             MineralDeposit d = _player.HoveredDeposit;
             string name = MineralDeposit.GetDisplayName(d.Ore);
-            _promptLabel.Text = d.Remaining > 0
-                ? $"[LMB] Mine {name} ({d.Remaining} left)"
-                : $"{name} (Depleted)";
+            _promptLabel.Text = $"[LMB] Mine {name}";
             _promptLabel.Visible = true;
         }
         else

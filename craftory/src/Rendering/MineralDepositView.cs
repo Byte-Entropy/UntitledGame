@@ -24,7 +24,7 @@ public static class MineralDepositView
         var meshInst = new MeshInstance3D
         {
             Name = "CrackAndRocksMesh",
-            Mesh = BuildCrackAndRocksMesh(deposit.Ore, deposit.Id * 313 + deposit.GridX * 17 + deposit.GridZ),
+            Mesh = BuildDiskOfSpikesMesh(deposit.Ore, deposit.Id * 313 + deposit.GridX * 17 + deposit.GridZ),
             MaterialOverride = material
         };
         root.AddChild(meshInst);
@@ -36,8 +36,8 @@ public static class MineralDepositView
 
             var shape = new CollisionShape3D
             {
-                Position = new Vector3(0.0f, 0.45f, 0.0f),
-                Shape = new CylinderShape3D { Radius = 1.75f, Height = 1.2f }
+                Position = new Vector3(0.0f, 0.75f, 0.0f),
+                Shape = new CylinderShape3D { Radius = 4.3f, Height = 2.0f }
             };
             body.AddChild(shape);
             root.AddChild(body);
@@ -46,60 +46,76 @@ public static class MineralDepositView
         return root;
     }
 
-    private static ArrayMesh BuildCrackAndRocksMesh(OreType ore, int seed)
+    private static ArrayMesh BuildDiskOfSpikesMesh(OreType ore, int seed)
     {
         var rng = new Random(seed);
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetSmoothGroup(uint.MaxValue);
 
-        Color crackDark = new(0.09f, 0.08f, 0.08f);
-        Color crackRim = new(0.20f, 0.19f, 0.18f);
+        Color crackCore = new(0.08f, 0.08f, 0.08f);
+        Color crackRim = new(0.18f, 0.17f, 0.16f);
         Color oreBase = WorldPalette.GetOreColor(ore);
 
-        const int arms = 8;
-        Vector3 center = new(0.0f, 0.07f, 0.0f);
-        for (int i = 0; i < arms; i++)
+        const int segs = 16;
+        Vector3 center = new(0.0f, 0.14f, 0.0f);
+        for (int i = 0; i < segs; i++)
         {
-            float a0 = (i / (float)arms) * Mathf.Tau;
-            float aMid = a0 + (Mathf.Tau / arms) * 0.45f;
-            float a1 = ((i + 1) / (float)arms) * Mathf.Tau;
+            float a0 = (i / (float)segs) * Mathf.Tau;
+            float a1 = ((i + 1) / (float)segs) * Mathf.Tau;
+            float aMid = (a0 + a1) * 0.5f;
 
-            float outerR = 1.35f + (float)rng.NextDouble() * 0.85f;
-            float innerR = 0.42f + (float)rng.NextDouble() * 0.25f;
+            float innerR = 2.4f + (float)rng.NextDouble() * 0.45f;
+            float outerR = 4.1f + (float)rng.NextDouble() * 0.85f;
 
-            Vector3 pInner0 = new(Mathf.Cos(a0) * innerR, 0.06f, Mathf.Sin(a0) * innerR);
-            Vector3 pTip = new(Mathf.Cos(aMid) * outerR, 0.02f, Mathf.Sin(aMid) * outerR);
-            Vector3 pInner1 = new(Mathf.Cos(a1) * innerR, 0.06f, Mathf.Sin(a1) * innerR);
+            Vector3 pIn0 = new(Mathf.Cos(a0) * innerR, 0.10f, Mathf.Sin(a0) * innerR);
+            Vector3 pIn1 = new(Mathf.Cos(a1) * innerR, 0.10f, Mathf.Sin(a1) * innerR);
+            Vector3 pOut = new(Mathf.Cos(aMid) * outerR, -0.08f, Mathf.Sin(aMid) * outerR);
 
-            AddTri(st, center, pInner1, pInner0, crackDark);
-            AddTri(st, pInner0, pInner1, pTip, crackRim);
+            AddTri(st, center, pIn1, pIn0, crackCore);
+            AddTri(st, pIn0, pIn1, pOut, crackRim);
         }
 
-        int rockCount = 5 + rng.Next(3);
-        for (int r = 0; r < rockCount; r++)
+        AddSpikeRing(st, rng, oreBase, count: 3, minR: 0.0f, maxR: 0.9f, minBase: 0.85f, maxBase: 1.25f, minH: 1.25f, maxH: 1.85f);
+        AddSpikeRing(st, rng, oreBase, count: 8, minR: 1.2f, maxR: 2.3f, minBase: 0.65f, maxBase: 1.05f, minH: 0.90f, maxH: 1.50f);
+        AddSpikeRing(st, rng, oreBase, count: 12, minR: 2.5f, maxR: 3.7f, minBase: 0.50f, maxBase: 0.85f, minH: 0.55f, maxH: 1.10f);
+
+        return st.Commit();
+    }
+
+    private static void AddSpikeRing(
+        SurfaceTool st,
+        Random rng,
+        Color oreBase,
+        int count,
+        float minR,
+        float maxR,
+        float minBase,
+        float maxBase,
+        float minH,
+        float maxH)
+    {
+        for (int i = 0; i < count; i++)
         {
-            float angle = (r / (float)rockCount) * Mathf.Tau + (float)rng.NextDouble() * 0.45f;
-            float dist = r == 0 ? 0.12f : 0.45f + (float)rng.NextDouble() * 0.85f;
+            float angle = (i / (float)count) * Mathf.Tau + ((float)rng.NextDouble() - 0.5f) * (Mathf.Tau / count) * 0.55f;
+            float dist = minR + (float)rng.NextDouble() * (maxR - minR);
             float rx = Mathf.Cos(angle) * dist;
             float rz = Mathf.Sin(angle) * dist;
 
-            float baseRadius = r == 0 ? 0.48f : 0.24f + (float)rng.NextDouble() * 0.24f;
-            float height = r == 0 ? 0.78f : 0.34f + (float)rng.NextDouble() * 0.48f;
-            float tiltX = ((float)rng.NextDouble() - 0.5f) * 0.35f;
-            float tiltZ = ((float)rng.NextDouble() - 0.5f) * 0.35f;
+            float baseRadius = minBase + (float)rng.NextDouble() * (maxBase - minBase);
+            float height = minH + (float)rng.NextDouble() * (maxH - minH);
+            float tiltX = Mathf.Cos(angle) * (0.15f + (float)rng.NextDouble() * 0.35f);
+            float tiltZ = Mathf.Sin(angle) * (0.15f + (float)rng.NextDouble() * 0.35f);
 
-            float shade = 0.88f + (float)rng.NextDouble() * 0.24f;
+            float shade = 0.84f + (float)rng.NextDouble() * 0.30f;
             Color rockColor = new(
                 Mathf.Clamp(oreBase.R * shade, 0f, 1f),
                 Mathf.Clamp(oreBase.G * shade, 0f, 1f),
                 Mathf.Clamp(oreBase.B * shade, 0f, 1f)
             );
 
-            AddCrystalSpire(st, new Vector3(rx, -0.05f, rz), baseRadius, height, tiltX, tiltZ, 5, rockColor);
+            AddCrystalSpire(st, new Vector3(rx, -0.15f, rz), baseRadius, height, tiltX, tiltZ, 5, rockColor);
         }
-
-        return st.Commit();
     }
 
     private static void AddCrystalSpire(
@@ -122,7 +138,7 @@ public static class MineralDepositView
             Vector3 p0 = origin + new Vector3(Mathf.Cos(a0) * radius, 0.0f, Mathf.Sin(a0) * radius);
             Vector3 p1 = origin + new Vector3(Mathf.Cos(a1) * radius, 0.0f, Mathf.Sin(a1) * radius);
 
-            Color faceColor = i % 2 == 0 ? color : color * 0.90f;
+            Color faceColor = i % 2 == 0 ? color : color * 0.88f;
             AddTri(st, apex, p0, p1, faceColor);
         }
     }
