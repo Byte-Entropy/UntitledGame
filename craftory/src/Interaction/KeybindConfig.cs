@@ -19,6 +19,8 @@ public enum GameAction
     BuildWheel,
     BuildMode,
     RotateBuild,
+    DismantleMode,
+    DismantleFilter,
     Noclip,
     DebugOverlay
 }
@@ -40,6 +42,8 @@ public static class KeybindConfig
         [GameAction.BuildWheel] = Key.Q,
         [GameAction.BuildMode] = Key.R,
         [GameAction.RotateBuild] = Key.E,
+        [GameAction.DismantleMode] = Key.X,
+        [GameAction.DismantleFilter] = Key.G,
         [GameAction.Noclip] = Key.N,
         [GameAction.DebugOverlay] = Key.F3
     };
@@ -75,6 +79,8 @@ public static class KeybindConfig
         GameAction.BuildWheel => "Build Wheel",
         GameAction.BuildMode => "Build Mode",
         GameAction.RotateBuild => "Rotate Structure",
+        GameAction.DismantleMode => "Dismantle Mode",
+        GameAction.DismantleFilter => "Dismantle Type Filter",
         GameAction.Noclip => "Toggle Noclip",
         GameAction.DebugOverlay => "Debug Overlay",
         _ => action.ToString()

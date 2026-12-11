@@ -16,6 +16,7 @@ public partial class InteractionHud : CanvasLayer
     private Label _toastLabel = null!;
     private ProgressBar _healthBar = null!;
     private ProgressBar _staminaBar = null!;
+    private ProgressBar _dismantleBar = null!;
     private PanelContainer[] _hotbarSlots = new PanelContainer[6];
     private ToolIconView[] _hotbarIcons = new ToolIconView[6];
     private StyleBoxFlat _slotNormalStyle = null!;
@@ -62,24 +63,43 @@ public partial class InteractionHud : CanvasLayer
             _staminaBar.Value = _player.Stamina;
         }
 
-        if (_crosshair.Visible && _player != null && _player.HoveredBeltLeverId > 0)
+        if (_crosshair.Visible && _buildController != null && _buildController.IsDismantleMode)
         {
+            string filterText = _buildController.DismantleFilter.HasValue
+                ? PlacedStructure.GetDisplayName(_buildController.DismantleFilter.Value)
+                : "Off";
+            string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
+            string filterKey = KeybindConfig.GetKeyName(GameAction.DismantleFilter);
+            int count = _buildController.DismantleTargetCount;
+            _promptLabel.Text = $"DISMANTLE (Filter: {filterText})  |  Hold [LMB] Remove ({count})  [Ctrl] Multi  [{filterKey}] Filter  [{disKey}] Exit";
+            _promptLabel.Visible = true;
+
+            float prog = _buildController.DismantleProgress;
+            _dismantleBar.Visible = prog > 0.001f;
+            _dismantleBar.Value = prog * 100.0f;
+        }
+        else if (_crosshair.Visible && _player != null && _player.HoveredBeltLeverId > 0)
+        {
+            _dismantleBar.Visible = false;
             _promptLabel.Text = "[LMB] Reverse Belt Line";
             _promptLabel.Visible = true;
         }
         else if (_crosshair.Visible && _buildController != null && _buildController.IsBuildModeActive)
         {
+            _dismantleBar.Visible = false;
             string piece = PlacedStructure.GetDisplayName(_buildController.SelectedType);
             string mode = PlacedStructure.GetModeName(_buildController.CurrentBuildMode);
             string wheelKey = KeybindConfig.GetKeyName(GameAction.BuildWheel);
             string modeKey = KeybindConfig.GetKeyName(GameAction.BuildMode);
             string rotKey = KeybindConfig.GetKeyName(GameAction.RotateBuild);
-            string actionHint = _buildController.IsAnchoring ? "[LMB] Finish  [RMB] Cancel" : (_buildController.HasHoveredStructure ? "[LMB] Place  [RMB] Remove" : "[LMB] Place");
-            _promptLabel.Text = $"{piece} ({mode})  |  {actionHint}  [{wheelKey}] Wheel  [{modeKey}] Mode  [{rotKey}] Rotate  [Ctrl] Snap  [Alt] Free";
+            string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
+            string actionHint = _buildController.IsAnchoring ? "[LMB] Finish  [RMB] Cancel" : "[LMB] Place";
+            _promptLabel.Text = $"{piece} ({mode})  |  {actionHint}  [{wheelKey}] Wheel  [{modeKey}] Mode  [{rotKey}] Rotate  [{disKey}] Dismantle";
             _promptLabel.Visible = true;
         }
         else if (_player?.HoveredDeposit != null && _crosshair.Visible)
         {
+            _dismantleBar.Visible = false;
             MineralDeposit d = _player.HoveredDeposit;
             string name = MineralDeposit.GetDisplayName(d.Ore);
             _promptLabel.Text = _player.EquippedTool == ToolType.Chisel
@@ -89,6 +109,7 @@ public partial class InteractionHud : CanvasLayer
         }
         else
         {
+            _dismantleBar.Visible = false;
             _promptLabel.Visible = false;
         }
 
@@ -158,6 +179,16 @@ public partial class InteractionHud : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         center.AddChild(_crosshair);
+
+        _dismantleBar = CreateBar(new Color(0.92f, 0.34f, 0.18f), 10);
+        _dismantleBar.CustomMinimumSize = new Vector2(180, 10);
+        _dismantleBar.SetAnchorsPreset(Control.LayoutPreset.Center);
+        _dismantleBar.OffsetLeft = -90;
+        _dismantleBar.OffsetRight = 90;
+        _dismantleBar.OffsetTop = 20;
+        _dismantleBar.OffsetBottom = 30;
+        _dismantleBar.Visible = false;
+        root.AddChild(_dismantleBar);
 
         _promptLabel = new Label
         {

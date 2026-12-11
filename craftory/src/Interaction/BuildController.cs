@@ -13,6 +13,7 @@ public partial class BuildController : Node3D
     [Export] public float BuildReach { get; set; } = 24.0f;
 
     private const float BeltGroundClearance = 0.72f;
+    private const float DismantleDuration = 2.0f;
 
     private PlayerController? _player;
     private WorldTerrainView? _terrain;
@@ -24,6 +25,7 @@ public partial class BuildController : Node3D
     private StandardMaterial3D _ghostValidMaterial = null!;
     private StandardMaterial3D _ghostInvalidMaterial = null!;
     private StandardMaterial3D _guideLineMaterial = null!;
+    private StandardMaterial3D _dismantleHighlightMaterial = null!;
 
     private Node3D _ghostsRoot = null!;
     private Node3D _guidesRoot = null!;
@@ -46,6 +48,12 @@ public partial class BuildController : Node3D
     private PlacementCandidate _anchorPoint;
     private int _hoveredStructureId = -1;
 
+    private bool _isDismantleMode;
+    private StructureType? _dismantleFilter;
+    private readonly HashSet<int> _dismantleSelection = new();
+    private readonly HashSet<int> _highlightedIds = new();
+    private float _dismantleHoldTimer;
+
     public event Action<StructureType>? StructureChanged;
     public event Action<BuildMode>? BuildModeChanged;
     public event Action<string>? ActionToast;
@@ -54,6 +62,10 @@ public partial class BuildController : Node3D
     public BuildMode CurrentBuildMode => _buildMode;
     public int YawSteps => _yawSteps;
     public bool IsBuildModeActive => _player != null && _player.EquippedTool == ToolType.Mallet;
+    public bool IsDismantleMode => IsBuildModeActive && _isDismantleMode;
+    public StructureType? DismantleFilter => _dismantleFilter;
+    public int DismantleTargetCount => _dismantleSelection.Count > 0 ? _dismantleSelection.Count : (_hoveredStructureId > 0 && PassesDismantleFilter(_hoveredStructureId) ? 1 : 0);
+    public float DismantleProgress => Mathf.Clamp(_dismantleHoldTimer / DismantleDuration, 0.0f, 1.0f);
     public bool HasHoveredStructure => _hoveredStructureId > 0;
     public bool IsAnchoring => _anchorActive;
 
@@ -76,7 +88,11 @@ public partial class BuildController : Node3D
             _player = GetNodeOrNull<PlayerController>(PlayerPath);
             if (_player != null)
             {
-                _player.EquipmentChanged += (_, _) => CancelAnchor();
+                _player.EquipmentChanged += (_, _) =>
+                {
+                    CancelAnchor();
+                    ExitDismantleMode();
+                };
                 _player.BeltLeverPulled += ReverseConnectedBeltNetwork;
             }
         }
@@ -124,6 +140,13 @@ public partial class BuildController : Node3D
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = new Color(0.32f, 0.92f, 0.95f, 0.35f)
+        };
+
+        _dismantleHighlightMaterial = new StandardMaterial3D
+        {
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoColor = new Color(0.95f, 0.32f, 0.16f, 0.45f)
         };
 
         _structuresRoot = new Node3D { Name = "PlacedStructures" };
@@ -190,11 +213,29 @@ public partial class BuildController : Node3D
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
-            if (KeybindConfig.Matches(key, GameAction.BuildMode))
+            if (KeybindConfig.Matches(key, GameAction.DismantleMode))
+            {
+                if (_isDismantleMode)
+                {
+                    ExitDismantleMode();
+                    ActionToast?.Invoke("Build Mode");
+                }
+                else
+                {
+                    _isDismantleMode = true;
+                    CancelAnchor();
+                    ActionToast?.Invoke("Dismantle Mode");
+                }
+            }
+            else if (_isDismantleMode && KeybindConfig.Matches(key, GameAction.DismantleFilter))
+            {
+                ToggleDismantleFilter();
+            }
+            else if (!_isDismantleMode && KeybindConfig.Matches(key, GameAction.BuildMode))
             {
                 CycleBuildMode();
             }
-            else if (KeybindConfig.Matches(key, GameAction.RotateBuild))
+            else if (!_isDismantleMode && KeybindConfig.Matches(key, GameAction.RotateBuild))
             {
                 _yawSteps = (_yawSteps + 1) % 4;
             }
@@ -203,20 +244,23 @@ public partial class BuildController : Node3D
         {
             if (_player != null && _player.HoveredBeltLeverId > 0) return;
 
+            if (_isDismantleMode)
+            {
+                if (mb.ButtonIndex == MouseButton.Right)
+                {
+                    ExitDismantleMode();
+                    ActionToast?.Invoke("Build Mode");
+                }
+                return;
+            }
+
             if (mb.ButtonIndex == MouseButton.Left)
             {
                 HandlePrimaryClick();
             }
-            else if (mb.ButtonIndex == MouseButton.Right)
+            else if (mb.ButtonIndex == MouseButton.Right && _anchorActive)
             {
-                if (_anchorActive)
-                {
-                    CancelAnchor();
-                }
-                else
-                {
-                    TryRemoveHovered();
-                }
+                CancelAnchor();
             }
         }
     }
@@ -228,10 +272,188 @@ public partial class BuildController : Node3D
             HideAllGhosts();
             _guidesRoot.Visible = false;
             _hoveredStructureId = -1;
+            _dismantleHoldTimer = 0.0f;
+            ClearDismantleHighlights();
             return;
         }
 
+        if (_isDismantleMode)
+        {
+            HideAllGhosts();
+            _guidesRoot.Visible = false;
+            UpdateDismantleMode((float)delta);
+            return;
+        }
+
+        ClearDismantleHighlights();
+        _dismantleHoldTimer = 0.0f;
         UpdatePlacementPreview();
+    }
+
+    private void ExitDismantleMode()
+    {
+        _isDismantleMode = false;
+        _dismantleFilter = null;
+        _dismantleSelection.Clear();
+        _dismantleHoldTimer = 0.0f;
+        ClearDismantleHighlights();
+    }
+
+    private void ToggleDismantleFilter()
+    {
+        if (_hoveredStructureId > 0 && _placed.TryGetValue(_hoveredStructureId, out var entry))
+        {
+            if (_dismantleFilter == entry.data.Type)
+            {
+                _dismantleFilter = null;
+                ActionToast?.Invoke("Dismantle Filter: Off");
+            }
+            else
+            {
+                _dismantleFilter = entry.data.Type;
+                _dismantleSelection.RemoveWhere(id => !_placed.TryGetValue(id, out var e) || e.data.Type != _dismantleFilter.Value);
+                ActionToast?.Invoke($"Dismantle Filter: {PlacedStructure.GetDisplayName(_dismantleFilter.Value)}");
+            }
+        }
+        else if (_dismantleFilter.HasValue)
+        {
+            _dismantleFilter = null;
+            ActionToast?.Invoke("Dismantle Filter: Off");
+        }
+    }
+
+    private bool PassesDismantleFilter(int structureId)
+    {
+        if (!_placed.TryGetValue(structureId, out var entry)) return false;
+        return !_dismantleFilter.HasValue || entry.data.Type == _dismantleFilter.Value;
+    }
+
+    private void UpdateDismantleMode(float dt)
+    {
+        Camera3D cam = _player!.ActiveCamera;
+        Vector3 origin = cam.GlobalPosition;
+        Vector3 end = origin - cam.GlobalTransform.Basis.Z * BuildReach;
+        var query = PhysicsRayQueryParameters3D.Create(origin, end);
+        query.Exclude = new Godot.Collections.Array<Rid> { _player.GetRid() };
+
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        _hoveredStructureId = -1;
+        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node colNode && colNode.HasMeta("structure_id"))
+        {
+            int sid = colNode.GetMeta("structure_id").AsInt32();
+            if (_placed.ContainsKey(sid))
+            {
+                _hoveredStructureId = sid;
+            }
+        }
+
+        if (Input.IsKeyPressed(Key.Ctrl) && _hoveredStructureId > 0 && PassesDismantleFilter(_hoveredStructureId))
+        {
+            if (_dismantleSelection.Count < 30)
+            {
+                _dismantleSelection.Add(_hoveredStructureId);
+            }
+        }
+
+        var activeHighlights = new HashSet<int>();
+        foreach (int id in _dismantleSelection)
+        {
+            if (_placed.ContainsKey(id)) activeHighlights.Add(id);
+        }
+        if (_hoveredStructureId > 0 && PassesDismantleFilter(_hoveredStructureId))
+        {
+            activeHighlights.Add(_hoveredStructureId);
+        }
+
+        ApplyDismantleHighlights(activeHighlights);
+
+        if (Input.IsMouseButtonPressed(MouseButton.Left) && activeHighlights.Count > 0)
+        {
+            _dismantleHoldTimer += dt;
+            if (_dismantleHoldTimer >= DismantleDuration)
+            {
+                ExecuteDismantle(activeHighlights);
+                _dismantleHoldTimer = 0.0f;
+            }
+        }
+        else
+        {
+            _dismantleHoldTimer = 0.0f;
+        }
+    }
+
+    private void ExecuteDismantle(HashSet<int> targets)
+    {
+        bool removedBelt = false;
+        int removedCount = 0;
+
+        foreach (int id in targets)
+        {
+            if (!_placed.TryGetValue(id, out var entry)) continue;
+            if (entry.data.Type == StructureType.Belt) removedBelt = true;
+            entry.node.QueueFree();
+            _placed.Remove(id);
+            removedCount++;
+        }
+
+        _dismantleSelection.Clear();
+        _highlightedIds.Clear();
+        _hoveredStructureId = -1;
+
+        if (removedBelt)
+        {
+            RefreshBeltLevers();
+        }
+
+        if (removedCount > 0)
+        {
+            ActionToast?.Invoke($"Dismantled {removedCount} structure{(removedCount == 1 ? "" : "s")}");
+        }
+    }
+
+    private void ApplyDismantleHighlights(HashSet<int> desired)
+    {
+        foreach (int oldId in _highlightedIds)
+        {
+            if (!desired.Contains(oldId) && _placed.TryGetValue(oldId, out var oldEntry))
+            {
+                SetNodeHighlight(oldEntry.node, false);
+            }
+        }
+
+        foreach (int id in desired)
+        {
+            if (!_highlightedIds.Contains(id) && _placed.TryGetValue(id, out var entry))
+            {
+                SetNodeHighlight(entry.node, true);
+            }
+        }
+
+        _highlightedIds.Clear();
+        foreach (int id in desired) _highlightedIds.Add(id);
+    }
+
+    private void ClearDismantleHighlights()
+    {
+        if (_highlightedIds.Count == 0) return;
+
+        foreach (int id in _highlightedIds)
+        {
+            if (_placed.TryGetValue(id, out var entry))
+            {
+                SetNodeHighlight(entry.node, false);
+            }
+        }
+        _highlightedIds.Clear();
+    }
+
+    private void SetNodeHighlight(Node3D structureNode, bool on)
+    {
+        var mesh = structureNode.GetNodeOrNull<MeshInstance3D>("Mesh");
+        if (mesh != null)
+        {
+            mesh.MaterialOverlay = on ? _dismantleHighlightMaterial : null;
+        }
     }
 
     private void HandlePrimaryClick()
