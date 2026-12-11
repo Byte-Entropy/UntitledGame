@@ -160,6 +160,10 @@ public partial class BuildController : Node3D
 
     public static bool IsModeSupported(StructureType type, BuildMode mode)
     {
+        if (mode == BuildMode.AutoConnect && type != StructureType.Belt)
+        {
+            return false;
+        }
         if (mode == BuildMode.Grid && (type == StructureType.Stairs || type == StructureType.Wall))
         {
             return false;
