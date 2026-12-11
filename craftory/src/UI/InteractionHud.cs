@@ -17,7 +17,7 @@ public partial class InteractionHud : CanvasLayer
     private ProgressBar _healthBar = null!;
     private ProgressBar _staminaBar = null!;
     private PanelContainer[] _hotbarSlots = new PanelContainer[6];
-    private Label[] _hotbarLabels = new Label[6];
+    private ToolIconView[] _hotbarIcons = new ToolIconView[6];
     private StyleBoxFlat _slotNormalStyle = null!;
     private StyleBoxFlat _slotActiveStyle = null!;
     private float _toastTimer;
@@ -33,7 +33,7 @@ public partial class InteractionHud : CanvasLayer
             if (_player != null)
             {
                 _player.DepositMined += OnDepositMined;
-                _player.EquipmentChanged += (_, _) => RefreshHotbar();
+                _player.EquipmentChanged += OnEquipmentChanged;
                 RefreshHotbar();
             }
         }
@@ -88,10 +88,22 @@ public partial class InteractionHud : CanvasLayer
 
     private void OnDepositMined(OreType ore, int gained, int total)
     {
-        _toastLabel.Text = $"+{gained} {MineralDeposit.GetDisplayName(ore)}  (Total: {total})";
+        ShowToast($"+{gained} {MineralDeposit.GetDisplayName(ore)}  (Total: {total})");
+    }
+
+    private void OnEquipmentChanged(int slot, ToolType tool)
+    {
+        RefreshHotbar();
+        string name = ToolInfo.GetDisplayName(tool);
+        ShowToast(string.IsNullOrEmpty(name) ? "Equipped: Empty" : $"Equipped: {name}");
+    }
+
+    public void ShowToast(string text)
+    {
+        _toastLabel.Text = text;
         _toastLabel.Visible = true;
         _toastLabel.Modulate = Colors.White;
-        _toastTimer = 2.2f;
+        _toastTimer = 2.0f;
     }
 
     private void RefreshHotbar()
@@ -104,8 +116,7 @@ public partial class InteractionHud : CanvasLayer
             _hotbarSlots[i].AddThemeStyleboxOverride("panel", active ? _slotActiveStyle : _slotNormalStyle);
 
             ToolType tool = i < _player.Hotbar.Count ? _player.Hotbar[i] : ToolType.None;
-            string name = ToolInfo.GetDisplayName(tool);
-            _hotbarLabels[i].Text = string.IsNullOrEmpty(name) ? $"[{i + 1}]\n-" : $"[{i + 1}]\n{name}";
+            _hotbarIcons[i].Tool = tool;
         }
     }
 
@@ -234,22 +245,20 @@ public partial class InteractionHud : CanvasLayer
         {
             var slot = new PanelContainer
             {
-                CustomMinimumSize = new Vector2(72, 54),
+                CustomMinimumSize = new Vector2(58, 54),
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             slot.AddThemeStyleboxOverride("panel", _slotNormalStyle);
 
-            var lbl = new Label
+            var icon = new ToolIconView
             {
-                Text = $"[{i + 1}]\n-",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
+                CustomMinimumSize = new Vector2(46, 46),
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
-            slot.AddChild(lbl);
+            slot.AddChild(icon);
 
             _hotbarSlots[i] = slot;
-            _hotbarLabels[i] = lbl;
+            _hotbarIcons[i] = icon;
             row.AddChild(slot);
         }
     }
