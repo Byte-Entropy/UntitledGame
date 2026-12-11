@@ -173,6 +173,7 @@ public partial class WorldTerrainView : Node3D
             (x, z) => warpNoise.GetNoise2D(x, z),
             _maxHillHeight
         );
+        Grid.GenerateMineralDeposits(_seed);
 
         int chunksX = Mathf.CeilToInt((float)_mapWidth / _chunkSize);
         int chunksZ = Mathf.CeilToInt((float)_mapHeight / _chunkSize);
@@ -204,6 +205,15 @@ public partial class WorldTerrainView : Node3D
 
                 AddChild(meshInstance);
             }
+        }
+
+        var depositsRoot = new Node3D { Name = "MineralDeposits" };
+        AddChild(depositsRoot);
+
+        foreach (MineralDeposit deposit in Grid.Deposits)
+        {
+            Node3D node = MineralDepositView.CreateDepositNode(deposit, Grid, _worldMaterial, createColliders);
+            depositsRoot.AddChild(node);
         }
     }
 

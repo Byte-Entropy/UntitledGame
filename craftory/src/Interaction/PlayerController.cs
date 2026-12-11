@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Craftory.Audio;
 using Craftory.Rendering;
 using Craftory.Simulation;
@@ -35,6 +37,7 @@ public partial class PlayerController : CharacterBody3D
     [Export] public float NoclipSpeed { get; set; } = 18.0f;
     [Export] public float NoclipSprintSpeed { get; set; } = 42.0f;
     [Export] public float MaxHealth { get; set; } = 100.0f;
+    [Export] public float MineReach { get; set; } = 7.0f;
 
     [Export] public bool StartInThirdPerson { get; set; } = false;
     [Export] public float ThirdPersonDistance { get; set; } = 5.0f;
@@ -66,12 +69,18 @@ public partial class PlayerController : CharacterBody3D
     private bool _isNoclip;
     private Vector3 _prevVelocity;
 
+    private readonly Dictionary<OreType, int> _inventory = new();
+
+    public event Action<OreType, int, int>? DepositMined;
+
     public float Health { get; private set; } = 100.0f;
     public float CurrentSpeed { get; private set; }
     public float HorizontalSpeed { get; private set; }
     public float CurrentAccel { get; private set; }
     public TerrainBiome CurrentBiome { get; private set; } = TerrainBiome.Plains;
     public Vector3? LookHitPosition { get; private set; }
+    public MineralDeposit? HoveredDeposit { get; private set; }
+    public IReadOnlyDictionary<OreType, int> Inventory => _inventory;
     public bool IsNoclip => _isNoclip;
     public bool IsSliding => _isSliding;
     public bool IsCrouching => _isCrouching;
@@ -139,9 +148,16 @@ public partial class PlayerController : CharacterBody3D
         }
         else if (@event is InputEventMouseButton mb && mb.Pressed)
         {
-            if (mb.ButtonIndex == MouseButton.Left && Input.MouseMode != Input.MouseModeEnum.Captured)
+            if (mb.ButtonIndex == MouseButton.Left)
             {
-                Input.MouseMode = Input.MouseModeEnum.Captured;
+                if (Input.MouseMode != Input.MouseModeEnum.Captured)
+                {
+                    Input.MouseMode = Input.MouseModeEnum.Captured;
+                }
+                else
+                {
+                    TryMineHoveredDeposit();
+                }
             }
             else if (mb.ButtonIndex == MouseButton.WheelUp)
             {
@@ -380,6 +396,35 @@ public partial class PlayerController : CharacterBody3D
         query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
         LookHitPosition = hit.Count > 0 ? hit["position"].AsVector3() : null;
+
+        HoveredDeposit = null;
+        if (hit.Count > 0 && _terrain?.Grid != null)
+        {
+            Vector3 hitPos = hit["position"].AsVector3();
+            if (hitPos.DistanceTo(GlobalPosition + Vector3.Up * 1.0f) <= MineReach)
+            {
+                var colliderObj = hit["collider"].AsGodotObject();
+                if (colliderObj is Node colNode && colNode.HasMeta("deposit_id"))
+                {
+                    int depositId = colNode.GetMeta("deposit_id").AsInt32();
+                    HoveredDeposit = _terrain.Grid.GetDepositById(depositId);
+                }
+            }
+        }
+    }
+
+    private void TryMineHoveredDeposit()
+    {
+        if (HoveredDeposit == null) return;
+
+        int gained = HoveredDeposit.Mine(1);
+        if (gained <= 0) return;
+
+        int total = _inventory.GetValueOrDefault(HoveredDeposit.Ore) + gained;
+        _inventory[HoveredDeposit.Ore] = total;
+
+        _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
+        DepositMined?.Invoke(HoveredDeposit.Ore, gained, total);
     }
 
     private void UpdateCameraAndPosture(float dt)

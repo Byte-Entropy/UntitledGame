@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Craftory.Simulation;
 
@@ -11,6 +12,10 @@ public sealed class WorldGrid
 
     private readonly float[,] _vertexHeights;
     private readonly GridTile[,] _tiles;
+    private readonly List<MineralDeposit> _deposits = new();
+    private readonly Dictionary<int, MineralDeposit> _depositsById = new();
+
+    public IReadOnlyList<MineralDeposit> Deposits => _deposits;
 
     public WorldGrid(int width, int height, float tileSize = 2.5f, float vertexJitterAmount = 0.26f)
     {
@@ -31,6 +36,8 @@ public sealed class WorldGrid
     public GridTile GetTile(int x, int z) => _tiles[x, z];
 
     public ref GridTile GetTileRef(int x, int z) => ref _tiles[x, z];
+
+    public MineralDeposit? GetDepositById(int id) => _depositsById.GetValueOrDefault(id);
 
     public float GetVertexHeight(int vx, int vz)
     {
@@ -94,7 +101,7 @@ public sealed class WorldGrid
         Func<float, float, float> primaryNoise,
         Func<float, float, float> detailNoise,
         Func<float, float, float> warpNoise,
-        float maxHillHeight = 14.0f)
+        float maxHillHeight = 16.0f)
     {
         float halfW = Width * 0.5f;
         float halfH = Height * 0.5f;
@@ -108,15 +115,16 @@ public sealed class WorldGrid
                 float n1 = primaryNoise(vx, vz);
                 float n2 = detailNoise(vx, vz);
 
-                float hPlains = 1.6f + n1 * 1.15f + n2 * 0.25f;
+                float hPlains = 1.6f + n1 * 0.95f + n2 * 0.22f;
 
                 float ridge = 1.0f - MathF.Abs(n1);
-                float hMountains = 3.2f + MathF.Pow(ridge, 1.5f) * (maxHillHeight * 1.65f) + MathF.Max(0f, n2) * 3.0f;
+                float hMountains = 5.5f + MathF.Pow(ridge, 1.6f) * (maxHillHeight * 2.15f) + MathF.Max(0f, n2) * 3.8f;
 
-                float hSalt = -1.75f + n2 * 0.14f + MathF.Min(0f, n1) * 0.45f;
+                float hSalt = -3.1f + n2 * 0.08f + MathF.Min(0f, n1) * 0.45f;
 
-                float crater = n1 < -0.28f ? (n1 + 0.28f) * 5.0f : 0.0f;
-                float hVolcanic = 2.0f + MathF.Abs(n1) * (maxHillHeight * 0.65f) + n2 * 1.35f + crater;
+                float crater = n1 < -0.22f ? (n1 + 0.22f) * 7.5f : 0.0f;
+                float stepped = MathF.Floor((MathF.Abs(n1) * 4.0f)) * 2.2f;
+                float hVolcanic = 3.0f + stepped + n2 * 1.45f + crater;
 
                 _vertexHeights[vx, vz] =
                     wPlains * hPlains +
@@ -155,6 +163,62 @@ public sealed class WorldGrid
         }
     }
 
+    public void GenerateMineralDeposits(int seed)
+    {
+        _deposits.Clear();
+        _depositsById.Clear();
+
+        var rng = new Random(seed ^ 0x51A7F3);
+        int nextId = 1;
+
+        int centerX = Width / 2;
+        int centerZ = Height / 2;
+
+        (int dx, int dz, OreType ore)[] starterDeposits =
+        {
+            (7, -5, OreType.Ilmenite),
+            (-8, -4, OreType.Silicon),
+            (2, 9, OreType.Coal)
+        };
+
+        foreach (var (dx, dz, ore) in starterDeposits)
+        {
+            int gx = Math.Clamp(centerX + dx, 4, Width - 5);
+            int gz = Math.Clamp(centerZ + dz, 4, Height - 5);
+            AddDeposit(ref nextId, gx, gz, ore);
+        }
+
+        const int cellStep = 14;
+        for (int bz = 6; bz < Height - 6; bz += cellStep)
+        {
+            for (int bx = 6; bx < Width - 6; bx += cellStep)
+            {
+                int gx = Math.Clamp(bx + rng.Next(-4, 5), 4, Width - 5);
+                int gz = Math.Clamp(bz + rng.Next(-4, 5), 4, Height - 5);
+
+                if (Math.Abs(gx - centerX) < 11 && Math.Abs(gz - centerZ) < 11) continue;
+
+                GridTile tile = _tiles[gx, gz];
+                if (tile.Ore != OreType.None || tile.Slope > 0.85f) continue;
+
+                OreType[] pool = MineralDeposit.GetBiomeMinerals(tile.Biome);
+                OreType chosen = pool[rng.Next(pool.Length)];
+                AddDeposit(ref nextId, gx, gz, chosen);
+            }
+        }
+    }
+
+    private void AddDeposit(ref int nextId, int gx, int gz, OreType ore)
+    {
+        ref GridTile tile = ref _tiles[gx, gz];
+        tile.Ore = ore;
+
+        var (wx, wy, wz) = GridToWorldCenter(gx, gz);
+        var deposit = new MineralDeposit(nextId++, ore, tile.Biome, gx, gz, wx, wy, wz, 500);
+        _deposits.Add(deposit);
+        _depositsById[deposit.Id] = deposit;
+    }
+
     private static (float plains, float mountains, float salt, float volcanic) ComputeBiomeWeights(
         float vx,
         float vz,
@@ -165,11 +229,11 @@ public sealed class WorldGrid
         float nx = (vx - halfW) / halfW;
         float nz = (vz - halfH) / halfH;
 
-        float wx = nx + warpNoise(vx, vz) * 0.22f;
-        float wz = nz + warpNoise(vx + 317.0f, vz - 191.0f) * 0.22f;
+        float wx = nx + warpNoise(vx, vz) * 0.16f;
+        float wz = nz + warpNoise(vx + 317.0f, vz - 191.0f) * 0.16f;
 
         float radial = MathF.Sqrt(wx * wx + wz * wz);
-        float wPlains = 1.0f - SmoothStep(0.28f, 0.56f, radial);
+        float wPlains = 1.0f - SmoothStep(0.26f, 0.42f, radial);
         float outer = 1.0f - wPlains;
 
         float angle = MathF.Atan2(wz, wx);
@@ -194,8 +258,8 @@ public sealed class WorldGrid
     private static float DirectionalLobe(float angle, float targetAngle)
     {
         float cosDiff = MathF.Cos(angle - targetAngle);
-        float mapped = Math.Clamp((cosDiff + 0.45f) / 1.45f, 0.0f, 1.0f);
-        return MathF.Pow(mapped, 2.6f);
+        float mapped = Math.Clamp((cosDiff + 0.35f) / 1.35f, 0.0f, 1.0f);
+        return MathF.Pow(mapped, 4.2f);
     }
 
     private static TerrainBiome PickDominantBiome(float plains, float mountains, float salt, float volcanic)

@@ -11,9 +11,19 @@ public enum TerrainBiome : byte
 public enum OreType : byte
 {
     None = 0,
-    Iron = 1,
-    Copper = 2,
-    Coal = 3
+    Ilmenite = 1,
+    Silicon = 2,
+    Coal = 3,
+    Copper = 4,
+    Sphalerite = 5,
+    Galena = 6,
+    Molybdenite = 7,
+    Halite = 8,
+    Lithium = 9,
+    Trona = 10,
+    Cobalt = 11,
+    Cassiterite = 12,
+    Tantalite = 13
 }
 
 public struct GridTile
