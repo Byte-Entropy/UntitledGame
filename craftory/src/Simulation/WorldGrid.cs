@@ -5,10 +5,13 @@ namespace Craftory.Simulation;
 
 public sealed class WorldGrid
 {
+    public const float DefaultWaterLevel = -1.5f;
+
     public int Width { get; }
     public int Height { get; }
     public float TileSize { get; }
     public float VertexJitterAmount { get; }
+    public float WaterLevel { get; }
 
     private readonly float[,] _vertexHeights;
     private readonly GridTile[,] _tiles;
@@ -17,7 +20,12 @@ public sealed class WorldGrid
 
     public IReadOnlyList<MineralDeposit> Deposits => _deposits;
 
-    public WorldGrid(int width, int height, float tileSize = 2.5f, float vertexJitterAmount = 0.26f)
+    public WorldGrid(
+        int width,
+        int height,
+        float tileSize = 2.5f,
+        float vertexJitterAmount = 0.26f,
+        float waterLevel = DefaultWaterLevel)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
         if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
@@ -26,6 +34,7 @@ public sealed class WorldGrid
         Height = height;
         TileSize = tileSize;
         VertexJitterAmount = vertexJitterAmount;
+        WaterLevel = waterLevel;
 
         _vertexHeights = new float[width + 1, height + 1];
         _tiles = new GridTile[width, height];
@@ -38,6 +47,15 @@ public sealed class WorldGrid
     public ref GridTile GetTileRef(int x, int z) => ref _tiles[x, z];
 
     public MineralDeposit? GetDepositById(int id) => _depositsById.GetValueOrDefault(id);
+
+    public float GetNormalizedIslandRadius(float worldX, float worldZ)
+    {
+        float halfW = Width * TileSize * 0.5f;
+        float halfH = Height * TileSize * 0.5f;
+        float nx = (worldX - halfW) / halfW;
+        float nz = (worldZ - halfH) / halfH;
+        return MathF.Sqrt(nx * nx + nz * nz);
+    }
 
     public float GetVertexHeight(int vx, int vz)
     {
@@ -101,10 +119,20 @@ public sealed class WorldGrid
         Func<float, float, float> primaryNoise,
         Func<float, float, float> detailNoise,
         Func<float, float, float> warpNoise,
-        float maxHillHeight = 16.0f)
+        Func<float, float, float> lakeNoise,
+        float maxHillHeight = 18.0f)
     {
         float halfW = Width * 0.5f;
         float halfH = Height * 0.5f;
+
+        (float nx, float nz, float radius, float depth)[] valleyLakes =
+        {
+            (0.14f, 0.08f, 0.095f, 4.6f),
+            (-0.16f, -0.10f, 0.085f, 4.4f),
+            (0.03f, -0.22f, 0.075f, 4.0f),
+            (0.36f, 0.24f, 0.110f, 3.8f),
+            (-0.34f, 0.18f, 0.080f, 4.2f)
+        };
 
         for (int vz = 0; vz <= Height; vz++)
         {
@@ -115,22 +143,62 @@ public sealed class WorldGrid
                 float n1 = primaryNoise(vx, vz);
                 float n2 = detailNoise(vx, vz);
 
-                float hPlains = 1.6f + n1 * 0.95f + n2 * 0.22f;
+                float hPlains = 1.8f + n1 * 1.1f + n2 * 0.24f;
 
                 float ridge = 1.0f - MathF.Abs(n1);
-                float hMountains = 5.5f + MathF.Pow(ridge, 1.6f) * (maxHillHeight * 2.15f) + MathF.Max(0f, n2) * 3.8f;
+                float hMountains = 6.2f + MathF.Pow(ridge, 1.6f) * (maxHillHeight * 2.2f) + MathF.Max(0f, n2) * 4.0f;
 
-                float hSalt = -3.1f + n2 * 0.08f + MathF.Min(0f, n1) * 0.45f;
+                float hSalt = -0.85f + n2 * 0.10f + MathF.Min(0f, n1) * 0.65f;
 
-                float crater = n1 < -0.22f ? (n1 + 0.22f) * 7.5f : 0.0f;
-                float stepped = MathF.Floor((MathF.Abs(n1) * 4.0f)) * 2.2f;
-                float hVolcanic = 3.0f + stepped + n2 * 1.45f + crater;
+                float crater = n1 < -0.22f ? (n1 + 0.22f) * 8.0f : 0.0f;
+                float stepped = MathF.Floor(MathF.Abs(n1) * 4.0f) * 2.4f;
+                float hVolcanic = 3.2f + stepped + n2 * 1.5f + crater;
 
-                _vertexHeights[vx, vz] =
+                float y =
                     wPlains * hPlains +
                     wMountains * hMountains +
                     wSalt * hSalt +
                     wVolcanic * hVolcanic;
+
+                float nx = (vx - halfW) / halfW;
+                float nz = (vz - halfH) / halfH;
+
+                float ln = lakeNoise(vx, vz);
+                if (ln < -0.34f && (wPlains + wSalt) > 0.45f)
+                {
+                    float basinT = SmoothStep(-0.34f, -0.68f, ln);
+                    y -= basinT * 5.2f * (wPlains + wSalt);
+                }
+
+                for (int i = 0; i < valleyLakes.Length; i++)
+                {
+                    float dx = nx - valleyLakes[i].nx;
+                    float dz = nz - valleyLakes[i].nz;
+                    float d = MathF.Sqrt(dx * dx + dz * dz);
+                    if (d < valleyLakes[i].radius)
+                    {
+                        float t = 1.0f - SmoothStep(0.0f, valleyLakes[i].radius, d);
+                        y -= t * t * valleyLakes[i].depth;
+                    }
+                }
+
+                float warpDist = MathF.Sqrt(
+                    (nx + warpNoise(vx, vz) * 0.06f) * (nx + warpNoise(vx, vz) * 0.06f) +
+                    (nz + warpNoise(vx + 211f, vz - 137f) * 0.06f) * (nz + warpNoise(vx + 211f, vz - 137f) * 0.06f)
+                );
+
+                if (warpDist > 0.72f)
+                {
+                    float beachT = SmoothStep(0.72f, 0.86f, warpDist);
+                    float dropT = SmoothStep(0.86f, 0.96f, warpDist);
+                    float beachTarget = WaterLevel - 0.65f;
+                    float deepFloor = WaterLevel - 13.5f;
+
+                    y = y + (beachTarget - y) * beachT;
+                    y = y + (deepFloor - y) * dropT;
+                }
+
+                _vertexHeights[vx, vz] = y;
             }
         }
 
@@ -151,14 +219,43 @@ public sealed class WorldGrid
                 var (wPlains, wMountains, wSalt, wVolcanic) = ComputeBiomeWeights(x + 0.5f, z + 0.5f, halfW, halfH, warpNoise);
                 TerrainBiome biome = PickDominantBiome(wPlains, wMountains, wSalt, wVolcanic);
 
+                bool isWater = avg < WaterLevel;
+                WaterResource waterType = WaterResource.None;
+                if (isWater)
+                {
+                    waterType = biome == TerrainBiome.SaltFlats ? WaterResource.Brine : WaterResource.FreshWater;
+                }
+
                 _tiles[x, z] = new GridTile
                 {
                     CenterHeight = avg,
                     Slope = slope,
                     Biome = biome,
+                    IsWater = isWater,
+                    IsShoreline = false,
+                    WaterType = waterType,
                     Ore = OreType.None,
                     BuildingId = 0
                 };
+            }
+        }
+
+        for (int z = 1; z < Height - 1; z++)
+        {
+            for (int x = 1; x < Width - 1; x++)
+            {
+                if (_tiles[x, z].IsWater) continue;
+
+                bool touchesWater =
+                    _tiles[x - 1, z].IsWater ||
+                    _tiles[x + 1, z].IsWater ||
+                    _tiles[x, z - 1].IsWater ||
+                    _tiles[x, z + 1].IsWater;
+
+                if (touchesWater)
+                {
+                    _tiles[x, z].IsShoreline = true;
+                }
             }
         }
     }
@@ -170,7 +267,7 @@ public sealed class WorldGrid
 
         var rng = new Random(seed ^ 0x51A7F3);
         int nextId = 1;
-        const float minNodeSpacingSq = 24.0f * 24.0f;
+        const float minNodeSpacingSq = 38.0f * 38.0f;
 
         TerrainBiome[] biomes =
         {
@@ -189,14 +286,17 @@ public sealed class WorldGrid
         int centerX = Width / 2;
         int centerZ = Height / 2;
 
-        for (int z = 8; z < Height - 8; z += 2)
+        for (int z = 24; z < Height - 24; z += 3)
         {
-            for (int x = 8; x < Width - 8; x += 2)
+            for (int x = 24; x < Width - 24; x += 3)
             {
-                if (Math.Abs(x - centerX) < 5 && Math.Abs(z - centerZ) < 5) continue;
+                if (Math.Abs(x - centerX) < 7 && Math.Abs(z - centerZ) < 7) continue;
 
                 GridTile tile = _tiles[x, z];
-                if (tile.Slope > 0.72f) continue;
+                if (tile.IsWater || tile.Slope > 0.72f) continue;
+
+                var (wx, _, wz) = GridToWorldCenter(x, z);
+                if (GetNormalizedIslandRadius(wx, wz) > 0.72f) continue;
 
                 candidatesByBiome[tile.Biome].Add((x, z));
             }
@@ -268,11 +368,11 @@ public sealed class WorldGrid
         float nx = (vx - halfW) / halfW;
         float nz = (vz - halfH) / halfH;
 
-        float wx = nx + warpNoise(vx, vz) * 0.16f;
-        float wz = nz + warpNoise(vx + 317.0f, vz - 191.0f) * 0.16f;
+        float wx = nx + warpNoise(vx, vz) * 0.14f;
+        float wz = nz + warpNoise(vx + 317.0f, vz - 191.0f) * 0.14f;
 
         float radial = MathF.Sqrt(wx * wx + wz * wz);
-        float wPlains = 1.0f - SmoothStep(0.26f, 0.42f, radial);
+        float wPlains = 1.0f - SmoothStep(0.24f, 0.38f, radial);
         float outer = 1.0f - wPlains;
 
         float angle = MathF.Atan2(wz, wx);

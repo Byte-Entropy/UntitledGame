@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Craftory.Simulation;
 
@@ -8,10 +9,22 @@ public sealed class SimulationWorld
     public const double FixedTickDelta = 1.0 / TicksPerSecond;
 
     private double _accumulator;
+    private readonly List<HazardNode> _hazards = new();
 
     public long CurrentTick { get; private set; }
+    public IReadOnlyList<HazardNode> Hazards => _hazards;
 
     public event Action<long>? TickCompleted;
+
+    public void AddHazard(HazardNode hazard)
+    {
+        _hazards.Add(hazard);
+    }
+
+    public void ClearHazards()
+    {
+        _hazards.Clear();
+    }
 
     public int Advance(double deltaSeconds)
     {
@@ -33,6 +46,12 @@ public sealed class SimulationWorld
     private void RunSingleTick()
     {
         CurrentTick++;
+
+        for (int i = 0; i < _hazards.Count; i++)
+        {
+            _hazards[i].StepTick();
+        }
+
         TickCompleted?.Invoke(CurrentTick);
     }
 }

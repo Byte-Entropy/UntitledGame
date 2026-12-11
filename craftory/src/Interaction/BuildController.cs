@@ -646,6 +646,10 @@ public partial class BuildController : Node3D
                 float wz = (gz + 0.5f) * grid.TileSize;
                 float groundY = grid.SampleHeightAtWorld(wx, wz);
                 baseY = hardSnap ? Mathf.Round(groundY * 2.0f) / 2.0f : Mathf.Round(groundY * 4.0f) / 4.0f;
+                if (grid.InBounds(gx, gz) && grid.GetTile(gx, gz).IsWater)
+                {
+                    validRule = false;
+                }
             }
         }
         else if (_selectedType == StructureType.Wall)

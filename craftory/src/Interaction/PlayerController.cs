@@ -86,6 +86,7 @@ public partial class PlayerController : CharacterBody3D
     private Vector3 _rollDir;
     private Vector3 _lastBeltPush;
     private PlayerFsm _fsm = null!;
+    private int _oceanDamageTickCounter;
 
     private readonly Dictionary<OreType, int> _inventory = new();
     private readonly ToolType[] _hotbar = new ToolType[6];
@@ -94,6 +95,8 @@ public partial class PlayerController : CharacterBody3D
     public event Action<OreType, int, int>? DepositMined;
     public event Action<int, ToolType>? EquipmentChanged;
     public event Action<int>? BeltLeverPulled;
+    public event Action<float>? PlayerDamaged;
+    public event Action? AttackDodged;
 
     public float Health => _fsm.Health;
     public float Stamina { get; private set; } = 100.0f;
@@ -113,6 +116,8 @@ public partial class PlayerController : CharacterBody3D
     public bool IsCrouching => _isCrouching;
     public bool IsRolling => _fsm.IsRolling;
     public bool IsInvulnerable => _fsm.IsInvulnerable;
+    public bool IsInWater { get; private set; }
+    public float OceanFogIntensity { get; private set; }
     public PlayerState FsmState => _fsm.State;
     public Camera3D ActiveCamera => _camera;
 
@@ -170,7 +175,16 @@ public partial class PlayerController : CharacterBody3D
 
     public bool TakeDamage(float amount)
     {
-        return _fsm.TryApplyDamage(amount);
+        bool applied = _fsm.TryApplyDamage(amount);
+        if (applied)
+        {
+            PlayerDamaged?.Invoke(amount);
+        }
+        else if (_fsm.IsInvulnerable && _fsm.IsRolling)
+        {
+            AttackDodged?.Invoke();
+        }
+        return applied;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -301,8 +315,18 @@ public partial class PlayerController : CharacterBody3D
 
         Vector3 vel = Velocity;
         bool onFloor = IsOnFloor();
+        float waterLevel = _terrain?.Grid?.WaterLevel ?? WorldGrid.DefaultWaterLevel;
+        IsInWater = GlobalPosition.Y < waterLevel - 0.15f;
 
-        if (onFloor)
+        if (IsInWater)
+        {
+            float targetFloatY = waterLevel - 0.55f;
+            float depthError = targetFloatY - GlobalPosition.Y;
+            vel.Y = Mathf.Lerp(vel.Y, Mathf.Clamp(depthError * 6.0f, -4.0f, 5.5f), Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+            _jumpsRemaining = MaxJumps;
+            _isSliding = false;
+        }
+        else if (onFloor)
         {
             _jumpsRemaining = MaxJumps;
         }
@@ -383,6 +407,11 @@ public partial class PlayerController : CharacterBody3D
                     _isCrouching = true;
                 }
             }
+            else if (IsInWater)
+            {
+                Vector3 targetHoriz = wishDir * (WalkSpeed * 0.65f);
+                horizVel = horizVel.Lerp(targetHoriz, Mathf.Clamp(5.0f * dt, 0.0f, 1.0f));
+            }
             else if (onFloor)
             {
                 float targetSpeed = _isCrouching ? CrouchSpeed : (sprinting ? SprintSpeed : WalkSpeed);
@@ -408,7 +437,11 @@ public partial class PlayerController : CharacterBody3D
             if (_jumpQueued)
             {
                 _jumpQueued = false;
-                if (onFloor)
+                if (IsInWater)
+                {
+                    vel.Y = JumpVelocity * 0.85f;
+                }
+                else if (onFloor)
                 {
                     if (_isSliding)
                     {
@@ -443,6 +476,7 @@ public partial class PlayerController : CharacterBody3D
         _fsm.StepTick(IsOnFloor(), horizVel.LengthSquared() > 0.15f, _isSliding);
 
         UpdateFootsteps(dt, sprinting);
+        UpdateOceanFogHazard();
         UpdateTelemetry(dt);
 
         if (GlobalPosition.Y < FallRespawnY)
@@ -537,6 +571,32 @@ public partial class PlayerController : CharacterBody3D
         }
 
         Stamina = Mathf.Min(MaxStamina, Stamina + StaminaRegenRate * dt);
+    }
+
+    private void UpdateOceanFogHazard()
+    {
+        if (_terrain?.Grid == null)
+        {
+            OceanFogIntensity = 0.0f;
+            return;
+        }
+
+        float normR = _terrain.Grid.GetNormalizedIslandRadius(GlobalPosition.X, GlobalPosition.Z);
+        OceanFogIntensity = Mathf.Clamp((normR - 0.84f) / 0.18f, 0.0f, 1.0f);
+
+        if (OceanFogIntensity > 0.35f)
+        {
+            _oceanDamageTickCounter++;
+            if (_oceanDamageTickCounter >= PlayerFsm.TicksPerSecond)
+            {
+                _oceanDamageTickCounter = 0;
+                TakeDamage(12.0f);
+            }
+        }
+        else
+        {
+            _oceanDamageTickCounter = 0;
+        }
     }
 
     private void ProcessNoclip(float dt)

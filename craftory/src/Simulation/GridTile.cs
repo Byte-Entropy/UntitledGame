@@ -8,6 +8,13 @@ public enum TerrainBiome : byte
     Volcanic = 3
 }
 
+public enum WaterResource : byte
+{
+    None = 0,
+    FreshWater = 1,
+    Brine = 2
+}
+
 public enum OreType : byte
 {
     None = 0,
@@ -31,8 +38,11 @@ public struct GridTile
     public float CenterHeight;
     public float Slope;
     public TerrainBiome Biome;
+    public bool IsWater;
+    public bool IsShoreline;
+    public WaterResource WaterType;
     public OreType Ore;
     public int BuildingId;
 
-    public readonly bool IsBuildable => Slope < 0.35f && BuildingId == 0;
+    public readonly bool IsBuildable => !IsWater && Slope < 0.35f && BuildingId == 0;
 }

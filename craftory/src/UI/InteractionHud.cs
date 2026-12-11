@@ -12,6 +12,9 @@ public partial class InteractionHud : CanvasLayer
     private PlayerController? _player;
     private BuildController? _buildController;
     private ColorRect _crosshair = null!;
+    private ColorRect _oceanFogOverlay = null!;
+    private ColorRect _damageFlash = null!;
+    private Label _oceanWarningLabel = null!;
     private Label _promptLabel = null!;
     private Label _toastLabel = null!;
     private ProgressBar _healthBar = null!;
@@ -22,6 +25,7 @@ public partial class InteractionHud : CanvasLayer
     private StyleBoxFlat _slotNormalStyle = null!;
     private StyleBoxFlat _slotActiveStyle = null!;
     private float _toastTimer;
+    private float _damageFlashTimer;
 
     public override void _Ready()
     {
@@ -35,6 +39,8 @@ public partial class InteractionHud : CanvasLayer
             {
                 _player.DepositMined += OnDepositMined;
                 _player.EquipmentChanged += OnEquipmentChanged;
+                _player.PlayerDamaged += OnPlayerDamaged;
+                _player.AttackDodged += OnAttackDodged;
                 RefreshHotbar();
             }
         }
@@ -61,6 +67,19 @@ public partial class InteractionHud : CanvasLayer
             _healthBar.Value = _player.Health;
             _staminaBar.MaxValue = _player.MaxStamina;
             _staminaBar.Value = _player.Stamina;
+
+            float fog = _player.OceanFogIntensity;
+            _oceanFogOverlay.Visible = fog > 0.01f;
+            _oceanFogOverlay.Color = new Color(0.36f, 0.43f, 0.42f, fog * 0.78f);
+            _oceanWarningLabel.Visible = fog > 0.35f;
+        }
+
+        if (_damageFlashTimer > 0.0f)
+        {
+            _damageFlashTimer -= (float)delta;
+            _damageFlash.Visible = _damageFlashTimer > 0.0f;
+            float a = Mathf.Clamp(_damageFlashTimer / 0.35f, 0.0f, 1.0f) * 0.38f;
+            _damageFlash.Color = new Color(0.85f, 0.12f, 0.10f, a);
         }
 
         if (_crosshair.Visible && _buildController != null && _buildController.IsDismantleMode)
@@ -134,6 +153,18 @@ public partial class InteractionHud : CanvasLayer
         ShowToast(string.IsNullOrEmpty(name) ? "Equipped: Empty" : $"Equipped: {name}");
     }
 
+    private void OnPlayerDamaged(float amount)
+    {
+        _damageFlashTimer = 0.35f;
+        _damageFlash.Visible = true;
+        ShowToast($"-{amount:F0} HP");
+    }
+
+    private void OnAttackDodged()
+    {
+        ShowToast("DODGED! (Roll I-Frames)");
+    }
+
     public void ShowToast(string text)
     {
         _toastLabel.Text = text;
@@ -162,6 +193,42 @@ public partial class InteractionHud : CanvasLayer
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         root.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(root);
+
+        _oceanFogOverlay = new ColorRect
+        {
+            Name = "OceanFogOverlay",
+            Color = new Color(0.36f, 0.43f, 0.42f, 0.0f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _oceanFogOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_oceanFogOverlay);
+
+        _damageFlash = new ColorRect
+        {
+            Name = "DamageFlash",
+            Color = new Color(0.85f, 0.12f, 0.10f, 0.0f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _damageFlash.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_damageFlash);
+
+        _oceanWarningLabel = new Label
+        {
+            Name = "OceanWarningLabel",
+            Text = "DENSE OCEAN FOG — TURN BACK!",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _oceanWarningLabel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _oceanWarningLabel.OffsetTop = 64;
+        _oceanWarningLabel.OffsetBottom = 92;
+        _oceanWarningLabel.OffsetLeft = -220;
+        _oceanWarningLabel.OffsetRight = 220;
+        _oceanWarningLabel.AddThemeColorOverride("font_color", new Color(0.98f, 0.38f, 0.24f));
+        root.AddChild(_oceanWarningLabel);
 
         BuildVitalsBars(root);
         BuildHotbar(root);

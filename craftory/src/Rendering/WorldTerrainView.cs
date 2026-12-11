@@ -7,37 +7,39 @@ namespace Craftory.Rendering;
 [Tool]
 public partial class WorldTerrainView : Node3D
 {
-    private int _mapWidth = 160;
-    private int _mapHeight = 160;
-    private int _chunkSize = 16;
+    private int _mapWidth = 320;
+    private int _mapHeight = 320;
+    private int _chunkSize = 32;
     private float _tileSize = 2.5f;
     private float _vertexJitterAmount = 0.26f;
-    private float _maxHillHeight = 14.0f;
+    private float _maxHillHeight = 18.0f;
+    private float _waterLevel = WorldGrid.DefaultWaterLevel;
     private int _seed = 1337;
-    private float _primaryFrequency = 0.022f;
-    private float _detailFrequency = 0.085f;
-    private float _biomeWarpFrequency = 0.014f;
+    private float _primaryFrequency = 0.015f;
+    private float _detailFrequency = 0.065f;
+    private float _biomeWarpFrequency = 0.009f;
+    private float _lakeFrequency = 0.016f;
     private ShaderMaterial? _worldMaterial;
 
     [Export]
     public int MapWidth
     {
         get => _mapWidth;
-        set { _mapWidth = Mathf.Max(16, value); RequestEditorRebuild(); }
+        set { _mapWidth = Mathf.Max(32, value); RequestEditorRebuild(); }
     }
 
     [Export]
     public int MapHeight
     {
         get => _mapHeight;
-        set { _mapHeight = Mathf.Max(16, value); RequestEditorRebuild(); }
+        set { _mapHeight = Mathf.Max(32, value); RequestEditorRebuild(); }
     }
 
     [Export]
     public int ChunkSize
     {
         get => _chunkSize;
-        set { _chunkSize = Mathf.Max(4, value); RequestEditorRebuild(); }
+        set { _chunkSize = Mathf.Max(8, value); RequestEditorRebuild(); }
     }
 
     [Export]
@@ -59,6 +61,13 @@ public partial class WorldTerrainView : Node3D
     {
         get => _maxHillHeight;
         set { _maxHillHeight = Mathf.Max(0.0f, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public float WaterLevel
+    {
+        get => _waterLevel;
+        set { _waterLevel = value; RequestEditorRebuild(); }
     }
 
     [Export]
@@ -102,6 +111,13 @@ public partial class WorldTerrainView : Node3D
     {
         get => _biomeWarpFrequency;
         set { _biomeWarpFrequency = Mathf.Max(0.001f, value); RequestEditorRebuild(); }
+    }
+
+    [Export]
+    public float LakeFrequency
+    {
+        get => _lakeFrequency;
+        set { _lakeFrequency = Mathf.Max(0.001f, value); RequestEditorRebuild(); }
     }
 
     [Export]
@@ -167,11 +183,21 @@ public partial class WorldTerrainView : Node3D
             Frequency = _biomeWarpFrequency
         };
 
-        Grid = new WorldGrid(_mapWidth, _mapHeight, _tileSize, _vertexJitterAmount);
+        var lakeNoise = new FastNoiseLite
+        {
+            Seed = _seed + 29173,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            FractalType = FastNoiseLite.FractalTypeEnum.Fbm,
+            FractalOctaves = 2,
+            Frequency = _lakeFrequency
+        };
+
+        Grid = new WorldGrid(_mapWidth, _mapHeight, _tileSize, _vertexJitterAmount, _waterLevel);
         Grid.GenerateFourBiomeWorld(
             (x, z) => primaryNoise.GetNoise2D(x, z),
             (x, z) => detailNoise.GetNoise2D(x, z),
             (x, z) => warpNoise.GetNoise2D(x, z),
+            (x, z) => lakeNoise.GetNoise2D(x, z),
             _maxHillHeight
         );
         Grid.GenerateMineralDeposits(_seed);
@@ -208,6 +234,8 @@ public partial class WorldTerrainView : Node3D
             }
         }
 
+        AddChild(CreateWaterPlane(Grid));
+
         var depositsRoot = new Node3D { Name = "MineralDeposits" };
         AddChild(depositsRoot);
 
@@ -217,11 +245,37 @@ public partial class WorldTerrainView : Node3D
             depositsRoot.AddChild(node);
         }
 
-        MultiMeshInstance3D grass = PlainsGrassRenderer.BuildPlainsGrass(Grid, _seed);
-        AddChild(grass);
+        Node3D grassRoot = PlainsGrassRenderer.BuildChunkedPlainsGrass(Grid, _seed, _chunkSize);
+        AddChild(grassRoot);
 
         _beaconsRoot = new Node3D { Name = "ScannerBeacons" };
         AddChild(_beaconsRoot);
+    }
+
+    private static MeshInstance3D CreateWaterPlane(WorldGrid grid)
+    {
+        float worldW = grid.Width * grid.TileSize;
+        float worldH = grid.Height * grid.TileSize;
+        float oceanSize = Mathf.Max(worldW, worldH) * 2.4f;
+
+        var plane = new PlaneMesh
+        {
+            Size = new Vector2(oceanSize, oceanSize),
+            SubdivideWidth = 140,
+            SubdivideDepth = 140
+        };
+
+        var shader = GD.Load<Shader>("res://shaders/lowpoly_water.gdshader");
+        var mat = new ShaderMaterial { Shader = shader };
+
+        return new MeshInstance3D
+        {
+            Name = "WorldWaterPlane",
+            Mesh = plane,
+            MaterialOverride = mat,
+            Position = new Vector3(worldW * 0.5f, grid.WaterLevel, worldH * 0.5f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
     }
 
     public void HighlightMineral(OreType ore)

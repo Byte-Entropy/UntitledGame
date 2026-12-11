@@ -1,16 +1,17 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene format=3 uid="uid://cvh36yyx2q4ej"]
 
-[ext_resource type="Script" path="res://src/Rendering/WorldTerrainView.cs" id="1_terrain"]
-[ext_resource type="Script" path="res://src/Interaction/PlayerController.cs" id="2_player"]
-[ext_resource type="Shader" path="res://shaders/lowpoly_world.gdshader" id="3_shader"]
-[ext_resource type="Script" path="res://src/UI/PauseMenu.cs" id="4_pause"]
-[ext_resource type="Script" path="res://src/UI/DebugOverlay.cs" id="5_debug"]
-[ext_resource type="Script" path="res://src/UI/InteractionHud.cs" id="6_hud"]
-[ext_resource type="Script" path="res://src/UI/MineralScannerMenu.cs" id="7_scanner"]
-[ext_resource type="Script" path="res://src/UI/InventoryMenu.cs" id="8_inventory"]
-[ext_resource type="Script" path="res://src/Interaction/BuildController.cs" id="9_builder"]
-[ext_resource type="Script" path="res://src/UI/BuildWheelMenu.cs" id="10_wheel"]
-[ext_resource type="Script" path="res://src/Simulation/SimulationRunner.cs" id="11_sim"]
+[ext_resource type="Script" uid="uid://dw45kn7ccefti" path="res://src/Rendering/WorldTerrainView.cs" id="1_terrain"]
+[ext_resource type="Script" uid="uid://d1qyfrayfbnhb" path="res://src/Interaction/PlayerController.cs" id="2_player"]
+[ext_resource type="Shader" uid="uid://cvj45gjw0f282" path="res://shaders/lowpoly_world.gdshader" id="3_shader"]
+[ext_resource type="Script" uid="uid://b0sjc7fi75e7w" path="res://src/UI/PauseMenu.cs" id="4_pause"]
+[ext_resource type="Script" uid="uid://dua3cx4pt8wnp" path="res://src/UI/DebugOverlay.cs" id="5_debug"]
+[ext_resource type="Script" uid="uid://cykrw2cbx8ce4" path="res://src/UI/InteractionHud.cs" id="6_hud"]
+[ext_resource type="Script" uid="uid://bn46ucovap2dd" path="res://src/UI/MineralScannerMenu.cs" id="7_scanner"]
+[ext_resource type="Script" uid="uid://d1xovfjlrxc68" path="res://src/UI/InventoryMenu.cs" id="8_inventory"]
+[ext_resource type="Script" uid="uid://bmimo01sy2267" path="res://src/Interaction/BuildController.cs" id="9_builder"]
+[ext_resource type="Script" uid="uid://bve8k5v5s5m5o" path="res://src/UI/BuildWheelMenu.cs" id="10_wheel"]
+[ext_resource type="Script" uid="uid://bjd0o0v6gsnij" path="res://src/Simulation/SimulationRunner.cs" id="11_sim"]
+[ext_resource type="Script" path="res://src/Rendering/HazardNodeSpawner.cs" id="12_hazards"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.36, 0.43, 0.45, 1)
@@ -39,59 +40,65 @@ shader_parameter/grain_strength = 0.055
 shader_parameter/grain_scale = 3.5
 shader_parameter/fog_enabled = true
 shader_parameter/fog_color = Color(0.43, 0.48, 0.44, 1)
-shader_parameter/fog_start = 65.0
-shader_parameter/fog_end = 210.0
+shader_parameter/fog_start = 85.0
+shader_parameter/fog_end = 290.0
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" unique_id=1840980280]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=285070546]
 environment = SubResource("Environment_votv")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1573676743]
 transform = Transform3D(0.819152, -0.32899, 0.470108, 0, 0.819152, 0.573576, -0.573576, -0.469846, 0.67101, 0, 30, 0)
 light_color = Color(0.98, 0.94, 0.86, 1)
 light_energy = 1.2
 shadow_enabled = true
 
-[node name="WorldTerrain" type="Node3D" parent="."]
+[node name="WorldTerrain" type="Node3D" parent="." unique_id=761853254]
 script = ExtResource("1_terrain")
 WorldMaterial = SubResource("ShaderMaterial_world")
 
-[node name="Player" type="CharacterBody3D" parent="."]
+[node name="Player" type="CharacterBody3D" parent="." unique_id=66259744]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 6, 120)
 script = ExtResource("2_player")
 TerrainPath = NodePath("../WorldTerrain")
 CharacterMaterial = SubResource("ShaderMaterial_world")
 
-[node name="PauseMenu" type="CanvasLayer" parent="."]
+[node name="PauseMenu" type="CanvasLayer" parent="." unique_id=317934157]
 script = ExtResource("4_pause")
 
-[node name="SimulationRunner" type="Node" parent="."]
+[node name="SimulationRunner" type="Node" parent="." unique_id=1049541416]
 script = ExtResource("11_sim")
 
-[node name="DebugOverlay" type="CanvasLayer" parent="."]
+[node name="HazardNodeSpawner" type="Node3D" parent="."]
+script = ExtResource("12_hazards")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
+PlayerPath = NodePath("../Player")
+
+[node name="DebugOverlay" type="CanvasLayer" parent="." unique_id=582020513]
 script = ExtResource("5_debug")
 PlayerPath = NodePath("../Player")
 SimulationPath = NodePath("../SimulationRunner")
 
-[node name="BuildController" type="Node3D" parent="."]
+[node name="BuildController" type="Node3D" parent="." unique_id=858590173]
 script = ExtResource("9_builder")
 PlayerPath = NodePath("../Player")
 TerrainPath = NodePath("../WorldTerrain")
 
-[node name="InteractionHud" type="CanvasLayer" parent="."]
+[node name="InteractionHud" type="CanvasLayer" parent="." unique_id=922486571]
 script = ExtResource("6_hud")
 PlayerPath = NodePath("../Player")
 BuildControllerPath = NodePath("../BuildController")
 
-[node name="MineralScannerMenu" type="CanvasLayer" parent="."]
+[node name="MineralScannerMenu" type="CanvasLayer" parent="." unique_id=1683352362]
 script = ExtResource("7_scanner")
 TerrainPath = NodePath("../WorldTerrain")
 
-[node name="InventoryMenu" type="CanvasLayer" parent="."]
+[node name="InventoryMenu" type="CanvasLayer" parent="." unique_id=421162368]
 script = ExtResource("8_inventory")
 PlayerPath = NodePath("../Player")
 
-[node name="BuildWheelMenu" type="CanvasLayer" parent="."]
+[node name="BuildWheelMenu" type="CanvasLayer" parent="." unique_id=621252351]
 script = ExtResource("10_wheel")
 BuildControllerPath = NodePath("../BuildController")
