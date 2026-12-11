@@ -1,4 +1,5 @@
 using Craftory.Interaction;
+using Craftory.Rendering;
 using Craftory.Simulation;
 using Godot;
 
@@ -8,9 +9,11 @@ public partial class DebugOverlay : CanvasLayer
 {
     [Export] public NodePath? PlayerPath { get; set; }
     [Export] public NodePath? SimulationPath { get; set; }
+    [Export] public NodePath? TerrainPath { get; set; }
 
     private PlayerController? _player;
     private SimulationRunner? _simRunner;
+    private WorldTerrainView? _terrain;
     private PanelContainer _panel = null!;
     private Label _label = null!;
     private bool _visible;
@@ -29,6 +32,11 @@ public partial class DebugOverlay : CanvasLayer
         if (SimulationPath != null && !SimulationPath.IsEmpty)
         {
             _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
+        }
+
+        if (TerrainPath != null && !TerrainPath.IsEmpty)
+        {
+            _terrain = GetNodeOrNull<WorldTerrainView>(TerrainPath);
         }
     }
 
@@ -55,6 +63,7 @@ public partial class DebugOverlay : CanvasLayer
             : _player.FsmState.ToString().ToUpperInvariant();
 
         long simTick = _simRunner?.World.CurrentTick ?? 0;
+        int chunks = _terrain?.LoadedChunkCount ?? 0;
 
         _label.Text =
             $"FPS:      {Engine.GetFramesPerSecond():F0}\n" +
@@ -65,7 +74,7 @@ public partial class DebugOverlay : CanvasLayer
             $"Accel:    {_player.CurrentAccel:F2} m/s^2\n" +
             $"Biome:    {_player.CurrentBiome}\n" +
             $"FSM:      {state} | I-Frames: {(_player.IsInvulnerable ? "YES" : "no")}\n" +
-            $"SimTick:  {simTick} (20 TPS)";
+            $"SimTick:  {simTick} (20 TPS) | Chunks: {chunks}";
     }
 
     private void BuildUi()

@@ -1,20 +1,27 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, diffuse_lambert, specular_schlick_ggx;
 
-uniform vec3 shallow_color : source_color = vec3(0.22, 0.42, 0.44);
-uniform vec3 deep_color : source_color = vec3(0.11, 0.24, 0.30);
-uniform float wave_height = 0.16;
-uniform float wave_speed = 1.4;
-uniform float wave_scale = 0.14;
-uniform float alpha_value : hint_range(0.2, 1.0) = 0.84;
+uniform float wave_height = 0.14;
+uniform float wave_speed = 1.35;
+uniform float wave_scale = 0.16;
+uniform float alpha_value : hint_range(0.3, 1.0) = 0.86;
+uniform vec3 foam_color : source_color = vec3(0.86, 0.90, 0.88);
 
 uniform bool fog_enabled = true;
 uniform vec3 fog_color : source_color = vec3(0.43, 0.48, 0.44);
-uniform float fog_start = 75.0;
-uniform float fog_end = 260.0;
+uniform float fog_start = 38.0;
+uniform float fog_end = 135.0;
 
 varying float v_wave_crest;
+varying float v_shore;
+varying vec3 v_world_pos;
 varying float v_view_dist;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(127.1, 311.7));
+	p += dot(p, p + 34.5);
+	return fract(p.x * p.y);
+}
 
 void vertex() {
 	vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -25,6 +32,8 @@ void vertex() {
 
 	VERTEX.y += h * wave_height;
 	v_wave_crest = clamp(h * 0.5 + 0.5, 0.0, 1.0);
+	v_shore = UV.x;
+	v_world_pos = world_pos;
 
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	v_view_dist = -view_pos.z;
@@ -34,17 +43,27 @@ void fragment() {
 	vec3 flat_normal = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	NORMAL = flat_normal;
 
-	vec3 col = mix(deep_color, shallow_color, v_wave_crest);
+	vec3 base_col = COLOR.rgb * mix(0.76, 1.14, v_wave_crest);
+
+	float shore_ripple = sin(v_shore * 14.0 - TIME * 2.4 + v_world_pos.x * 0.35 + v_world_pos.z * 0.35) * 0.5 + 0.5;
+	float shore_foam = step(0.45, v_shore + shore_ripple * 0.28) * smoothstep(0.18, 0.72, v_shore);
+
+	vec2 fleck_cell = floor(v_world_pos.xz * 1.8 + vec2(TIME * 0.22, -TIME * 0.16));
+	float fleck_rand = hash21(fleck_cell);
+	float foam_flecks = step(0.955, fleck_rand) * (0.55 + 0.45 * v_wave_crest);
+
+	float foam = clamp(shore_foam * 0.82 + foam_flecks * 0.75, 0.0, 1.0);
+	vec3 col = mix(base_col, foam_color, foam);
 
 	if (fog_enabled) {
 		float fog_t = clamp((v_view_dist - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
-		fog_t = fog_t * fog_t;
+		fog_t = pow(fog_t, 1.35);
 		col = mix(col, fog_color, fog_t);
 	}
 
 	ALBEDO = clamp(col, 0.0, 1.0);
-	ALPHA = alpha_value;
-	ROUGHNESS = 0.28;
-	SPECULAR = 0.45;
-	METALLIC = 0.05;
+	ALPHA = clamp(alpha_value + foam * 0.12, 0.0, 1.0);
+	ROUGHNESS = mix(0.28, 0.85, foam);
+	SPECULAR = 0.42;
+	METALLIC = 0.04;
 }

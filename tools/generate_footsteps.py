@@ -192,6 +192,19 @@ def render_double_jump(seed):
     return [max(-1.0, min(1.0, s * scale)) for s in out]
 
 
+def render_damage_crash(seed):
+    rng = random.Random(seed)
+    dur_n = int(SAMPLE_RATE * 0.19)
+    raw = make_noise_burst(rng, dur_n, attack_ms=3.0, decay_ms=135.0, release_ms=40.0, pink_mix=0.12)
+    crushed = bitcrush(raw, bit_depth=6, downsample_hz=12500.0)
+    low = biquad_lowpass(crushed, 4200.0, resonance_pct=30.0)
+    high = biquad_highpass(low, 820.0)
+
+    peak = max((abs(s) for s in high), default=1.0)
+    scale = 0.40 / peak if peak > 1e-6 else 1.0
+    return [max(-1.0, min(1.0, s * scale)) for s in high]
+
+
 def write_wav(path, samples):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with wave.open(path, "wb") as wf:
@@ -271,6 +284,11 @@ def main():
     dj_samples = render_double_jump(seed=9001)
     write_wav(dj_path, dj_samples)
     print(f"Generated {dj_path} ({len(dj_samples)} samples)")
+
+    dmg_path = os.path.join(out_dir, "damage_hit.wav")
+    dmg_samples = render_damage_crash(seed=9501)
+    write_wav(dmg_path, dmg_samples)
+    print(f"Generated {dmg_path} ({len(dmg_samples)} samples)")
 
 
 if __name__ == "__main__":

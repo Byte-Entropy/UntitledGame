@@ -17,6 +17,7 @@ public partial class FootstepPlayer : Node
 	private AudioStream[] _saltClips = Array.Empty<AudioStream>();
 	private AudioStream[] _volcanicClips = Array.Empty<AudioStream>();
 	private AudioStream? _doubleJumpClip;
+	private AudioStream? _damageHitClip;
 	private int _lastIndex = -1;
 
 	public override void _Ready()
@@ -44,6 +45,12 @@ public partial class FootstepPlayer : Node
 		if (ResourceLoader.Exists(djPath))
 		{
 			_doubleJumpClip = GD.Load<AudioStream>(djPath);
+		}
+
+		const string dmgPath = "res://assets/audio/footsteps/damage_hit.wav";
+		if (ResourceLoader.Exists(dmgPath))
+		{
+			_damageHitClip = GD.Load<AudioStream>(dmgPath);
 		}
 	}
 
@@ -77,6 +84,17 @@ public partial class FootstepPlayer : Node
 		_sfxPlayer.Stream = _doubleJumpClip;
 		_sfxPlayer.PitchScale = 1.0f + jitter;
 		_sfxPlayer.VolumeDb = VolumeDb + 1.0f;
+		_sfxPlayer.Play();
+	}
+
+	public void PlayDamageHit()
+	{
+		if (_damageHitClip == null) return;
+
+		float jitter = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * 0.05f;
+		_sfxPlayer.Stream = _damageHitClip;
+		_sfxPlayer.PitchScale = 1.18f + jitter;
+		_sfxPlayer.VolumeDb = VolumeDb - 4.0f;
 		_sfxPlayer.Play();
 	}
 

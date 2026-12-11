@@ -13,8 +13,8 @@ uniform float grain_strength : hint_range(0.0, 0.2) = 0.045;
 
 uniform bool fog_enabled = true;
 uniform vec3 fog_color : source_color = vec3(0.43, 0.48, 0.44);
-uniform float fog_start = 65.0;
-uniform float fog_end = 210.0;
+uniform float fog_start = 38.0;
+uniform float fog_end = 135.0;
 
 varying vec3 v_local_pos;
 varying vec3 v_local_normal;
@@ -76,7 +76,7 @@ void fragment() {
 
 	if (fog_enabled) {
 		float fog_t = clamp((v_view_dist - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
-		fog_t = fog_t * fog_t;
+		fog_t = pow(fog_t, 1.35);
 		col = mix(col, fog_color, fog_t);
 	}
 

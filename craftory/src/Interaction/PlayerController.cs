@@ -87,6 +87,9 @@ public partial class PlayerController : CharacterBody3D
     private Vector3 _lastBeltPush;
     private PlayerFsm _fsm = null!;
     private int _oceanDamageTickCounter;
+    private float _shakeTimer;
+    private float _shakeDuration = 0.24f;
+    private float _shakeMagnitude = 0.14f;
 
     private readonly Dictionary<OreType, int> _inventory = new();
     private readonly ToolType[] _hotbar = new ToolType[6];
@@ -178,6 +181,8 @@ public partial class PlayerController : CharacterBody3D
         bool applied = _fsm.TryApplyDamage(amount);
         if (applied)
         {
+            _shakeTimer = _shakeDuration;
+            _footsteps.PlayDamageHit();
             PlayerDamaged?.Invoke(amount);
         }
         else if (_fsm.IsInvulnerable && _fsm.IsRolling)
@@ -716,6 +721,22 @@ public partial class PlayerController : CharacterBody3D
         else
         {
             _visualBody.Rotation = _visualBody.Rotation.Lerp(Vector3.Zero, Mathf.Clamp(dt * 16.0f, 0f, 1f));
+        }
+
+        if (_shakeTimer > 0.0f)
+        {
+            _shakeTimer = Mathf.Max(0.0f, _shakeTimer - dt);
+            float t = _shakeTimer / _shakeDuration;
+            float amp = _shakeMagnitude * t;
+            _camera.HOffset = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * amp;
+            _camera.VOffset = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * amp;
+            _camera.Rotation = new Vector3(0.0f, 0.0f, (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * amp * 0.35f);
+        }
+        else
+        {
+            _camera.HOffset = 0.0f;
+            _camera.VOffset = 0.0f;
+            _camera.Rotation = Vector3.Zero;
         }
     }
 

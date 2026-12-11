@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Craftory.Simulation;
 using Godot;
 
@@ -7,19 +8,23 @@ namespace Craftory.Rendering;
 [Tool]
 public partial class WorldTerrainView : Node3D
 {
-    private int _mapWidth = 320;
-    private int _mapHeight = 320;
+    private int _mapWidth = 384;
+    private int _mapHeight = 384;
     private int _chunkSize = 32;
     private float _tileSize = 2.5f;
     private float _vertexJitterAmount = 0.26f;
     private float _maxHillHeight = 18.0f;
     private float _waterLevel = WorldGrid.DefaultWaterLevel;
     private int _seed = 1337;
-    private float _primaryFrequency = 0.015f;
-    private float _detailFrequency = 0.065f;
-    private float _biomeWarpFrequency = 0.009f;
-    private float _lakeFrequency = 0.016f;
+    private float _primaryFrequency = 0.013f;
+    private float _detailFrequency = 0.060f;
+    private float _biomeWarpFrequency = 0.008f;
+    private float _lakeFrequency = 0.015f;
     private ShaderMaterial? _worldMaterial;
+
+    [Export] public NodePath? PlayerPath { get; set; }
+    [Export] public int LoadRadiusChunks { get; set; } = 3;
+    [Export] public int UnloadRadiusChunks { get; set; } = 4;
 
     [Export]
     public int MapWidth
@@ -128,7 +133,33 @@ public partial class WorldTerrainView : Node3D
     }
 
     public WorldGrid? Grid { get; private set; }
+    public int LoadedChunkCount => _activeChunks.Count;
+
+    private Node3D? _playerNode;
+    private Node3D? _chunksRoot;
     private Node3D? _beaconsRoot;
+
+    private ShaderMaterial _waterMaterial = null!;
+    private ShaderMaterial _grassMaterial = null!;
+    private ArrayMesh _sharedGrassTuft = null!;
+    private FastNoiseLite _grassNoise = null!;
+
+    private int _chunksX;
+    private int _chunksZ;
+    private int _lastPlayerCx = int.MinValue;
+    private int _lastPlayerCz = int.MinValue;
+
+    private readonly Dictionary<(int cx, int cz), Node3D> _activeChunks = new();
+    private readonly Dictionary<(int cx, int cz), ChunkMeshCache> _chunkCache = new();
+    private readonly Dictionary<(int cx, int cz), List<MineralDeposit>> _depositsByChunk = new();
+
+    private sealed class ChunkMeshCache
+    {
+        public ArrayMesh TerrainMesh = null!;
+        public Shape3D? TerrainCollider;
+        public ArrayMesh? WaterMesh;
+        public MultiMesh? GrassMultiMesh;
+    }
 
     public override void _Ready()
     {
@@ -137,8 +168,32 @@ public partial class WorldTerrainView : Node3D
             _seed = Random.Shared.Next(1, 999999);
         }
 
+        if (!Engine.IsEditorHint() && PlayerPath != null && !PlayerPath.IsEmpty)
+        {
+            _playerNode = GetNodeOrNull<Node3D>(PlayerPath);
+        }
+
         _worldMaterial ??= CreateDefaultMaterial();
         BuildWorld();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Engine.IsEditorHint() || Grid == null || _chunksRoot == null) return;
+
+        Vector3 focusPos = _playerNode != null
+            ? _playerNode.GlobalPosition
+            : new Vector3(_mapWidth * _tileSize * 0.5f, 0.0f, _mapHeight * _tileSize * 0.5f);
+
+        int pcx = Mathf.Clamp(Mathf.FloorToInt(focusPos.X / (_chunkSize * _tileSize)), 0, _chunksX - 1);
+        int pcz = Mathf.Clamp(Mathf.FloorToInt(focusPos.Z / (_chunkSize * _tileSize)), 0, _chunksZ - 1);
+
+        if (pcx != _lastPlayerCx || pcz != _lastPlayerCz)
+        {
+            _lastPlayerCx = pcx;
+            _lastPlayerCz = pcz;
+            StreamChunksAround(pcx, pcz);
+        }
     }
 
     private void RequestEditorRebuild()
@@ -154,7 +209,23 @@ public partial class WorldTerrainView : Node3D
             child.QueueFree();
         }
 
+        _activeChunks.Clear();
+        _chunkCache.Clear();
+        _depositsByChunk.Clear();
+        _lastPlayerCx = int.MinValue;
+        _lastPlayerCz = int.MinValue;
+
         _worldMaterial ??= CreateDefaultMaterial();
+        _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/lowpoly_water.gdshader") };
+        _grassMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/plains_grass.gdshader") };
+        _sharedGrassTuft = PlainsGrassRenderer.BuildGrassTuftMesh();
+
+        _grassNoise = new FastNoiseLite
+        {
+            Seed = _seed + 4099,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            Frequency = 0.045f
+        };
 
         var primaryNoise = new FastNoiseLite
         {
@@ -202,80 +273,220 @@ public partial class WorldTerrainView : Node3D
         );
         Grid.GenerateMineralDeposits(_seed);
 
-        int chunksX = Mathf.CeilToInt((float)_mapWidth / _chunkSize);
-        int chunksZ = Mathf.CeilToInt((float)_mapHeight / _chunkSize);
-        bool createColliders = !Engine.IsEditorHint();
+        _chunksX = Mathf.CeilToInt((float)_mapWidth / _chunkSize);
+        _chunksZ = Mathf.CeilToInt((float)_mapHeight / _chunkSize);
 
-        for (int cz = 0; cz < chunksZ; cz++)
+        foreach (MineralDeposit d in Grid.Deposits)
         {
-            for (int cx = 0; cx < chunksX; cx++)
+            var key = (d.GridX / _chunkSize, d.GridZ / _chunkSize);
+            if (!_depositsByChunk.TryGetValue(key, out var list))
             {
-                int startX = cx * _chunkSize;
-                int startZ = cz * _chunkSize;
-
-                ArrayMesh mesh = TerrainMeshBuilder.BuildChunkMesh(Grid, startX, startZ, _chunkSize);
-
-                var meshInstance = new MeshInstance3D
-                {
-                    Name = $"TerrainChunk_{cx}_{cz}",
-                    Mesh = mesh,
-                    MaterialOverride = _worldMaterial
-                };
-
-                if (createColliders)
-                {
-                    var body = new StaticBody3D { Name = "ColliderBody" };
-                    var shape = new CollisionShape3D { Shape = mesh.CreateTrimeshShape() };
-                    body.AddChild(shape);
-                    meshInstance.AddChild(body);
-                }
-
-                AddChild(meshInstance);
+                list = new List<MineralDeposit>();
+                _depositsByChunk[key] = list;
             }
+            list.Add(d);
         }
 
-        AddChild(CreateWaterPlane(Grid));
+        _chunksRoot = new Node3D { Name = "StreamedChunks" };
+        AddChild(_chunksRoot);
 
-        var depositsRoot = new Node3D { Name = "MineralDeposits" };
-        AddChild(depositsRoot);
-
-        foreach (MineralDeposit deposit in Grid.Deposits)
-        {
-            Node3D node = MineralDepositView.CreateDepositNode(deposit, Grid, _worldMaterial, createColliders);
-            depositsRoot.AddChild(node);
-        }
-
-        Node3D grassRoot = PlainsGrassRenderer.BuildChunkedPlainsGrass(Grid, _seed, _chunkSize);
-        AddChild(grassRoot);
+        AddChild(CreateOuterOceanPlane(Grid));
 
         _beaconsRoot = new Node3D { Name = "ScannerBeacons" };
         AddChild(_beaconsRoot);
+
+        if (Engine.IsEditorHint())
+        {
+            for (int cz = 0; cz < _chunksZ; cz++)
+            {
+                for (int cx = 0; cx < _chunksX; cx++)
+                {
+                    LoadChunk(cx, cz, createColliders: false, includeGrass: false);
+                }
+            }
+        }
+        else
+        {
+            int centerCx = _chunksX / 2;
+            int centerCz = _chunksZ / 2;
+            _lastPlayerCx = centerCx;
+            _lastPlayerCz = centerCz;
+            StreamChunksAround(centerCx, centerCz);
+        }
     }
 
-    private static MeshInstance3D CreateWaterPlane(WorldGrid grid)
+    private void StreamChunksAround(int centerCx, int centerCz)
+    {
+        var toUnload = new List<(int cx, int cz)>();
+        foreach (var key in _activeChunks.Keys)
+        {
+            int dx = Mathf.Abs(key.cx - centerCx);
+            int dz = Mathf.Abs(key.cz - centerCz);
+            if (dx > UnloadRadiusChunks || dz > UnloadRadiusChunks)
+            {
+                toUnload.Add(key);
+            }
+        }
+
+        foreach (var key in toUnload)
+        {
+            _activeChunks[key].QueueFree();
+            _activeChunks.Remove(key);
+        }
+
+        int minX = Mathf.Max(0, centerCx - LoadRadiusChunks);
+        int maxX = Mathf.Min(_chunksX - 1, centerCx + LoadRadiusChunks);
+        int minZ = Mathf.Max(0, centerCz - LoadRadiusChunks);
+        int maxZ = Mathf.Min(_chunksZ - 1, centerCz + LoadRadiusChunks);
+
+        for (int cz = minZ; cz <= maxZ; cz++)
+        {
+            for (int cx = minX; cx <= maxX; cx++)
+            {
+                if (!_activeChunks.ContainsKey((cx, cz)))
+                {
+                    LoadChunk(cx, cz, createColliders: true, includeGrass: true);
+                }
+            }
+        }
+    }
+
+    private void LoadChunk(int cx, int cz, bool createColliders, bool includeGrass)
+    {
+        if (Grid == null || _chunksRoot == null) return;
+
+        var key = (cx, cz);
+        if (!_chunkCache.TryGetValue(key, out ChunkMeshCache? cache))
+        {
+            int startX = cx * _chunkSize;
+            int startZ = cz * _chunkSize;
+
+            ArrayMesh terrainMesh = TerrainMeshBuilder.BuildChunkMesh(Grid, startX, startZ, _chunkSize);
+            cache = new ChunkMeshCache
+            {
+                TerrainMesh = terrainMesh,
+                TerrainCollider = createColliders ? terrainMesh.CreateTrimeshShape() : null,
+                WaterMesh = WaterMeshBuilder.BuildChunkWaterMesh(Grid, startX, startZ, _chunkSize),
+                GrassMultiMesh = includeGrass
+                    ? PlainsGrassRenderer.BuildChunkGrassMultiMesh(Grid, _seed, cx, cz, _chunkSize, _sharedGrassTuft, _grassNoise)
+                    : null
+            };
+            _chunkCache[key] = cache;
+        }
+        else if (createColliders && cache.TerrainCollider == null)
+        {
+            cache.TerrainCollider = cache.TerrainMesh.CreateTrimeshShape();
+        }
+
+        var chunkNode = new Node3D { Name = $"Chunk_{cx}_{cz}" };
+
+        var terrainInst = new MeshInstance3D
+        {
+            Name = "Terrain",
+            Mesh = cache.TerrainMesh,
+            MaterialOverride = _worldMaterial
+        };
+        chunkNode.AddChild(terrainInst);
+
+        if (createColliders && cache.TerrainCollider != null)
+        {
+            var body = new StaticBody3D { Name = "ColliderBody" };
+            body.AddChild(new CollisionShape3D { Shape = cache.TerrainCollider });
+            terrainInst.AddChild(body);
+        }
+
+        if (cache.WaterMesh != null)
+        {
+            chunkNode.AddChild(new MeshInstance3D
+            {
+                Name = "Water",
+                Mesh = cache.WaterMesh,
+                MaterialOverride = _waterMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+
+        if (includeGrass && cache.GrassMultiMesh != null)
+        {
+            chunkNode.AddChild(new MultiMeshInstance3D
+            {
+                Name = "Grass",
+                Multimesh = cache.GrassMultiMesh,
+                MaterialOverride = _grassMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                VisibilityRangeEnd = 92.0f,
+                VisibilityRangeEndMargin = 16.0f,
+                VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self
+            });
+        }
+
+        if (_depositsByChunk.TryGetValue(key, out var deposits))
+        {
+            foreach (MineralDeposit d in deposits)
+            {
+                chunkNode.AddChild(MineralDepositView.CreateDepositNode(d, Grid, _worldMaterial, createColliders));
+            }
+        }
+
+        _chunksRoot.AddChild(chunkNode);
+        _activeChunks[key] = chunkNode;
+    }
+
+    private MeshInstance3D CreateOuterOceanPlane(WorldGrid grid)
     {
         float worldW = grid.Width * grid.TileSize;
         float worldH = grid.Height * grid.TileSize;
-        float oceanSize = Mathf.Max(worldW, worldH) * 2.4f;
+        float oceanSize = Mathf.Max(worldW, worldH) * 2.5f;
 
         var plane = new PlaneMesh
         {
             Size = new Vector2(oceanSize, oceanSize),
-            SubdivideWidth = 140,
-            SubdivideDepth = 140
+            SubdivideWidth = 80,
+            SubdivideDepth = 80
         };
 
-        var shader = GD.Load<Shader>("res://shaders/lowpoly_water.gdshader");
-        var mat = new ShaderMaterial { Shader = shader };
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Color deepOcean = new(0.14f, 0.28f, 0.34f);
+
+        float half = oceanSize * 0.5f;
+        const int segs = 40;
+        float step = oceanSize / segs;
+
+        for (int z = 0; z < segs; z++)
+        {
+            for (int x = 0; x < segs; x++)
+            {
+                float x0 = -half + x * step;
+                float x1 = x0 + step;
+                float z0 = -half + z * step;
+                float z1 = z0 + step;
+
+                AddOceanTri(st, new Vector3(x0, 0f, z0), new Vector3(x1, 0f, z0), new Vector3(x1, 0f, z1), deepOcean);
+                AddOceanTri(st, new Vector3(x0, 0f, z0), new Vector3(x1, 0f, z1), new Vector3(x0, 0f, z1), deepOcean);
+            }
+        }
 
         return new MeshInstance3D
         {
-            Name = "WorldWaterPlane",
-            Mesh = plane,
-            MaterialOverride = mat,
-            Position = new Vector3(worldW * 0.5f, grid.WaterLevel, worldH * 0.5f),
+            Name = "OuterOceanPlane",
+            Mesh = st.Commit(),
+            MaterialOverride = _waterMaterial,
+            Position = new Vector3(worldW * 0.5f, grid.WaterLevel - 0.04f, worldH * 0.5f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
+    }
+
+    private static void AddOceanTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color color)
+    {
+        st.SetNormal(Vector3.Up);
+        st.SetColor(color);
+        st.SetUV(Vector2.Zero);
+        st.AddVertex(a);
+        st.SetUV(Vector2.Zero);
+        st.AddVertex(b);
+        st.SetUV(Vector2.Zero);
+        st.AddVertex(c);
     }
 
     public void HighlightMineral(OreType ore)

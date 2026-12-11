@@ -40,8 +40,8 @@ shader_parameter/grain_strength = 0.055
 shader_parameter/grain_scale = 3.5
 shader_parameter/fog_enabled = true
 shader_parameter/fog_color = Color(0.43, 0.48, 0.44, 1)
-shader_parameter/fog_start = 85.0
-shader_parameter/fog_end = 290.0
+shader_parameter/fog_start = 38.0
+shader_parameter/fog_end = 135.0
 
 [node name="Main" type="Node3D" unique_id=1840980280]
 
@@ -56,6 +56,7 @@ shadow_enabled = true
 
 [node name="WorldTerrain" type="Node3D" parent="." unique_id=761853254]
 script = ExtResource("1_terrain")
+PlayerPath = NodePath("../Player")
 WorldMaterial = SubResource("ShaderMaterial_world")
 
 [node name="Player" type="CharacterBody3D" parent="." unique_id=66259744]
@@ -80,6 +81,7 @@ PlayerPath = NodePath("../Player")
 script = ExtResource("5_debug")
 PlayerPath = NodePath("../Player")
 SimulationPath = NodePath("../SimulationRunner")
+TerrainPath = NodePath("../WorldTerrain")
 
 [node name="BuildController" type="Node3D" parent="." unique_id=858590173]
 script = ExtResource("9_builder")
