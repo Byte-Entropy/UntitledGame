@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Craftory.Simulation;
 using Godot;
@@ -36,59 +37,61 @@ public static class PlainsGrassRenderer
     }
 
     public static MultiMesh? BuildChunkGrassMultiMesh(
-        WorldGrid grid,
+        WorldChunkData chunk,
+        InfiniteWorldGenerator gen,
         int seed,
-        int cx,
-        int cz,
-        int chunkSize,
         ArrayMesh sharedTuftMesh,
-        FastNoiseLite clumpNoise,
-        int tuftsPerPlainsChunk = 3400)
+        int tuftsPerPlainsChunk = 3000)
     {
-        int startX = cx * chunkSize;
-        int startZ = cz * chunkSize;
-        int endX = Mathf.Min(startX + chunkSize, grid.Width);
-        int endZ = Mathf.Min(startZ + chunkSize, grid.Height);
+        int size = chunk.ChunkSize;
+        bool hasPlains = false;
+        for (int z = 0; z < size && !hasPlains; z += 4)
+        {
+            for (int x = 0; x < size; x += 4)
+            {
+                if (chunk.Tiles[x, z].Biome == TerrainBiome.Plains && !chunk.Tiles[x, z].IsWater)
+                {
+                    hasPlains = true;
+                    break;
+                }
+            }
+        }
+        if (!hasPlains) return null;
 
-        if (!ChunkHasPlains(grid, startX, startZ, endX, endZ)) return null;
-
-        var rng = new RandomNumberGenerator { Seed = (ulong)((seed ^ 0x2F6E2B1) + cx * 73856093 + cz * 19349663) };
+        var rng = new Random((seed ^ 0x2F6E2B1) + chunk.ChunkX * 73856093 + chunk.ChunkZ * 19349663);
         var transforms = new List<Transform3D>(tuftsPerPlainsChunk);
         var colors = new List<Color>(tuftsPerPlainsChunk);
 
-        float minWX = startX * grid.TileSize;
-        float maxWX = endX * grid.TileSize;
-        float minWZ = startZ * grid.TileSize;
-        float maxWZ = endZ * grid.TileSize;
+        float minWX = chunk.ChunkX * size * chunk.TileSize;
+        float maxWX = minWX + size * chunk.TileSize;
+        float minWZ = chunk.ChunkZ * size * chunk.TileSize;
+        float maxWZ = minWZ + size * chunk.TileSize;
 
-        int attempts = tuftsPerPlainsChunk * 3;
+        int attempts = tuftsPerPlainsChunk * 2;
         for (int i = 0; i < attempts && transforms.Count < tuftsPerPlainsChunk; i++)
         {
-            float wx = rng.RandfRange(minWX, maxWX);
-            float wz = rng.RandfRange(minWZ, maxWZ);
+            float wx = minWX + (float)rng.NextDouble() * (maxWX - minWX);
+            float wz = minWZ + (float)rng.NextDouble() * (maxWZ - minWZ);
 
-            var (gx, gz) = grid.WorldToGrid(wx, wz);
-            if (!grid.InBounds(gx, gz)) continue;
+            int lx = Mathf.Clamp((int)((wx - minWX) / chunk.TileSize), 0, size - 1);
+            int lz = Mathf.Clamp((int)((wz - minWZ) / chunk.TileSize), 0, size - 1);
 
-            GridTile tile = grid.GetTile(gx, gz);
-            if (tile.Biome != TerrainBiome.Plains || tile.IsWater || tile.Slope > 0.30f) continue;
+            GridTile tile = chunk.Tiles[lx, lz];
+            if (tile.Biome != TerrainBiome.Plains || tile.IsWater || tile.Slope > 0.32f) continue;
 
-            float density = (clumpNoise.GetNoise2D(wx, wz) + 1.0f) * 0.5f;
-            if (rng.Randf() > density * 0.95f + 0.12f) continue;
+            float wy = gen.SampleHeight(wx, wz);
+            if (wy < chunk.WaterLevel + 0.15f) continue;
 
-            float wy = grid.SampleHeightAtWorld(wx, wz);
-            if (wy < grid.WaterLevel + 0.15f) continue;
-
-            float yaw = rng.RandfRange(0.0f, Mathf.Tau);
-            float tiltX = rng.RandfRange(-0.14f, 0.14f);
-            float tiltZ = rng.RandfRange(-0.14f, 0.14f);
-            float scaleXZ = rng.RandfRange(0.75f, 1.45f);
-            float scaleY = rng.RandfRange(0.65f, 1.65f);
+            float yaw = (float)rng.NextDouble() * Mathf.Tau;
+            float tiltX = ((float)rng.NextDouble() - 0.5f) * 0.28f;
+            float tiltZ = ((float)rng.NextDouble() - 0.5f) * 0.28f;
+            float scaleXZ = 0.75f + (float)rng.NextDouble() * 0.70f;
+            float scaleY = 0.65f + (float)rng.NextDouble() * 1.00f;
 
             Basis basis = Basis.FromEuler(new Vector3(tiltX, yaw, tiltZ)).Scaled(new Vector3(scaleXZ, scaleY, scaleXZ));
             transforms.Add(new Transform3D(basis, new Vector3(wx, wy - 0.03f, wz)));
 
-            float shade = rng.RandfRange(0.80f, 1.16f);
+            float shade = 0.80f + (float)rng.NextDouble() * 0.36f;
             colors.Add(new Color(shade, shade, shade * 0.95f));
         }
 
@@ -109,19 +112,6 @@ public static class PlainsGrassRenderer
         }
 
         return multiMesh;
-    }
-
-    private static bool ChunkHasPlains(WorldGrid grid, int startX, int startZ, int endX, int endZ)
-    {
-        for (int z = startZ; z < endZ; z += 4)
-        {
-            for (int x = startX; x < endX; x += 4)
-            {
-                GridTile t = grid.GetTile(x, z);
-                if (t.Biome == TerrainBiome.Plains && !t.IsWater) return true;
-            }
-        }
-        return false;
     }
 
     private static void AddBladeTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector2 uvA, Vector2 uvB, Vector2 uvC)

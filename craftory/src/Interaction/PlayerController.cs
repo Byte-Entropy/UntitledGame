@@ -157,12 +157,10 @@ public partial class PlayerController : CharacterBody3D
         if (TerrainPath == null || TerrainPath.IsEmpty) return;
 
         _terrain = GetNodeOrNull<WorldTerrainView>(TerrainPath);
-        if (_terrain?.Grid == null) return;
+        if (_terrain?.Generator == null) return;
 
-        float cx = _terrain.Grid.Width * _terrain.Grid.TileSize * 0.5f;
-        float cz = _terrain.Grid.Height * _terrain.Grid.TileSize * 0.5f;
-        float cy = _terrain.Grid.SampleHeightAtWorld(cx, cz);
-        _spawnPosition = new Vector3(cx, cy + 1.5f, cz);
+        float cy = _terrain.SampleHeightAtWorld(0.0f, 0.0f);
+        _spawnPosition = new Vector3(0.0f, cy + 1.8f, 0.0f);
         Respawn();
     }
 
@@ -320,7 +318,7 @@ public partial class PlayerController : CharacterBody3D
 
         Vector3 vel = Velocity;
         bool onFloor = IsOnFloor();
-        float waterLevel = _terrain?.Grid?.WaterLevel ?? WorldGrid.DefaultWaterLevel;
+        float waterLevel = _terrain?.Generator?.WaterLevel ?? InfiniteWorldGenerator.DefaultWaterLevel;
         IsInWater = GlobalPosition.Y < waterLevel - 0.15f;
 
         if (IsInWater)
@@ -580,28 +578,7 @@ public partial class PlayerController : CharacterBody3D
 
     private void UpdateOceanFogHazard()
     {
-        if (_terrain?.Grid == null)
-        {
-            OceanFogIntensity = 0.0f;
-            return;
-        }
-
-        float normR = _terrain.Grid.GetNormalizedIslandRadius(GlobalPosition.X, GlobalPosition.Z);
-        OceanFogIntensity = Mathf.Clamp((normR - 0.84f) / 0.18f, 0.0f, 1.0f);
-
-        if (OceanFogIntensity > 0.35f)
-        {
-            _oceanDamageTickCounter++;
-            if (_oceanDamageTickCounter >= PlayerFsm.TicksPerSecond)
-            {
-                _oceanDamageTickCounter = 0;
-                TakeDamage(12.0f);
-            }
-        }
-        else
-        {
-            _oceanDamageTickCounter = 0;
-        }
+        OceanFogIntensity = 0.0f;
     }
 
     private void ProcessNoclip(float dt)
@@ -662,10 +639,10 @@ public partial class PlayerController : CharacterBody3D
                     {
                         HoveredBeltLeverId = colNode.GetMeta("belt_lever_id").AsInt32();
                     }
-                    else if (_terrain?.Grid != null && colNode.HasMeta("deposit_id"))
+                    else if (_terrain != null && colNode.HasMeta("deposit_id"))
                     {
                         int depositId = colNode.GetMeta("deposit_id").AsInt32();
-                        HoveredDeposit = _terrain.Grid.GetDepositById(depositId);
+                        HoveredDeposit = _terrain.GetDepositById(depositId);
                     }
                 }
             }
@@ -787,12 +764,8 @@ public partial class PlayerController : CharacterBody3D
 
     private TerrainBiome SampleCurrentBiome()
     {
-        if (_terrain?.Grid == null) return TerrainBiome.Plains;
-
-        var (gx, gz) = _terrain.Grid.WorldToGrid(GlobalPosition.X, GlobalPosition.Z);
-        if (!_terrain.Grid.InBounds(gx, gz)) return TerrainBiome.Plains;
-
-        return _terrain.Grid.GetTile(gx, gz).Biome;
+        if (_terrain?.Generator == null) return TerrainBiome.Plains;
+        return _terrain.SampleBiomeAtWorld(GlobalPosition.X, GlobalPosition.Z);
     }
 
     private void UpdateBodyVisibility()

@@ -8,7 +8,7 @@ public static class MineralDepositView
 {
     public static Node3D CreateDepositNode(
         MineralDeposit deposit,
-        WorldGrid grid,
+        InfiniteWorldGenerator gen,
         Material? material,
         bool createCollider)
     {
@@ -18,8 +18,8 @@ public static class MineralDepositView
             Position = new Vector3(deposit.WorldX, deposit.WorldY, deposit.WorldZ)
         };
 
-        Vector3 normal = EstimateTerrainNormal(grid, deposit.WorldX, deposit.WorldZ);
-        root.Basis = AlignUp(normal, (float)(WorldGrid.Hash01(deposit.GridX, deposit.GridZ, 77) * Mathf.Tau));
+        Vector3 normal = EstimateTerrainNormal(gen, deposit.WorldX, deposit.WorldZ);
+        root.Basis = AlignUp(normal, (float)(InfiniteWorldGenerator.Hash01(deposit.GridX, deposit.GridZ, 77) * Mathf.Tau));
 
         var meshInst = new MeshInstance3D
         {
@@ -153,13 +153,13 @@ public static class MineralDepositView
         st.AddVertex(c);
     }
 
-    private static Vector3 EstimateTerrainNormal(WorldGrid grid, float wx, float wz)
+    private static Vector3 EstimateTerrainNormal(InfiniteWorldGenerator gen, float wx, float wz)
     {
-        float eps = grid.TileSize * 0.5f;
-        float hL = grid.SampleHeightAtWorld(wx - eps, wz);
-        float hR = grid.SampleHeightAtWorld(wx + eps, wz);
-        float hD = grid.SampleHeightAtWorld(wx, wz - eps);
-        float hU = grid.SampleHeightAtWorld(wx, wz + eps);
+        float eps = gen.TileSize * 0.5f;
+        float hL = gen.SampleHeight(wx - eps, wz);
+        float hR = gen.SampleHeight(wx + eps, wz);
+        float hD = gen.SampleHeight(wx, wz - eps);
+        float hU = gen.SampleHeight(wx, wz + eps);
         return new Vector3(hL - hR, 2.0f * eps, hD - hU).Normalized();
     }
 

@@ -5,36 +5,40 @@ namespace Craftory.Rendering;
 
 public static class TerrainMeshBuilder
 {
-    public static ArrayMesh BuildChunkMesh(WorldGrid grid, int startX, int startZ, int chunkSize)
+    public static ArrayMesh BuildChunkMesh(WorldChunkData chunk)
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetSmoothGroup(uint.MaxValue);
 
-        int endX = Mathf.Min(startX + chunkSize, grid.Width);
-        int endZ = Mathf.Min(startZ + chunkSize, grid.Height);
+        int size = chunk.ChunkSize;
+        int startGx = chunk.ChunkX * size;
+        int startGz = chunk.ChunkZ * size;
 
-        for (int z = startZ; z < endZ; z++)
+        for (int lz = 0; lz < size; lz++)
         {
-            for (int x = startX; x < endX; x++)
+            for (int lx = 0; lx < size; lx++)
             {
-                TerrainBiome biome = grid.GetTile(x, z).Biome;
+                TerrainBiome biome = chunk.Tiles[lx, lz].Biome;
 
-                Vector3 v00 = ToVec3(grid.GetVertexPosition(x, z));
-                Vector3 v10 = ToVec3(grid.GetVertexPosition(x + 1, z));
-                Vector3 v11 = ToVec3(grid.GetVertexPosition(x + 1, z + 1));
-                Vector3 v01 = ToVec3(grid.GetVertexPosition(x, z + 1));
+                Vector3 v00 = new(chunk.VertexX[lx, lz], chunk.VertexY[lx, lz], chunk.VertexZ[lx, lz]);
+                Vector3 v10 = new(chunk.VertexX[lx + 1, lz], chunk.VertexY[lx + 1, lz], chunk.VertexZ[lx + 1, lz]);
+                Vector3 v11 = new(chunk.VertexX[lx + 1, lz + 1], chunk.VertexY[lx + 1, lz + 1], chunk.VertexZ[lx + 1, lz + 1]);
+                Vector3 v01 = new(chunk.VertexX[lx, lz + 1], chunk.VertexY[lx, lz + 1], chunk.VertexZ[lx, lz + 1]);
 
-                bool flipDiag = ((x + z) & 1) == 1;
+                int gx = startGx + lx;
+                int gz = startGz + lz;
+
+                bool flipDiag = ((gx + gz) & 1) == 1;
                 if (!flipDiag)
                 {
-                    AddFacetTriangle(st, biome, v00, v10, v11, x, z, 0);
-                    AddFacetTriangle(st, biome, v00, v11, v01, x, z, 1);
+                    AddFacetTriangle(st, biome, v00, v10, v11, gx, gz, 0);
+                    AddFacetTriangle(st, biome, v00, v11, v01, gx, gz, 1);
                 }
                 else
                 {
-                    AddFacetTriangle(st, biome, v00, v10, v01, x, z, 0);
-                    AddFacetTriangle(st, biome, v10, v11, v01, x, z, 1);
+                    AddFacetTriangle(st, biome, v00, v10, v01, gx, gz, 0);
+                    AddFacetTriangle(st, biome, v10, v11, v01, gx, gz, 1);
                 }
             }
         }
@@ -62,6 +66,4 @@ public static class TerrainMeshBuilder
         st.AddVertex(b);
         st.AddVertex(c);
     }
-
-    private static Vector3 ToVec3((float x, float y, float z) p) => new(p.x, p.y, p.z);
 }

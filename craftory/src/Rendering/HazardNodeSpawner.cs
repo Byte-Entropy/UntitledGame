@@ -50,18 +50,14 @@ public partial class HazardNodeSpawner : Node3D
 
     private void SpawnTestHazards()
     {
-        if (_terrain?.Grid == null || _simRunner == null) return;
-
-        WorldGrid grid = _terrain.Grid;
-        float cx = grid.Width * grid.TileSize * 0.5f;
-        float cz = grid.Height * grid.TileSize * 0.5f;
+        if (_terrain?.Generator == null || _simRunner == null) return;
 
         (float dx, float dz, int phase)[] offsets =
         {
-            (0.0f, -24.0f, 0),
-            (-30.0f, 12.0f, 7),
-            (32.0f, -14.0f, 13),
-            (-18.0f, 36.0f, 4)
+            (0.0f, -26.0f, 0),
+            (-32.0f, 14.0f, 7),
+            (34.0f, -16.0f, 13),
+            (-20.0f, 38.0f, 4)
         };
 
         var worldShader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader");
@@ -73,10 +69,10 @@ public partial class HazardNodeSpawner : Node3D
         int id = 1;
         foreach (var (dx, dz, phase) in offsets)
         {
-            float wx = cx + dx;
-            float wz = cz + dz;
-            float wy = grid.SampleHeightAtWorld(wx, wz);
-            if (wy < grid.WaterLevel + 0.3f) wy = grid.WaterLevel + 0.3f;
+            float wx = dx;
+            float wz = dz;
+            float wy = _terrain.SampleHeightAtWorld(wx, wz);
+            if (wy < _terrain.Generator.WaterLevel + 0.3f) wy = _terrain.Generator.WaterLevel + 0.3f;
 
             var model = new HazardNode(id++, wx, wy, wz, radius: 7.0f, damage: 18.0f, phaseOffsetTicks: phase);
             _simRunner.World.AddHazard(model);
