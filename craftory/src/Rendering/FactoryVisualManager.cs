@@ -271,7 +271,7 @@ public partial class FactoryVisualManager : Node3D
                     if (visual.GetNodeOrNull<Node3D>("Piston") is Node3D piston)
                     {
                         Vector3 p = piston.Position;
-                        p.Y = 1.50f + Mathf.Sin(_animTime * 9.0f) * 0.16f;
+                        p.Y = 2.35f + Mathf.Sin(_animTime * 9.0f) * 0.24f;
                         piston.Position = p;
                         piston.GetNodeOrNull<Node3D>("DrillHead")?.RotateY(6.0f * dt);
                     }
@@ -319,7 +319,7 @@ public partial class FactoryVisualManager : Node3D
                 if (working && visual.GetNodeOrNull<Node3D>("PumpPlunger") is Node3D plunger)
                 {
                     Vector3 pp = plunger.Position;
-                    pp.Y = 2.05f + Mathf.Sin(_animTime * 8.0f) * 0.22f;
+                    pp.Y = 3.10f + Mathf.Sin(_animTime * 8.0f) * 0.34f;
                     plunger.Position = pp;
                 }
                 break;
@@ -379,14 +379,30 @@ public partial class FactoryVisualManager : Node3D
             puffs.Visible = working;
             if (working)
             {
-                for (int i = 0; i < puffs.GetChildCount(); i++)
+                int count = puffs.GetChildCount();
+                for (int i = 0; i < count; i++)
                 {
-                    if (puffs.GetChild(i) is Node3D puff)
+                    if (puffs.GetChild(i) is MeshInstance3D puff)
                     {
-                        float phase = ((_animTime * 0.75f + i * 0.333f) % 1.0f);
-                        puff.Position = new Vector3(Mathf.Sin(_animTime * 2.0f + i) * 0.16f, phase * 2.4f, Mathf.Cos(_animTime * 1.7f + i) * 0.14f);
-                        float sc = Mathf.Lerp(0.65f, 1.45f, phase);
-                        puff.Scale = new Vector3(sc, sc, sc);
+                        float phase = ((_animTime * 0.58f + i / (float)Mathf.Max(count, 1)) % 1.0f);
+                        float drift = phase * 0.55f;
+                        puff.Position = new Vector3(
+                            Mathf.Sin(_animTime * 1.4f + i * 2.1f) * (0.14f + drift),
+                            phase * 4.2f,
+                            Mathf.Cos(_animTime * 1.1f + i * 1.7f) * (0.12f + drift));
+                        float sc = Mathf.Lerp(0.55f, 1.85f, phase);
+                        puff.Scale = new Vector3(sc, sc * Mathf.Lerp(0.85f, 1.25f, phase), sc);
+                        puff.Rotation = new Vector3(phase * 1.1f + i, _animTime * 0.45f + i * 1.3f, phase * 0.7f);
+
+                        if (puff.MaterialOverride is StandardMaterial3D pMat)
+                        {
+                            float fadeIn = Mathf.Clamp(phase / 0.16f, 0.0f, 1.0f);
+                            float fadeOut = 1.0f - Mathf.Clamp((phase - 0.38f) / 0.62f, 0.0f, 1.0f);
+                            float alpha = fadeIn * fadeOut * 0.52f;
+                            Color c = pMat.AlbedoColor;
+                            c.A = alpha;
+                            pMat.AlbedoColor = c;
+                        }
                     }
                 }
             }

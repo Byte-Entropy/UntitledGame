@@ -161,6 +161,78 @@ public static class MeshBuilderUtil
         st.AddVertex(c);
     }
 
+    public static void AddOctaDome(SurfaceTool st, Vector3 baseCenter, float radius, float height, Color color)
+    {
+        const int sides = 6;
+        float midY = height * 0.56f;
+        float midR = radius * 0.72f;
+        Vector3 apex = baseCenter + Vector3.Up * height;
+
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = (i / (float)sides) * Mathf.Tau;
+            float a1 = ((i + 1) / (float)sides) * Mathf.Tau;
+            Vector3 b0 = baseCenter + new Vector3(Mathf.Cos(a0) * radius, 0.0f, Mathf.Sin(a0) * radius);
+            Vector3 b1 = baseCenter + new Vector3(Mathf.Cos(a1) * radius, 0.0f, Mathf.Sin(a1) * radius);
+            Vector3 m0 = baseCenter + new Vector3(Mathf.Cos(a0) * midR, midY, Mathf.Sin(a0) * midR);
+            Vector3 m1 = baseCenter + new Vector3(Mathf.Cos(a1) * midR, midY, Mathf.Sin(a1) * midR);
+
+            Color c0 = (i & 1) == 0 ? color : color * 0.93f;
+            AddQuad(st, m1, m0, b0, b1, c0);
+            AddTri(st, apex, m0, m1, c0 * 1.06f);
+        }
+    }
+
+    public static void AddBipyramid(SurfaceTool st, Vector3 center, float radius, float halfHeight, int sides, Color color)
+    {
+        Vector3 top = center + Vector3.Up * halfHeight;
+        Vector3 bot = center - Vector3.Up * halfHeight;
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = (i / (float)sides) * Mathf.Tau;
+            float a1 = ((i + 1) / (float)sides) * Mathf.Tau;
+            Vector3 p0 = center + new Vector3(Mathf.Cos(a0) * radius, 0.0f, Mathf.Sin(a0) * radius);
+            Vector3 p1 = center + new Vector3(Mathf.Cos(a1) * radius, 0.0f, Mathf.Sin(a1) * radius);
+            Color c = (i & 1) == 0 ? color : color * 0.92f;
+            AddTri(st, top, p0, p1, c * 1.05f);
+            AddTri(st, bot, p1, p0, c * 0.88f);
+        }
+    }
+
+    public static void AddFacetedCloud(SurfaceTool st, Vector3 center, float radius, int seed, Color color)
+    {
+        const float phi = 1.6180339f;
+        Vector3[] raw =
+        {
+            new(-1, phi, 0), new(1, phi, 0), new(-1, -phi, 0), new(1, -phi, 0),
+            new(0, -1, phi), new(0, 1, phi), new(0, -1, -phi), new(0, 1, -phi),
+            new(phi, 0, -1), new(phi, 0, 1), new(-phi, 0, -1), new(-phi, 0, 1)
+        };
+        Vector3[] verts = new Vector3[raw.Length];
+        for (int i = 0; i < raw.Length; i++)
+        {
+            float h = Mathf.Abs(Mathf.Sin((i + 1) * 12.9898f + seed * 78.233f) * 43758.5453f);
+            float jitter = 0.78f + (h - Mathf.Floor(h)) * 0.42f;
+            Vector3 n = raw[i].Normalized();
+            n.Y *= 0.82f;
+            verts[i] = center + n * (radius * jitter);
+        }
+
+        int[] faces =
+        {
+            0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11,
+            1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+            3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9,
+            4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1
+        };
+
+        for (int i = 0; i < faces.Length; i += 3)
+        {
+            float shade = 0.90f + ((i / 3) % 3) * 0.06f;
+            AddTri(st, verts[faces[i]], verts[faces[i + 2]], verts[faces[i + 1]], color * shade);
+        }
+    }
+
     public static StandardMaterial3D CreateEmissiveMaterial(Color color, float energy = 2.2f, float alpha = 1.0f)
     {
         return new StandardMaterial3D
@@ -189,6 +261,22 @@ public static class MeshBuilderUtil
     public static ShaderMaterial LoadMetalMaterial()
     {
         return new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/metal_structure.gdshader") };
+    }
+
+    public static ShaderMaterial LoadHeavyMachineMaterial()
+    {
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/metal_structure.gdshader") };
+        mat.SetShaderParameter("heavy_machine_mode", true);
+        mat.SetShaderParameter("plate_size", 1.65f);
+        mat.SetShaderParameter("seam_width", 0.042f);
+        mat.SetShaderParameter("bolt_inset", 0.14f);
+        mat.SetShaderParameter("bolt_radius", 0.046f);
+        mat.SetShaderParameter("roughness_value", 0.68f);
+        mat.SetShaderParameter("metallic_value", 0.44f);
+        mat.SetShaderParameter("grain_strength", 0.075f);
+        mat.SetShaderParameter("grime_strength", 0.62f);
+        mat.SetShaderParameter("wear_strength", 0.52f);
+        return mat;
     }
 
     public static ShaderMaterial LoadFluidShellMaterial()

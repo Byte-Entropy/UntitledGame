@@ -63,7 +63,7 @@ public partial class AssetBaker : Node
             StructureType.PcbAssembler
         };
 
-        ShaderMaterial metalMat = MeshBuilderUtil.LoadMetalMaterial();
+        ShaderMaterial metalMat = MeshBuilderUtil.LoadHeavyMachineMaterial();
         ShaderMaterial worldMat = MeshBuilderUtil.LoadWorldMaterial();
 
         foreach (StructureType type in prefabTypes)

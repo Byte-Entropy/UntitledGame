@@ -89,27 +89,54 @@ public static class StructureMeshFactory
                 offset = new Vector3(0.0f, 0.675f, 0.0f);
                 break;
             case StructureType.ManualBloomery:
-                size = new Vector3(2.3f, 2.8f, 2.3f);
-                offset = new Vector3(0.0f, 1.4f, 0.0f);
+                size = new Vector3(3.8f, 4.9f, 3.8f);
+                offset = new Vector3(0.0f, 2.45f, 0.0f);
                 break;
             case StructureType.WaterBoiler:
-                size = new Vector3(2.4f, 2.6f, 3.3f);
-                offset = new Vector3(0.0f, 1.3f, 0.0f);
+                size = new Vector3(3.8f, 4.2f, 5.2f);
+                offset = new Vector3(0.0f, 2.1f, 0.0f);
+                break;
+            case StructureType.WaterPump:
+                size = new Vector3(3.2f, 3.6f, 3.2f);
+                offset = new Vector3(0.0f, 1.8f, 0.0f);
+                break;
+            case StructureType.WaterTower:
+                size = new Vector3(4.8f, 11.2f, 4.8f);
+                offset = new Vector3(0.0f, 5.6f, 0.0f);
                 break;
             case StructureType.SteamMiner:
             case StructureType.ElectricMiner:
             case StructureType.LaserOpticMiner:
-                size = new Vector3(2.8f, 3.4f, 2.8f);
+                size = new Vector3(4.6f, 5.8f, 4.6f);
+                offset = new Vector3(0.0f, 2.9f, 0.0f);
+                break;
+            case StructureType.SteamTurbine:
+                size = new Vector3(3.8f, 3.4f, 5.4f);
                 offset = new Vector3(0.0f, 1.7f, 0.0f);
                 break;
+            case StructureType.PowerPylon:
+                size = new Vector3(2.4f, 7.6f, 2.4f);
+                offset = new Vector3(0.0f, 3.8f, 0.0f);
+                break;
+            case StructureType.LaserRelay:
+                size = new Vector3(2.9f, 6.0f, 2.9f);
+                offset = new Vector3(0.0f, 3.0f, 0.0f);
+                break;
+            case StructureType.PortalGate:
+                size = new Vector3(5.6f, 6.2f, 3.4f);
+                offset = new Vector3(0.0f, 3.1f, 0.0f);
+                break;
             case StructureType.Smelter:
-                size = new Vector3(4.8f, 2.6f, 4.8f);
-                offset = new Vector3(0.0f, 1.3f, 0.0f);
+                size = new Vector3(6.8f, 4.4f, 6.8f);
+                offset = new Vector3(0.0f, 2.2f, 0.0f);
                 break;
             case StructureType.ChemicalReactor:
+                size = new Vector3(6.8f, 7.2f, 9.8f);
+                offset = new Vector3(0.0f, 3.6f, 0.0f);
+                break;
             case StructureType.PcbAssembler:
-                size = new Vector3(4.8f, 2.8f, 7.2f);
-                offset = new Vector3(0.0f, 1.4f, 0.0f);
+                size = new Vector3(6.8f, 5.4f, 9.8f);
+                offset = new Vector3(0.0f, 2.7f, 0.0f);
                 break;
             default:
                 size = new Vector3(CellSize, FloorThickness, CellSize);

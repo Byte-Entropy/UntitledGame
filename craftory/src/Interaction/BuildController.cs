@@ -26,6 +26,7 @@ public partial class BuildController : Node3D
 
     private ShaderMaterial _floorMaterial = null!;
     private ShaderMaterial _wallMaterial = null!;
+    private ShaderMaterial _machineMaterial = null!;
     private ShaderMaterial _beltMaterial = null!;
     private ShaderMaterial _worldMaterial = null!;
     private StandardMaterial3D _ghostValidMaterial = null!;
@@ -144,6 +145,8 @@ public partial class BuildController : Node3D
         _wallMaterial.SetShaderParameter("seam_width", 0.015f);
         _wallMaterial.SetShaderParameter("bolt_radius", 0.022f);
         _wallMaterial.SetShaderParameter("grain_strength", 0.016f);
+
+        _machineMaterial = MeshBuilderUtil.LoadHeavyMachineMaterial();
 
         _beltMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/conveyor_belt.gdshader") };
         _worldMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader") };
@@ -1436,7 +1439,7 @@ public partial class BuildController : Node3D
 
         if (PlacedStructure.IsMachine(data.Type) || PlacedStructure.IsRoutingBlock(data.Type))
         {
-            Node3D prefab = PrefabRegistry.InstantiatePrefab(data.Type, _floorMaterial, _worldMaterial);
+            Node3D prefab = PrefabRegistry.InstantiatePrefab(data.Type, _machineMaterial, _worldMaterial);
             prefab.Name = "MachineVisual";
             root.AddChild(prefab);
         }
@@ -1721,10 +1724,14 @@ public partial class BuildController : Node3D
         Node3D prefab = PrefabRegistry.InstantiatePrefab(type, _ghostValidMaterial, _ghostValidMaterial);
         root.AddChild(prefab);
 
+        Shape3D colShape = StructureMeshFactory.CreateColliderShape(type, out _);
+        float halfZ = colShape is BoxShape3D b ? b.Size.Z * 0.5f : 1.4f;
+        float arrowBaseZ = -(halfZ + 0.95f);
+
         var arrowSt = MeshBuilderUtil.BeginFlatMesh();
         Color arrowCol = new(0.95f, 0.78f, 0.24f);
-        MeshBuilderUtil.AddBox(arrowSt, new Vector3(0.0f, 0.16f, -1.65f), new Vector3(0.28f, 0.08f, 1.05f), arrowCol);
-        MeshBuilderUtil.AddTri(arrowSt, new Vector3(-0.52f, 0.20f, -2.10f), new Vector3(0.0f, 0.20f, -2.85f), new Vector3(0.52f, 0.20f, -2.10f), arrowCol);
+        MeshBuilderUtil.AddBox(arrowSt, new Vector3(0.0f, 0.18f, arrowBaseZ), new Vector3(0.36f, 0.10f, 1.25f), arrowCol);
+        MeshBuilderUtil.AddTri(arrowSt, new Vector3(-0.68f, 0.22f, arrowBaseZ - 0.55f), new Vector3(0.0f, 0.22f, arrowBaseZ - 1.45f), new Vector3(0.68f, 0.22f, arrowBaseZ - 0.55f), arrowCol);
         root.AddChild(new MeshInstance3D
         {
             Name = "GhostDirectionArrow",

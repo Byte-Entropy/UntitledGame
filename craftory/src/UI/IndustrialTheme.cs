@@ -273,6 +273,28 @@ public static class IndustrialTheme
             "coal_fuel" =>
                 $"<polygon points='12,3 20,9 17,19 7,19 4,9' fill='none' stroke='#c89b3c' stroke-width='1.8'/>" +
                 $"<polygon points='12,7 16,11 14,16 10,16 8,11' fill='{hex}'/>",
+            "chisel" =>
+                $"<polygon points='3,19 5,21 11,15 9,13' fill='#8c6820' stroke='#c89b3c' stroke-width='1.2'/>" +
+                $"<polygon points='9,13 11,15 17,9 15,7' fill='#7f8a8c' stroke='#d4d8d4' stroke-width='1.2'/>" +
+                $"<polygon points='15,7 17,9 21,3' fill='{hex}' stroke='#d4d8d4' stroke-width='1.1'/>" +
+                $"<line x1='8' y1='12' x2='12' y2='16' stroke='#c89b3c' stroke-width='2.0'/>",
+            "hazard_heat" =>
+                $"<path d='M12 2 C15 7 19 10 19 15 A7 7 0 0 1 5 15 C5 11 8 8 10 6 C10 9 11 10 12 10 C11 7 12 4 12 2 Z' fill='{hex}' stroke='#c89b3c' stroke-width='1.3'/>",
+            "hazard_cold" =>
+                $"<line x1='12' y1='2' x2='12' y2='22' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<line x1='3' y1='7' x2='21' y2='17' stroke='{hex}' stroke-width='1.8'/>" +
+                $"<line x1='21' y1='7' x2='3' y2='17' stroke='{hex}' stroke-width='1.8'/>" +
+                $"<circle cx='12' cy='12' r='2.5' fill='#c89b3c'/>",
+            "hazard_glare" =>
+                $"<circle cx='12' cy='12' r='4.5' fill='{hex}' stroke='#c89b3c' stroke-width='1.5'/>" +
+                $"<line x1='12' y1='2' x2='12' y2='5' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<line x1='12' y1='19' x2='12' y2='22' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<line x1='2' y1='12' x2='5' y2='12' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<line x1='19' y1='12' x2='22' y2='12' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<line x1='5' y1='5' x2='7' y2='7' stroke='#c89b3c' stroke-width='1.6'/>" +
+                $"<line x1='17' y1='17' x2='19' y2='19' stroke='#c89b3c' stroke-width='1.6'/>" +
+                $"<line x1='19' y1='5' x2='17' y2='7' stroke='#c89b3c' stroke-width='1.6'/>" +
+                $"<line x1='7' y1='17' x2='5' y2='19' stroke='#c89b3c' stroke-width='1.6'/>",
             _ =>
                 $"<rect x='4' y='4' width='16' height='16' fill='none' stroke='{hex}' stroke-width='1.8'/>"
         };

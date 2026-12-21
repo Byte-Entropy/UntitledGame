@@ -63,7 +63,7 @@ public static class PrefabRegistry
             StructureType.Merger => RoutingStructuresFactory.CreateMerger(metalMat),
             StructureType.PipeJunction => RoutingStructuresFactory.CreatePipeJunction(metalMat),
             StructureType.SupportPole => RoutingStructuresFactory.CreateSupportPole(1.36f, metalMat),
-            StructureType.ManualBloomery => ManualBloomeryFactory.CreateManualBloomery(worldMat),
+            StructureType.ManualBloomery => ManualBloomeryFactory.CreateManualBloomery(metalMat),
             StructureType.WaterBoiler => WaterBoilerFactory.CreateWaterBoiler(metalMat),
             StructureType.SteamMiner => MinerMeshFactory.CreateSteamMiner(metalMat),
             StructureType.ElectricMiner => MinerMeshFactory.CreateElectricMiner(metalMat),
@@ -93,16 +93,36 @@ public static class PrefabRegistry
 
         float y = type switch
         {
-            StructureType.WaterTower => 8.75f,
-            StructureType.PowerPylon => 5.35f,
-            StructureType.LaserRelay => 4.25f,
-            StructureType.PortalGate => 4.05f,
-            StructureType.ChemicalReactor => 4.85f,
-            StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner => 3.55f,
-            StructureType.WaterBoiler => 2.45f,
-            StructureType.WaterPump => 2.45f,
-            _ => 2.65f
+            StructureType.WaterTower => 11.65f,
+            StructureType.PowerPylon => 8.05f,
+            StructureType.LaserRelay => 6.45f,
+            StructureType.PortalGate => 6.55f,
+            StructureType.ChemicalReactor => 7.65f,
+            StructureType.PcbAssembler => 5.75f,
+            StructureType.Smelter => 4.45f,
+            StructureType.ManualBloomery => 5.25f,
+            StructureType.SteamMiner => 5.65f,
+            StructureType.ElectricMiner => 5.55f,
+            StructureType.LaserOpticMiner => 6.55f,
+            StructureType.WaterBoiler => 3.85f,
+            StructureType.WaterPump => 3.85f,
+            StructureType.SteamTurbine => 3.55f,
+            _ => 3.40f
         };
+
+        var collarSt = MeshBuilderUtil.BeginFlatMesh();
+        MeshBuilderUtil.AddFrustumY(collarSt, Vector3.Zero, 0.14f, 0.28f, 0.24f, 6, new Color(0.22f, 0.25f, 0.28f));
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "StatusCollar",
+            Position = new Vector3(0.0f, y - 0.12f, 0.0f),
+            Mesh = collarSt.Commit(),
+            MaterialOverride = MeshBuilderUtil.LoadHeavyMachineMaterial(),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        var domeSt = MeshBuilderUtil.BeginFlatMesh();
+        MeshBuilderUtil.AddOctaDome(domeSt, Vector3.Zero, 0.21f, 0.26f, Colors.White);
 
         var mat = new StandardMaterial3D
         {
@@ -116,8 +136,8 @@ public static class PrefabRegistry
         root.AddChild(new MeshInstance3D
         {
             Name = "StatusLight",
-            Position = new Vector3(0.0f, y, 0.0f),
-            Mesh = new BoxMesh { Size = new Vector3(0.24f, 0.24f, 0.24f) },
+            Position = new Vector3(0.0f, y + 0.02f, 0.0f),
+            Mesh = domeSt.Commit(),
             MaterialOverride = mat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
@@ -127,10 +147,10 @@ public static class PrefabRegistry
     {
         Vector3? chimneyTop = type switch
         {
-            StructureType.WaterBoiler => new Vector3(0.0f, 4.22f, 0.82f),
-            StructureType.ManualBloomery => new Vector3(0.0f, 3.65f, 0.0f),
-            StructureType.Smelter => new Vector3(-0.95f, 5.05f, 0.65f),
-            StructureType.SteamTurbine => new Vector3(0.0f, 3.30f, -0.55f),
+            StructureType.WaterBoiler => new Vector3(0.0f, 6.32f, 1.35f),
+            StructureType.ManualBloomery => new Vector3(0.0f, 4.95f, 0.0f),
+            StructureType.Smelter => new Vector3(-1.45f, 8.20f, 1.05f),
+            StructureType.SteamTurbine => new Vector3(0.0f, 5.25f, -0.85f),
             _ => null
         };
         if (!chimneyTop.HasValue) return;
@@ -141,19 +161,28 @@ public static class PrefabRegistry
             Position = chimneyTop.Value,
             Visible = false
         };
-        var mat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.86f, 0.90f, 0.92f), 0.75f, 0.52f);
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
-            float r = 0.24f + i * 0.10f;
+            float r = 0.34f + i * 0.08f;
             var st = MeshBuilderUtil.BeginFlatMesh();
-            MeshBuilderUtil.AddBox(st, Vector3.Zero, new Vector3(r * 2.0f, r * 1.5f, r * 2.0f), new Color(0.90f, 0.93f, 0.95f));
+            Color sootSteam = new(0.76f - i * 0.04f, 0.78f - i * 0.04f, 0.75f - i * 0.04f);
+            MeshBuilderUtil.AddFacetedCloud(st, Vector3.Zero, r, i * 17 + (int)type * 31, sootSteam);
+            var puffMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(sootSteam.R, sootSteam.G, sootSteam.B, 0.46f),
+                EmissionEnabled = true,
+                Emission = sootSteam * 0.28f,
+                EmissionEnergyMultiplier = 0.55f,
+                Roughness = 0.94f,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha
+            };
             puffs.AddChild(new MeshInstance3D
             {
                 Name = $"Puff_{i}",
-                Position = new Vector3(0.0f, i * 0.75f, 0.0f),
+                Position = new Vector3(0.0f, i * 0.85f, 0.0f),
                 Mesh = st.Commit(),
-                MaterialOverride = mat,
+                MaterialOverride = puffMat,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
         }
@@ -190,64 +219,64 @@ public static class PrefabRegistry
                 break;
 
             case StructureType.SteamMiner:
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -1.55f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 3.05f, 0.94f), Mathf.Pi);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.92f, -2.35f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 4.65f, 1.48f), Mathf.Pi);
                 break;
 
             case StructureType.ElectricMiner:
             case StructureType.LaserOpticMiner:
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -1.55f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.92f, -2.35f), 0.0f);
                 break;
 
             case StructureType.WaterBoiler:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.45f, 1.65f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.95f, 0.62f, -1.45f), 0.0f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 4.18f, 0.82f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.78f, 2.58f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(1.48f, 0.92f, -2.38f), 0.0f);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 6.26f, 1.35f), 0.0f);
                 break;
 
             case StructureType.WaterPump:
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.85f, 1.18f), Mathf.Pi);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 0.85f, -1.18f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.15f, 1.72f), Mathf.Pi);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 1.15f, -1.72f), 0.0f);
                 break;
 
             case StructureType.WaterTower:
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.72f, 1.78f), Mathf.Pi);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 0.72f, -1.78f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.05f, 2.52f), Mathf.Pi);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 1.05f, -2.52f), 0.0f);
                 break;
 
             case StructureType.SteamTurbine:
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.68f, 1.82f), Mathf.Pi);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 3.25f, -0.55f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.05f, 2.95f), Mathf.Pi);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 5.15f, -0.85f), 0.0f);
                 break;
 
             case StructureType.ManualBloomery:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.45f, 1.65f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.45f, -1.65f), 0.0f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 3.55f, 0.0f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 2.25f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 4.86f, 0.0f), 0.0f);
                 break;
 
             case StructureType.Smelter:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.65f, 2.55f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.65f, -2.55f), 0.0f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(-0.95f, 4.98f, 0.65f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.88f, 3.72f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -3.72f), 0.0f);
+                AddPort(root, "Port_PipeOut_0", new Vector3(-1.45f, 8.10f, 1.05f), 0.0f);
                 break;
 
             case StructureType.PortalGate:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.45f, 1.15f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.45f, -1.15f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.78f, 1.85f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.78f, -1.85f), 0.0f);
                 break;
 
             case StructureType.ChemicalReactor:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.65f, 3.65f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.65f, -3.65f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(2.42f, 0.72f, 1.65f), -Mathf.Pi * 0.5f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(-2.42f, 0.72f, -1.65f), Mathf.Pi * 0.5f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 2.35f), -Mathf.Pi * 0.5f);
+                AddPort(root, "Port_PipeOut_0", new Vector3(-3.65f, 1.05f, -2.35f), Mathf.Pi * 0.5f);
                 break;
 
             case StructureType.PcbAssembler:
-                AddPort(root, "Port_BeltIn_0", new Vector3(-0.85f, 0.65f, 3.65f), 0.0f);
-                AddPort(root, "Port_BeltIn_1", new Vector3(0.85f, 0.65f, 3.65f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.65f, -3.65f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-1.25f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltIn_1", new Vector3(1.25f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f);
                 break;
         }
     }
