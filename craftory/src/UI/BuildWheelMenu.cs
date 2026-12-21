@@ -62,7 +62,7 @@ public partial class BuildWheelMenu : CanvasLayer
         }
         else if (_isOpen && @event is InputEventKey tabKey && tabKey.Pressed && !tabKey.Echo && tabKey.Keycode == Key.Tab)
         {
-            _wheel.TogglePage();
+            _wheel.StepCategory(tabKey.ShiftPressed ? -1 : 1);
             GetViewport().SetInputAsHandled();
         }
     }
@@ -84,72 +84,67 @@ public partial class BuildWheelMenu : CanvasLayer
         SetOpen(false);
     }
 
-    private enum WheelSubCategory
+    private enum WheelCategory
     {
-        Structures,
-        Logistics,
-        Extractors,
-        Processing
-    }
-
-    private readonly struct WheelEntry
-    {
-        public readonly StructureType Type;
-        public readonly WheelSubCategory Category;
-
-        public WheelEntry(StructureType type, WheelSubCategory category)
-        {
-            Type = type;
-            Category = category;
-        }
+        Structures = 0,
+        Conveyors = 1,
+        Pipes = 2,
+        Extractors = 3,
+        Processing = 4
     }
 
     private partial class WheelCanvas : Control
     {
         public event System.Action<StructureType>? ItemSelected;
 
-        private readonly WheelEntry[] _structurePage =
+        private static readonly StructureType[][] CategoryItems =
         {
-            new(StructureType.Floor, WheelSubCategory.Structures),
-            new(StructureType.Wall, WheelSubCategory.Structures),
-            new(StructureType.Roof, WheelSubCategory.Structures),
-            new(StructureType.Stairs, WheelSubCategory.Structures),
-            new(StructureType.Belt, WheelSubCategory.Logistics),
-            new(StructureType.Splitter, WheelSubCategory.Logistics),
-            new(StructureType.Merger, WheelSubCategory.Logistics),
-            new(StructureType.FluidPipe, WheelSubCategory.Logistics),
-            new(StructureType.PipeJunction, WheelSubCategory.Logistics),
-            new(StructureType.SupportPole, WheelSubCategory.Logistics)
+            new[] { StructureType.Floor, StructureType.Wall, StructureType.Roof, StructureType.Stairs },
+            new[] { StructureType.Belt, StructureType.Splitter, StructureType.Merger, StructureType.SupportPole },
+            new[] { StructureType.FluidPipe, StructureType.PipeJunction, StructureType.WaterBoiler, StructureType.SupportPole },
+            new[] { StructureType.SteamMiner, StructureType.ElectricMiner, StructureType.LaserOpticMiner },
+            new[] { StructureType.ManualBloomery, StructureType.Smelter, StructureType.ChemicalReactor, StructureType.PcbAssembler }
         };
 
-        private readonly WheelEntry[] _machinePage =
+        private static readonly string[] CategoryNames =
         {
-            new(StructureType.SteamMiner, WheelSubCategory.Extractors),
-            new(StructureType.ElectricMiner, WheelSubCategory.Extractors),
-            new(StructureType.LaserOpticMiner, WheelSubCategory.Extractors),
-            new(StructureType.WaterBoiler, WheelSubCategory.Extractors),
-            new(StructureType.ManualBloomery, WheelSubCategory.Processing),
-            new(StructureType.Smelter, WheelSubCategory.Processing),
-            new(StructureType.ChemicalReactor, WheelSubCategory.Processing),
-            new(StructureType.PcbAssembler, WheelSubCategory.Processing)
+            "STRUCTURES",
+            "CONVEYORS",
+            "PIPES",
+            "EXTRACTORS",
+            "PROCESSING"
         };
 
-        private int _page;
+        private readonly Rect2[] _pillRects = new Rect2[5];
+        private WheelCategory _category = WheelCategory.Structures;
         public StructureType HoveredType { get; set; } = StructureType.Floor;
 
-        private WheelEntry[] ActiveItems => _page == 0 ? _structurePage : _machinePage;
+        private StructureType[] ActiveItems => CategoryItems[(int)_category];
 
         public void SyncToStructure(StructureType type)
         {
-            _page = PlacedStructure.IsMachine(type) ? 1 : 0;
+            _category = type switch
+            {
+                StructureType.Floor or StructureType.Wall or StructureType.Roof or StructureType.Stairs => WheelCategory.Structures,
+                StructureType.Belt or StructureType.Splitter or StructureType.Merger or StructureType.SupportPole => WheelCategory.Conveyors,
+                StructureType.FluidPipe or StructureType.PipeJunction or StructureType.WaterBoiler => WheelCategory.Pipes,
+                StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner => WheelCategory.Extractors,
+                _ => WheelCategory.Processing
+            };
             HoveredType = type;
             QueueRedraw();
         }
 
-        public void TogglePage()
+        public void StepCategory(int delta)
         {
-            _page = 1 - _page;
-            HoveredType = ActiveItems[0].Type;
+            int next = (((int)_category + delta) % CategoryItems.Length + CategoryItems.Length) % CategoryItems.Length;
+            SetCategory((WheelCategory)next);
+        }
+
+        private void SetCategory(WheelCategory cat)
+        {
+            _category = cat;
+            HoveredType = ActiveItems[0];
             QueueRedraw();
         }
 
@@ -161,17 +156,32 @@ public partial class BuildWheelMenu : CanvasLayer
             }
             else if (@event is InputEventMouseButton mb && mb.Pressed)
             {
-                if (mb.ButtonIndex == MouseButton.WheelUp || mb.ButtonIndex == MouseButton.WheelDown || mb.ButtonIndex == MouseButton.Right)
+                if (mb.ButtonIndex == MouseButton.WheelUp)
                 {
-                    TogglePage();
+                    StepCategory(-1);
+                    AcceptEvent();
+                }
+                else if (mb.ButtonIndex == MouseButton.WheelDown || mb.ButtonIndex == MouseButton.Right)
+                {
+                    StepCategory(1);
                     AcceptEvent();
                 }
                 else if (mb.ButtonIndex == MouseButton.Left)
                 {
-                    Vector2 delta = mb.Position - Size * 0.5f;
-                    if (delta.LengthSquared() < 72.0f * 72.0f)
+                    for (int i = 0; i < _pillRects.Length; i++)
                     {
-                        TogglePage();
+                        if (_pillRects[i].HasPoint(mb.Position))
+                        {
+                            SetCategory((WheelCategory)i);
+                            AcceptEvent();
+                            return;
+                        }
+                    }
+
+                    Vector2 delta = mb.Position - Size * 0.5f;
+                    if (delta.LengthSquared() < 74.0f * 74.0f)
+                    {
+                        StepCategory(1);
                     }
                     else
                     {
@@ -185,18 +195,23 @@ public partial class BuildWheelMenu : CanvasLayer
 
         private void UpdateHover(Vector2 mousePos)
         {
+            for (int i = 0; i < _pillRects.Length; i++)
+            {
+                if (_pillRects[i].HasPoint(mousePos)) return;
+            }
+
             Vector2 delta = mousePos - Size * 0.5f;
-            if (delta.LengthSquared() < 72.0f * 72.0f) return;
+            if (delta.LengthSquared() < 74.0f * 74.0f) return;
 
             float angle = Mathf.Atan2(delta.Y, delta.X) + Mathf.Pi * 0.5f;
             if (angle < 0.0f) angle += Mathf.Tau;
 
-            WheelEntry[] items = ActiveItems;
+            StructureType[] items = ActiveItems;
             float sectorSize = Mathf.Tau / items.Length;
             int idx = Mathf.FloorToInt((angle + sectorSize * 0.5f) / sectorSize) % items.Length;
-            if (HoveredType != items[idx].Type)
+            if (HoveredType != items[idx])
             {
-                HoveredType = items[idx].Type;
+                HoveredType = items[idx];
                 QueueRedraw();
             }
         }
@@ -206,96 +221,102 @@ public partial class BuildWheelMenu : CanvasLayer
             Vector2 center = Size * 0.5f;
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.04f, 0.48f));
 
-            WheelEntry[] items = ActiveItems;
-            float outerR = Mathf.Min(Size.X, Size.Y) * 0.34f;
-            outerR = Mathf.Clamp(outerR, 175.0f, 225.0f);
+            StructureType[] items = ActiveItems;
+            float outerR = Mathf.Min(Size.X, Size.Y) * 0.32f;
+            outerR = Mathf.Clamp(outerR, 165.0f, 215.0f);
             float innerR = 74.0f;
             float sector = Mathf.Tau / items.Length;
             Font font = ThemeDB.FallbackFont;
 
-            WheelSubCategory hoveredCat = items[0].Category;
             for (int i = 0; i < items.Length; i++)
             {
                 float midAngle = -Mathf.Pi * 0.5f + i * sector;
                 float a0 = midAngle - sector * 0.465f;
                 float a1 = midAngle + sector * 0.465f;
 
-                bool selected = items[i].Type == HoveredType;
-                if (selected) hoveredCat = items[i].Category;
-
-                GetCategoryPalette(items[i].Category, selected, out Color fill, out Color border);
+                bool selected = items[i] == HoveredType;
+                GetCategoryPalette(_category, selected, out Color fill, out Color border);
                 DrawWedge(center, innerR, outerR, a0, a1, fill, border);
 
                 Vector2 labelPos = center + new Vector2(Mathf.Cos(midAngle), Mathf.Sin(midAngle)) * ((innerR + outerR) * 0.52f);
-                string text = GetShortLabel(items[i].Type);
-                Vector2 textSize = font.GetStringSize(text, HorizontalAlignment.Center, -1, 13);
-                DrawString(font, labelPos - new Vector2(textSize.X * 0.5f, -textSize.Y * 0.25f), text, HorizontalAlignment.Left, -1, 13, Colors.White);
+                string text = GetShortLabel(items[i]);
+                Vector2 textSize = font.GetStringSize(text, HorizontalAlignment.Center, -1, 14);
+                DrawString(font, labelPos - new Vector2(textSize.X * 0.5f, -textSize.Y * 0.25f), text, HorizontalAlignment.Left, -1, 14, Colors.White);
             }
 
+            GetCategoryPalette(_category, true, out _, out Color accentCol);
             DrawCircle(center, innerR - 4.0f, new Color(0.08f, 0.10f, 0.10f, 0.96f));
-            DrawArc(center, innerR - 4.0f, 0.0f, Mathf.Tau, 40, new Color(0.38f, 0.48f, 0.44f, 0.95f), 2.0f, true);
+            DrawArc(center, innerR - 4.0f, 0.0f, Mathf.Tau, 40, accentCol, 2.0f, true);
 
-            string pageTitle = _page == 0 ? "BUILD & LOGISTICS" : "MACHINES";
-            Vector2 ptSize = font.GetStringSize(pageTitle, HorizontalAlignment.Center, -1, 11);
-            DrawString(font, center - new Vector2(ptSize.X * 0.5f, 16.0f), pageTitle, HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.78f, 0.72f));
+            string catTitle = CategoryNames[(int)_category];
+            Vector2 ctSize = font.GetStringSize(catTitle, HorizontalAlignment.Center, -1, 11);
+            DrawString(font, center - new Vector2(ctSize.X * 0.5f, 14.0f), catTitle, HorizontalAlignment.Left, -1, 11, accentCol);
 
             string selName = GetShortLabel(HoveredType);
             Vector2 snSize = font.GetStringSize(selName, HorizontalAlignment.Center, -1, 14);
-            DrawString(font, center - new Vector2(snSize.X * 0.5f, -2.0f), selName, HorizontalAlignment.Left, -1, 14, Colors.White);
+            DrawString(font, center - new Vector2(snSize.X * 0.5f, -6.0f), selName, HorizontalAlignment.Left, -1, 14, Colors.White);
 
-            string catBadge = hoveredCat.ToString().ToUpperInvariant();
-            Vector2 cbSize = font.GetStringSize(catBadge, HorizontalAlignment.Center, -1, 10);
-            GetCategoryPalette(hoveredCat, true, out _, out Color badgeCol);
-            DrawString(font, center - new Vector2(cbSize.X * 0.5f, -18.0f), catBadge, HorizontalAlignment.Left, -1, 10, badgeCol);
-
-            string hint = "[Tab/Scroll] Switch Page";
+            string hint = "[Scroll / Tab / Click Tab] Switch Category";
             Vector2 hSize = font.GetStringSize(hint, HorizontalAlignment.Center, -1, 11);
-            DrawString(font, new Vector2(center.X - hSize.X * 0.5f, center.Y + outerR + 28.0f), hint, HorizontalAlignment.Left, -1, 11, new Color(0.76f, 0.84f, 0.78f));
+            DrawString(font, new Vector2(center.X - hSize.X * 0.5f, center.Y + outerR + 30.0f), hint, HorizontalAlignment.Left, -1, 11, new Color(0.76f, 0.84f, 0.78f));
 
-            DrawCategoryLegend(center - new Vector2(0.0f, outerR + 28.0f), font);
+            DrawCategoryBar(center - new Vector2(0.0f, outerR + 36.0f), font);
         }
 
-        private void DrawCategoryLegend(Vector2 pos, Font font)
+        private void DrawCategoryBar(Vector2 barCenter, Font font)
         {
-            WheelSubCategory leftCat = _page == 0 ? WheelSubCategory.Structures : WheelSubCategory.Extractors;
-            WheelSubCategory rightCat = _page == 0 ? WheelSubCategory.Logistics : WheelSubCategory.Processing;
+            const float pillW = 108.0f;
+            const float pillH = 26.0f;
+            const float gap = 8.0f;
+            float totalW = CategoryNames.Length * pillW + (CategoryNames.Length - 1) * gap;
+            float startX = barCenter.X - totalW * 0.5f;
 
-            DrawLegendPill(pos + new Vector2(-88.0f, 0.0f), leftCat, font);
-            DrawLegendPill(pos + new Vector2(88.0f, 0.0f), rightCat, font);
+            for (int i = 0; i < CategoryNames.Length; i++)
+            {
+                WheelCategory cat = (WheelCategory)i;
+                bool active = cat == _category;
+                GetCategoryPalette(cat, active, out Color bg, out Color border);
+
+                var rect = new Rect2(startX + i * (pillW + gap), barCenter.Y - pillH * 0.5f, pillW, pillH);
+                _pillRects[i] = rect;
+                DrawRect(rect, bg, true);
+                DrawRect(rect, border, false, active ? 2.0f : 1.2f);
+
+                string label = CategoryNames[i];
+                Vector2 sz = font.GetStringSize(label, HorizontalAlignment.Center, -1, 11);
+                DrawString(
+                    font,
+                    new Vector2(rect.Position.X + (pillW - sz.X) * 0.5f, rect.Position.Y + (pillH + sz.Y * 0.55f) * 0.5f),
+                    label,
+                    HorizontalAlignment.Left,
+                    -1,
+                    11,
+                    active ? Colors.White : new Color(0.78f, 0.84f, 0.80f));
+            }
         }
 
-        private void DrawLegendPill(Vector2 center, WheelSubCategory cat, Font font)
-        {
-            GetCategoryPalette(cat, false, out Color bg, out Color border);
-            var rect = new Rect2(center - new Vector2(68.0f, 12.0f), new Vector2(136.0f, 24.0f));
-            DrawRect(rect, bg, true);
-            DrawRect(rect, border, false, 1.5f);
-
-            string label = cat.ToString().ToUpperInvariant();
-            Vector2 sz = font.GetStringSize(label, HorizontalAlignment.Center, -1, 11);
-            DrawString(font, center - new Vector2(sz.X * 0.5f, -sz.Y * 0.28f), label, HorizontalAlignment.Left, -1, 11, Colors.White);
-        }
-
-        private static void GetCategoryPalette(WheelSubCategory cat, bool selected, out Color fill, out Color border)
+        private static void GetCategoryPalette(WheelCategory cat, bool selected, out Color fill, out Color border)
         {
             if (selected)
             {
                 (fill, border) = cat switch
                 {
-                    WheelSubCategory.Structures => (new Color(0.22f, 0.36f, 0.52f, 0.94f), new Color(0.56f, 0.82f, 1.0f, 1.0f)),
-                    WheelSubCategory.Logistics => (new Color(0.18f, 0.48f, 0.42f, 0.94f), new Color(0.42f, 0.96f, 0.84f, 1.0f)),
-                    WheelSubCategory.Extractors => (new Color(0.24f, 0.48f, 0.28f, 0.94f), new Color(0.56f, 0.96f, 0.60f, 1.0f)),
-                    _ => (new Color(0.54f, 0.34f, 0.18f, 0.94f), new Color(1.0f, 0.72f, 0.36f, 1.0f))
+                    WheelCategory.Structures => (new Color(0.22f, 0.36f, 0.52f, 0.94f), new Color(0.56f, 0.82f, 1.0f, 1.0f)),
+                    WheelCategory.Conveyors => (new Color(0.50f, 0.40f, 0.14f, 0.94f), new Color(0.98f, 0.82f, 0.32f, 1.0f)),
+                    WheelCategory.Pipes => (new Color(0.14f, 0.46f, 0.50f, 0.94f), new Color(0.38f, 0.94f, 0.98f, 1.0f)),
+                    WheelCategory.Extractors => (new Color(0.20f, 0.48f, 0.28f, 0.94f), new Color(0.52f, 0.96f, 0.60f, 1.0f)),
+                    _ => (new Color(0.54f, 0.30f, 0.18f, 0.94f), new Color(1.0f, 0.66f, 0.36f, 1.0f))
                 };
                 return;
             }
 
             (fill, border) = cat switch
             {
-                WheelSubCategory.Structures => (new Color(0.12f, 0.16f, 0.21f, 0.88f), new Color(0.32f, 0.44f, 0.58f, 0.85f)),
-                WheelSubCategory.Logistics => (new Color(0.10f, 0.18f, 0.18f, 0.88f), new Color(0.26f, 0.52f, 0.48f, 0.85f)),
-                WheelSubCategory.Extractors => (new Color(0.11f, 0.19f, 0.13f, 0.88f), new Color(0.30f, 0.54f, 0.34f, 0.85f)),
-                _ => (new Color(0.20f, 0.14f, 0.10f, 0.88f), new Color(0.56f, 0.38f, 0.24f, 0.85f))
+                WheelCategory.Structures => (new Color(0.12f, 0.16f, 0.21f, 0.88f), new Color(0.32f, 0.44f, 0.58f, 0.85f)),
+                WheelCategory.Conveyors => (new Color(0.20f, 0.17f, 0.10f, 0.88f), new Color(0.56f, 0.46f, 0.20f, 0.85f)),
+                WheelCategory.Pipes => (new Color(0.09f, 0.17f, 0.19f, 0.88f), new Color(0.24f, 0.50f, 0.54f, 0.85f)),
+                WheelCategory.Extractors => (new Color(0.11f, 0.19f, 0.13f, 0.88f), new Color(0.30f, 0.54f, 0.34f, 0.85f)),
+                _ => (new Color(0.20f, 0.13f, 0.10f, 0.88f), new Color(0.56f, 0.34f, 0.22f, 0.85f))
             };
         }
 
@@ -316,7 +337,7 @@ public partial class BuildWheelMenu : CanvasLayer
 
         private void DrawWedge(Vector2 center, float rIn, float rOut, float a0, float a1, Color fill, Color border)
         {
-            const int steps = 12;
+            const int steps = 14;
             var pts = new Vector2[(steps + 1) * 2];
             for (int i = 0; i <= steps; i++)
             {

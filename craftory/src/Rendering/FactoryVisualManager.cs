@@ -80,8 +80,37 @@ public partial class FactoryVisualManager : Node3D
         Vector3 focus = _player != null ? _player.GlobalPosition : Vector3.Zero;
 
         UpdateMachineLodAndAnimations(dt, focus);
+        UpdatePipeFluidVisuals(focus);
         RenderSplineBeltItems(focus);
         UpdateFluidXRayCutaway(dt);
+    }
+
+    private void UpdatePipeFluidVisuals(Vector3 focus)
+    {
+        float cullDistSq = VisualCullDistance * VisualCullDistance;
+        foreach (var kvp in _pipeNodes)
+        {
+            Node3D node = kvp.Value;
+            if (!IsInstanceValid(node)) continue;
+
+            if (_simRunner!.World.SplinePipes.TryGetValue(kvp.Key, out SplinePipe? pipe))
+            {
+                Vector3 mid = new(
+                    (pipe.Spline.P0x + pipe.Spline.P1x) * 0.5f,
+                    (pipe.Spline.P0y + pipe.Spline.P1y) * 0.5f,
+                    (pipe.Spline.P0z + pipe.Spline.P1z) * 0.5f
+                );
+                bool vis = mid.DistanceSquaredTo(focus) <= cullDistSq;
+                if (node.Visible != vis) node.Visible = vis;
+                if (!vis) continue;
+
+                if (node.GetNodeOrNull<Node3D>("FluidCore") is Node3D core)
+                {
+                    bool hasFluid = pipe.Fluid != ItemId.None && pipe.FillRatio > 0.02f;
+                    core.Visible = hasFluid;
+                }
+            }
+        }
     }
 
     private void UpdateFluidXRayCutaway(float dt)
@@ -222,6 +251,15 @@ public partial class FactoryVisualManager : Node3D
                 {
                     float targetAngle = Mathf.Lerp(0.95f, -0.95f, m.BoilerPressure);
                     needle.Rotation = new Vector3(0.0f, 0.0f, targetAngle);
+                }
+                if (visual.GetNodeOrNull<Node3D>("BoilerFluidCore") is Node3D fluidCore)
+                {
+                    float fill = m.FluidOutput != ItemId.None ? Mathf.Clamp(m.BoilerPressure, 0.0f, 1.0f) : 0.0f;
+                    fluidCore.Visible = fill > 0.02f;
+                    if (fluidCore.Visible)
+                    {
+                        fluidCore.Scale = new Vector3(1.0f, Mathf.Lerp(0.18f, 1.0f, fill), 1.0f);
+                    }
                 }
                 break;
 

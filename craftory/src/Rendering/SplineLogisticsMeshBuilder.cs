@@ -198,21 +198,25 @@ public static class SplineLogisticsMeshBuilder
         Vector2 noUv,
         Color color)
     {
+        Vector3 deck0 = p0 + r0 * (side * 0.52f) + u0 * 0.14f;
         Vector3 in0 = p0 + r0 * (side * 0.52f) + u0 * 0.22f;
         Vector3 out0 = p0 + r0 * (side * 0.62f) + u0 * 0.22f;
-        Vector3 bot0 = p0 + r0 * (side * 0.62f) - u0 * 0.05f;
+        Vector3 bot0 = p0 + r0 * (side * 0.62f) - u0 * 0.06f;
 
+        Vector3 deck1 = p1 + r1 * (side * 0.52f) + u1 * 0.14f;
         Vector3 in1 = p1 + r1 * (side * 0.52f) + u1 * 0.22f;
         Vector3 out1 = p1 + r1 * (side * 0.62f) + u1 * 0.22f;
-        Vector3 bot1 = p1 + r1 * (side * 0.62f) - u1 * 0.05f;
+        Vector3 bot1 = p1 + r1 * (side * 0.62f) - u1 * 0.06f;
 
         if (side > 0)
         {
+            AddFlatQuad(st, deck0, deck1, in1, in0, noUv, color * 0.86f);
             AddFlatQuad(st, in0, in1, out1, out0, noUv, color * 1.05f);
             AddFlatQuad(st, out0, out1, bot1, bot0, noUv, color * 0.90f);
         }
         else
         {
+            AddFlatQuad(st, in0, in1, deck1, deck0, noUv, color * 0.86f);
             AddFlatQuad(st, out0, out1, in1, in0, noUv, color * 1.05f);
             AddFlatQuad(st, bot0, bot1, out1, out0, noUv, color * 0.90f);
         }

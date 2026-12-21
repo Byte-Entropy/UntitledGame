@@ -606,7 +606,8 @@ public partial class BuildController : Node3D
                 Name = "FluidCore",
                 Mesh = SplineLogisticsMeshBuilder.BuildPipeFluidCoreMesh(spline, new Color(0.22f, 0.74f, 0.88f)),
                 MaterialOverride = _worldMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = false
             });
         }
 

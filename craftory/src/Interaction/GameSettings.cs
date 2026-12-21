@@ -13,7 +13,7 @@ public enum AntiAliasingMode
 public static class GameSettings
 {
     public static bool FluidXRayEnabled { get; set; } = true;
-    public static float FluidXRayRadius { get; set; } = 1.35f;
+    public static float FluidXRayRadius { get; set; } = 1.05f;
     public static bool PixelatedShaderEnabled { get; set; } = false;
     public static bool DistanceBlurEnabled { get; set; } = true;
     public static AntiAliasingMode AntiAliasing { get; set; } = AntiAliasingMode.Msaa2x;

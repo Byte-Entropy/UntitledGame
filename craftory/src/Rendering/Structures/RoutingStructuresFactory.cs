@@ -53,23 +53,26 @@ public static class RoutingStructuresFactory
     public static Node3D CreatePipeJunction(Material? metalMat = null)
     {
         var root = new Node3D { Name = "PipeJunction" };
-        Material mat = MeshBuilderUtil.LoadFluidShellMaterial();
+        Material solidMat = metalMat ?? MeshBuilderUtil.LoadMetalMaterial();
+        Material shellMat = MeshBuilderUtil.LoadFluidShellMaterial();
 
-        var st = MeshBuilderUtil.BeginFlatMesh();
         Color hub = new(0.46f, 0.51f, 0.54f);
         Color flange = new(0.34f, 0.38f, 0.41f);
         Color brass = new(0.72f, 0.58f, 0.26f);
 
         Vector3 center = new(0.0f, 0.72f, 0.0f);
-        MeshBuilderUtil.AddBox(st, center, new Vector3(1.05f, 1.05f, 1.05f), hub);
-        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.18f, 0.0f), new Vector3(0.86f, 0.36f, 0.86f), flange);
 
-        MeshBuilderUtil.AddBox(st, center + new Vector3(0.0f, 0.0f, -0.64f), new Vector3(0.86f, 0.86f, 0.22f), brass);
-        MeshBuilderUtil.AddBox(st, center + new Vector3(0.0f, 0.0f, 0.64f), new Vector3(0.86f, 0.86f, 0.22f), brass);
-        MeshBuilderUtil.AddBox(st, center + new Vector3(-0.64f, 0.0f, 0.0f), new Vector3(0.22f, 0.86f, 0.86f), brass);
-        MeshBuilderUtil.AddBox(st, center + new Vector3(0.64f, 0.0f, 0.0f), new Vector3(0.22f, 0.86f, 0.86f), brass);
+        var chassisSt = MeshBuilderUtil.BeginFlatMesh();
+        MeshBuilderUtil.AddBox(chassisSt, new Vector3(0.0f, 0.18f, 0.0f), new Vector3(0.86f, 0.36f, 0.86f), flange);
+        MeshBuilderUtil.AddBox(chassisSt, center + new Vector3(0.0f, 0.0f, -0.64f), new Vector3(0.86f, 0.86f, 0.22f), brass);
+        MeshBuilderUtil.AddBox(chassisSt, center + new Vector3(0.0f, 0.0f, 0.64f), new Vector3(0.86f, 0.86f, 0.22f), brass);
+        MeshBuilderUtil.AddBox(chassisSt, center + new Vector3(-0.64f, 0.0f, 0.0f), new Vector3(0.22f, 0.86f, 0.86f), brass);
+        MeshBuilderUtil.AddBox(chassisSt, center + new Vector3(0.64f, 0.0f, 0.0f), new Vector3(0.22f, 0.86f, 0.86f), brass);
+        root.AddChild(new MeshInstance3D { Name = "JunctionChassis", Mesh = chassisSt.Commit(), MaterialOverride = solidMat });
 
-        root.AddChild(new MeshInstance3D { Name = "BodyMesh", Mesh = st.Commit(), MaterialOverride = mat });
+        var shellSt = MeshBuilderUtil.BeginFlatMesh();
+        MeshBuilderUtil.AddBox(shellSt, center, new Vector3(1.05f, 1.05f, 1.05f), hub);
+        root.AddChild(new MeshInstance3D { Name = "JunctionShell", Mesh = shellSt.Commit(), MaterialOverride = shellMat });
 
         var fluidSt = MeshBuilderUtil.BeginFlatMesh();
         MeshBuilderUtil.AddBox(fluidSt, center, new Vector3(0.72f, 0.72f, 0.72f), new Color(0.22f, 0.74f, 0.88f));
