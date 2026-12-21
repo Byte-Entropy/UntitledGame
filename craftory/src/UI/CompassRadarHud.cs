@@ -51,19 +51,39 @@ public partial class CompassRadarHud : CanvasLayer
         public override void _Draw()
         {
             if (Terrain == null) return;
-            Font font = ThemeDB.FallbackFont;
-            DrawRadar(new Vector2(Size.X - RadarRadius - 18.0f, RadarRadius + 18.0f), font);
-            DrawCompass(new Vector2(Size.X * 0.5f, 68.0f), font);
+            DrawRadar(new Vector2(Size.X - RadarRadius - 20.0f, RadarRadius + 20.0f));
+            DrawCompass(new Vector2(Size.X * 0.5f, 70.0f));
         }
 
-        private void DrawCompass(Vector2 center, Font font)
+        private void DrawCompass(Vector2 center)
         {
-            const float halfW = 148.0f;
-            var bg = new Rect2(center.X - halfW, center.Y - 12.0f, halfW * 2.0f, 24.0f);
-            DrawRect(bg, new Color(0.06f, 0.08f, 0.08f, 0.74f), true);
-            DrawRect(bg, new Color(0.32f, 0.42f, 0.38f, 0.88f), false, 1.2f);
+            const float halfW = 152.0f;
+            var rect = new Rect2(center.X - halfW, center.Y - 12.0f, halfW * 2.0f, 24.0f);
+            Vector2[] poly = IndustrialTheme.BuildChamferPolygon(rect, 6.0f);
+            DrawColoredPolygon(poly, new Color(IndustrialTheme.GunmetalBase, 0.90f));
+
+            var closed = new Vector2[poly.Length + 1];
+            poly.CopyTo(closed, 0);
+            closed[poly.Length] = poly[0];
+            DrawPolyline(closed, IndustrialTheme.AgedBrass, 1.4f);
+
+            DrawLine(new Vector2(center.X, rect.Position.Y), new Vector2(center.X, rect.Position.Y + 5.0f), IndustrialTheme.Brass, 1.8f);
 
             float heading = Mathf.PosMod(-PlayerYaw, Mathf.Tau);
+            Font hdrFont = IndustrialTheme.HeaderFont;
+
+            for (int deg = 0; deg < 360; deg += 15)
+            {
+                float ang = Mathf.DegToRad(deg);
+                float diff = Mathf.Wrap(ang - heading, -Mathf.Pi, Mathf.Pi);
+                if (Mathf.Abs(diff) > 1.22f) continue;
+
+                float x = center.X + (diff / 1.25f) * (halfW - 14.0f);
+                bool major = deg % 45 == 0;
+                DrawLine(new Vector2(x, rect.End.Y - (major ? 5.0f : 3.0f)), new Vector2(x, rect.End.Y - 1.0f),
+                    major ? IndustrialTheme.Brass : IndustrialTheme.MutedText, 1.0f);
+            }
+
             (string lbl, float ang)[] dirs =
             {
                 ("N", 0.0f), ("NE", Mathf.Pi * 0.25f), ("E", Mathf.Pi * 0.5f), ("SE", Mathf.Pi * 0.75f),
@@ -73,11 +93,11 @@ public partial class CompassRadarHud : CanvasLayer
             for (int i = 0; i < dirs.Length; i++)
             {
                 float diff = Mathf.Wrap(dirs[i].ang - heading, -Mathf.Pi, Mathf.Pi);
-                if (Mathf.Abs(diff) > 1.25f) continue;
-                float x = center.X + (diff / 1.25f) * (halfW - 16.0f);
-                Vector2 sz = font.GetStringSize(dirs[i].lbl, HorizontalAlignment.Center, -1, 11);
-                Color col = dirs[i].lbl == "N" ? new Color(0.96f, 0.48f, 0.42f) : new Color(0.84f, 0.90f, 0.86f);
-                DrawString(font, new Vector2(x - sz.X * 0.5f, center.Y + 4.0f), dirs[i].lbl, HorizontalAlignment.Left, -1, 11, col);
+                if (Mathf.Abs(diff) > 1.22f) continue;
+                float x = center.X + (diff / 1.25f) * (halfW - 14.0f);
+                Vector2 sz = hdrFont.GetStringSize(dirs[i].lbl, HorizontalAlignment.Center, -1, 11);
+                Color col = dirs[i].lbl == "N" ? IndustrialTheme.SignalWarn : IndustrialTheme.SteelText;
+                DrawString(hdrFont, new Vector2(x - sz.X * 0.5f, center.Y + 4.0f), dirs[i].lbl, HorizontalAlignment.Left, -1, 11, col);
             }
 
             Vector2 toSpawn = new(-PlayerPos.X, -PlayerPos.Z);
@@ -85,19 +105,40 @@ public partial class CompassRadarHud : CanvasLayer
             {
                 float spawnAng = Mathf.Atan2(toSpawn.X, -toSpawn.Y);
                 float diff = Mathf.Wrap(spawnAng - heading, -Mathf.Pi, Mathf.Pi);
-                if (Mathf.Abs(diff) <= 1.25f)
+                if (Mathf.Abs(diff) <= 1.22f)
                 {
                     float x = center.X + (diff / 1.25f) * (halfW - 14.0f);
-                    DrawCircle(new Vector2(x, center.Y - 9.0f), 3.5f, new Color(0.36f, 0.94f, 0.54f));
+                    Vector2[] diamond =
+                    {
+                        new(x, center.Y - 12.0f),
+                        new(x + 4.0f, center.Y - 8.0f),
+                        new(x, center.Y - 4.0f),
+                        new(x - 4.0f, center.Y - 8.0f)
+                    };
+                    DrawColoredPolygon(diamond, IndustrialTheme.SignalOk);
                 }
             }
         }
 
-        private void DrawRadar(Vector2 center, Font font)
+        private void DrawRadar(Vector2 center)
         {
-            DrawCircle(center, RadarRadius, new Color(0.06f, 0.08f, 0.08f, 0.78f));
-            DrawArc(center, RadarRadius, 0.0f, Mathf.Tau, 40, new Color(0.34f, 0.46f, 0.40f, 0.92f), 1.6f, true);
-            DrawArc(center, RadarRadius * 0.5f, 0.0f, Mathf.Tau, 28, new Color(0.22f, 0.30f, 0.28f, 0.55f), 1.0f, true);
+            DrawCircle(center, RadarRadius + 4.0f, IndustrialTheme.GunmetalRaised);
+            DrawArc(center, RadarRadius + 4.0f, 0.0f, Mathf.Tau, 48, IndustrialTheme.GunmetalDark, 1.5f, true);
+            DrawCircle(center, RadarRadius, IndustrialTheme.RecessedWell);
+            DrawArc(center, RadarRadius, 0.0f, Mathf.Tau, 48, IndustrialTheme.Brass, 1.8f, true);
+            DrawArc(center, RadarRadius * 0.5f, 0.0f, Mathf.Tau, 32, new Color(IndustrialTheme.AgedBrass, 0.45f), 1.0f, true);
+
+            DrawLine(center + new Vector2(-RadarRadius + 4, 0), center + new Vector2(RadarRadius - 4, 0), new Color(IndustrialTheme.MutedText, 0.22f), 1.0f);
+            DrawLine(center + new Vector2(0, -RadarRadius + 4), center + new Vector2(0, RadarRadius - 4), new Color(IndustrialTheme.MutedText, 0.22f), 1.0f);
+
+            for (int i = 0; i < 12; i++)
+            {
+                float a = (i / 12.0f) * Mathf.Tau;
+                Vector2 dir = new(Mathf.Cos(a), Mathf.Sin(a));
+                bool card = i % 3 == 0;
+                DrawLine(center + dir * (RadarRadius - (card ? 6.0f : 3.5f)), center + dir * RadarRadius,
+                    card ? IndustrialTheme.Brass : IndustrialTheme.AgedBrass, card ? 1.6f : 1.0f);
+            }
 
             float cosY = Mathf.Cos(PlayerYaw);
             float sinY = Mathf.Sin(PlayerYaw);
@@ -109,12 +150,17 @@ public partial class CompassRadarHud : CanvasLayer
                 float rx = dx * cosY - dz * sinY;
                 float rz = dx * sinY + dz * cosY;
                 Vector2 v = new Vector2(rx, rz) * (RadarRadius / RadarRangeMeters);
-                if (v.Length() > RadarRadius - 4.0f) v = v.Normalized() * (RadarRadius - 4.0f);
+                if (v.Length() > RadarRadius - 5.0f) v = v.Normalized() * (RadarRadius - 5.0f);
                 return center + v;
             }
 
             Vector2 spawnPt = WorldToRadar(0.0f, 0.0f);
-            DrawCircle(spawnPt, 4.2f, new Color(0.34f, 0.94f, 0.54f));
+            Vector2[] spawnD =
+            {
+                spawnPt + new Vector2(0, -4.5f), spawnPt + new Vector2(4.5f, 0),
+                spawnPt + new Vector2(0, 4.5f), spawnPt + new Vector2(-4.5f, 0)
+            };
+            DrawColoredPolygon(spawnD, IndustrialTheme.SignalOk);
 
             OreType scanned = Terrain!.ActiveHighlightedOre;
             foreach (MineralDeposit d in Terrain.GetLoadedDeposits())
@@ -126,8 +172,9 @@ public partial class CompassRadarHud : CanvasLayer
                 Vector2 pt = WorldToRadar(d.WorldX, d.WorldZ);
                 bool isScanned = scanned != OreType.None && d.Ore == scanned;
                 var (r, g, b) = ItemCatalog.GetColorRgb(ItemCatalog.FromOre(d.Ore));
-                Color col = isScanned ? new Color(0.38f, 1.0f, 0.52f) : new Color(r, g, b, 0.85f);
-                DrawCircle(pt, isScanned ? 3.8f : 2.2f, col);
+                Color col = isScanned ? IndustrialTheme.SignalOk : new Color(r, g, b, 0.85f);
+                DrawRect(new Rect2(pt - new Vector2(isScanned ? 3.0f : 1.8f, isScanned ? 3.0f : 1.8f),
+                    new Vector2(isScanned ? 6.0f : 3.6f, isScanned ? 6.0f : 3.6f)), col, true);
             }
 
             if (SimRunner != null)
@@ -139,24 +186,31 @@ public partial class CompassRadarHud : CanvasLayer
                     if (dx * dx + dz * dz > RadarRangeMeters * RadarRangeMeters) continue;
 
                     Vector2 pt = WorldToRadar(m.WorldX, m.WorldZ);
-                    Color col = m.State == MachineState.Working
-                        ? new Color(0.34f, 0.86f, 0.98f)
-                        : new Color(0.92f, 0.62f, 0.24f);
-                    DrawRect(new Rect2(pt - new Vector2(2.0f, 2.0f), new Vector2(4.0f, 4.0f)), col, true);
+                    Color col = m.State == MachineState.Working ? IndustrialTheme.SignalFluid : IndustrialTheme.SignalSolid;
+                    DrawRect(new Rect2(pt - new Vector2(2.2f, 2.2f), new Vector2(4.4f, 4.4f)), col, true);
                 }
             }
 
             Vector2[] arrow =
             {
-                center + new Vector2(0.0f, -6.0f),
+                center + new Vector2(0.0f, -6.5f),
                 center + new Vector2(4.5f, 4.5f),
                 center + new Vector2(-4.5f, 4.5f)
             };
-            DrawColoredPolygon(arrow, Colors.White);
+            DrawColoredPolygon(arrow, IndustrialTheme.Brass);
 
-            string distTxt = $"Spawn: {Mathf.RoundToInt(new Vector2(PlayerPos.X, PlayerPos.Z).Length())}m";
-            Vector2 sz = font.GetStringSize(distTxt, HorizontalAlignment.Center, -1, 10);
-            DrawString(font, new Vector2(center.X - sz.X * 0.5f, center.Y + RadarRadius + 14.0f), distTxt, HorizontalAlignment.Left, -1, 10, new Color(0.76f, 0.84f, 0.80f));
+            var tagRect = new Rect2(center.X - 50.0f, center.Y + RadarRadius + 8.0f, 100.0f, 18.0f);
+            Vector2[] tagPoly = IndustrialTheme.BuildChamferPolygon(tagRect, 4.0f);
+            DrawColoredPolygon(tagPoly, new Color(IndustrialTheme.GunmetalBase, 0.92f));
+            var closed = new Vector2[tagPoly.Length + 1];
+            tagPoly.CopyTo(closed, 0);
+            closed[tagPoly.Length] = tagPoly[0];
+            DrawPolyline(closed, IndustrialTheme.AgedBrass, 1.1f);
+
+            string distTxt = $"SPAWN {Mathf.RoundToInt(new Vector2(PlayerPos.X, PlayerPos.Z).Length()),3}m";
+            Font mono = IndustrialTheme.MonoFont;
+            Vector2 sz = mono.GetStringSize(distTxt, HorizontalAlignment.Center, -1, 10);
+            DrawString(mono, new Vector2(center.X - sz.X * 0.5f, tagRect.Position.Y + 13.0f), distTxt, HorizontalAlignment.Left, -1, 10, IndustrialTheme.SteelText);
         }
     }
 }

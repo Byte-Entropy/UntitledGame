@@ -21,13 +21,9 @@ public partial class BuildWheelMenu : CanvasLayer
         Layer = 8;
 
         if (BuildControllerPath != null && !BuildControllerPath.IsEmpty)
-        {
             _builder = GetNodeOrNull<BuildController>(BuildControllerPath);
-        }
         if (SimulationPath != null && !SimulationPath.IsEmpty)
-        {
             _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
-        }
 
         _wheel = new WheelCanvas { Name = "WheelCanvas" };
         _wheel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -50,10 +46,8 @@ public partial class BuildWheelMenu : CanvasLayer
 
                 if (GameSettings.BuildWheelToggleMode)
                 {
-                    if (_isOpen)
-                        OnItemSelected(_wheel.HoveredType);
-                    else
-                        SetOpen(true);
+                    if (_isOpen) OnItemSelected(_wheel.HoveredType);
+                    else SetOpen(true);
                 }
                 else
                 {
@@ -128,12 +122,7 @@ public partial class BuildWheelMenu : CanvasLayer
 
         private static readonly string[] CategoryNames =
         {
-            "STRUCTURES",
-            "CONVEYORS",
-            "PIPES",
-            "EXTRACTORS",
-            "PROCESSING",
-            "POWER"
+            "STRUCTURES", "CONVEYORS", "PIPES", "EXTRACTORS", "PROCESSING", "POWER"
         };
 
         private readonly Rect2[] _pillRects = new Rect2[6];
@@ -201,10 +190,7 @@ public partial class BuildWheelMenu : CanvasLayer
                     }
 
                     Vector2 delta = mb.Position - Size * 0.5f;
-                    if (delta.LengthSquared() < 74.0f * 74.0f)
-                    {
-                        StepCategory(1);
-                    }
+                    if (delta.LengthSquared() < 74.0f * 74.0f) StepCategory(1);
                     else
                     {
                         UpdateHover(mb.Position);
@@ -241,14 +227,16 @@ public partial class BuildWheelMenu : CanvasLayer
         public override void _Draw()
         {
             Vector2 center = Size * 0.5f;
-            DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.03f, 0.04f, 0.04f, 0.48f));
+            DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.04f, 0.05f, 0.05f, 0.54f));
 
             StructureType[] items = ActiveItems;
-            float outerR = Mathf.Min(Size.X, Size.Y) * 0.32f;
-            outerR = Mathf.Clamp(outerR, 165.0f, 215.0f);
-            float innerR = 74.0f;
+            float outerR = Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.32f, 170.0f, 218.0f);
+            float innerR = 76.0f;
             float sector = Mathf.Tau / items.Length;
-            Font font = ThemeDB.FallbackFont;
+            Font hdrFont = IndustrialTheme.HeaderFont;
+            Font monoFont = IndustrialTheme.MonoFont;
+
+            Color catAccent = GetCategoryAccent(_category);
 
             for (int i = 0; i < items.Length; i++)
             {
@@ -258,46 +246,59 @@ public partial class BuildWheelMenu : CanvasLayer
 
                 bool unlocked = IsUnlockedCheck == null || IsUnlockedCheck(items[i]);
                 bool selected = items[i] == HoveredType && unlocked;
-                GetCategoryPalette(_category, selected, out Color fill, out Color border);
-                if (!unlocked)
-                {
-                    fill = new Color(0.08f, 0.08f, 0.09f, 0.85f);
-                    border = new Color(0.24f, 0.24f, 0.26f, 0.70f);
-                }
+
+                Color fill = !unlocked
+                    ? IndustrialTheme.RecessedWell
+                    : selected
+                        ? IndustrialTheme.GunmetalRaised.Lerp(catAccent, 0.26f)
+                        : IndustrialTheme.GunmetalBase.Lerp(catAccent, 0.07f);
+                Color border = !unlocked
+                    ? new Color(0.24f, 0.26f, 0.28f)
+                    : selected ? IndustrialTheme.Brass : catAccent.Darkened(0.30f);
+
                 DrawWedge(center, innerR, outerR, a0, a1, fill, border);
 
-                Vector2 labelPos = center + new Vector2(Mathf.Cos(midAngle), Mathf.Sin(midAngle)) * ((innerR + outerR) * 0.52f);
+                Vector2 midPos = center + new Vector2(Mathf.Cos(midAngle), Mathf.Sin(midAngle)) * ((innerR + outerR) * 0.52f);
+                ImageTexture? icon = IndustrialTheme.GetSvgIcon(GetIconKey(_category), unlocked ? catAccent : IndustrialTheme.MutedText);
+                if (icon != null)
+                {
+                    DrawTextureRect(icon, new Rect2(midPos - new Vector2(11.0f, 22.0f), new Vector2(22.0f, 22.0f)), false);
+                }
+
                 string text = unlocked
-                    ? GetShortLabel(items[i])
-                    : $"{GetShortLabel(items[i])} [E{ProgressionState.GetStructureEra(items[i])}]";
-                Vector2 textSize = font.GetStringSize(text, HorizontalAlignment.Center, -1, unlocked ? 14 : 11);
-                DrawString(font, labelPos - new Vector2(textSize.X * 0.5f, -textSize.Y * 0.25f), text, HorizontalAlignment.Left, -1, unlocked ? 14 : 11, unlocked ? Colors.White : new Color(0.55f, 0.55f, 0.58f));
+                    ? GetShortLabel(items[i]).ToUpperInvariant()
+                    : $"{GetShortLabel(items[i]).ToUpperInvariant()} [E{ProgressionState.GetStructureEra(items[i])}]";
+                int fSize = unlocked ? 13 : 11;
+                Vector2 textSize = hdrFont.GetStringSize(text, HorizontalAlignment.Center, -1, fSize);
+                DrawString(hdrFont, midPos + new Vector2(-textSize.X * 0.5f, 14.0f), text, HorizontalAlignment.Left, -1, fSize,
+                    unlocked ? IndustrialTheme.SteelText : IndustrialTheme.MutedText);
             }
 
-            GetCategoryPalette(_category, true, out _, out Color accentCol);
-            DrawCircle(center, innerR - 4.0f, new Color(0.08f, 0.10f, 0.10f, 0.96f));
-            DrawArc(center, innerR - 4.0f, 0.0f, Mathf.Tau, 40, accentCol, 2.0f, true);
+            DrawCircle(center, innerR - 2.0f, IndustrialTheme.GunmetalRaised);
+            DrawCircle(center, innerR - 6.0f, IndustrialTheme.RecessedWell);
+            DrawArc(center, innerR - 2.0f, 0.0f, Mathf.Tau, 40, IndustrialTheme.Brass, 1.8f, true);
+            DrawArc(center, innerR - 6.0f, 0.0f, Mathf.Tau, 40, IndustrialTheme.AgedBrass, 1.0f, true);
 
             string catTitle = CategoryNames[(int)_category];
-            Vector2 ctSize = font.GetStringSize(catTitle, HorizontalAlignment.Center, -1, 11);
-            DrawString(font, center - new Vector2(ctSize.X * 0.5f, 14.0f), catTitle, HorizontalAlignment.Left, -1, 11, accentCol);
+            Vector2 ctSize = hdrFont.GetStringSize(catTitle, HorizontalAlignment.Center, -1, 11);
+            DrawString(hdrFont, center - new Vector2(ctSize.X * 0.5f, 12.0f), catTitle, HorizontalAlignment.Left, -1, 11, catAccent);
 
-            string selName = GetShortLabel(HoveredType);
-            Vector2 snSize = font.GetStringSize(selName, HorizontalAlignment.Center, -1, 14);
-            DrawString(font, center - new Vector2(snSize.X * 0.5f, -6.0f), selName, HorizontalAlignment.Left, -1, 14, Colors.White);
+            string selName = GetShortLabel(HoveredType).ToUpperInvariant();
+            Vector2 snSize = hdrFont.GetStringSize(selName, HorizontalAlignment.Center, -1, 14);
+            DrawString(hdrFont, center - new Vector2(snSize.X * 0.5f, -10.0f), selName, HorizontalAlignment.Left, -1, 14, IndustrialTheme.SteelText);
 
-            string hint = "[Scroll / Tab / Click Tab] Switch Category";
-            Vector2 hSize = font.GetStringSize(hint, HorizontalAlignment.Center, -1, 11);
-            DrawString(font, new Vector2(center.X - hSize.X * 0.5f, center.Y + outerR + 30.0f), hint, HorizontalAlignment.Left, -1, 11, new Color(0.76f, 0.84f, 0.78f));
+            string hint = "[SCROLL / TAB / CLICK TAB] SWITCH CATEGORY";
+            Vector2 hSize = monoFont.GetStringSize(hint, HorizontalAlignment.Center, -1, 11);
+            DrawString(monoFont, new Vector2(center.X - hSize.X * 0.5f, center.Y + outerR + 30.0f), hint, HorizontalAlignment.Left, -1, 11, IndustrialTheme.MutedText);
 
-            DrawCategoryBar(center - new Vector2(0.0f, outerR + 36.0f), font);
+            DrawCategoryBar(center - new Vector2(0.0f, outerR + 36.0f), hdrFont);
         }
 
         private void DrawCategoryBar(Vector2 barCenter, Font font)
         {
-            const float pillW = 108.0f;
+            const float pillW = 104.0f;
             const float pillH = 26.0f;
-            const float gap = 8.0f;
+            const float gap = 6.0f;
             float totalW = CategoryNames.Length * pillW + (CategoryNames.Length - 1) * gap;
             float startX = barCenter.X - totalW * 0.5f;
 
@@ -305,12 +306,17 @@ public partial class BuildWheelMenu : CanvasLayer
             {
                 WheelCategory cat = (WheelCategory)i;
                 bool active = cat == _category;
-                GetCategoryPalette(cat, active, out Color bg, out Color border);
+                Color accent = GetCategoryAccent(cat);
 
                 var rect = new Rect2(startX + i * (pillW + gap), barCenter.Y - pillH * 0.5f, pillW, pillH);
                 _pillRects[i] = rect;
-                DrawRect(rect, bg, true);
-                DrawRect(rect, border, false, active ? 2.0f : 1.2f);
+                Vector2[] poly = IndustrialTheme.BuildChamferPolygon(rect, 5.0f);
+                DrawColoredPolygon(poly, active ? IndustrialTheme.GunmetalRaised.Lerp(accent, 0.22f) : IndustrialTheme.GunmetalBase);
+
+                var closed = new Vector2[poly.Length + 1];
+                poly.CopyTo(closed, 0);
+                closed[poly.Length] = poly[0];
+                DrawPolyline(closed, active ? IndustrialTheme.Brass : IndustrialTheme.AgedBrass, active ? 1.8f : 1.1f);
 
                 string label = CategoryNames[i];
                 Vector2 sz = font.GetStringSize(label, HorizontalAlignment.Center, -1, 11);
@@ -321,36 +327,29 @@ public partial class BuildWheelMenu : CanvasLayer
                     HorizontalAlignment.Left,
                     -1,
                     11,
-                    active ? Colors.White : new Color(0.78f, 0.84f, 0.80f));
+                    active ? IndustrialTheme.Brass : IndustrialTheme.SteelText);
             }
         }
 
-        private static void GetCategoryPalette(WheelCategory cat, bool selected, out Color fill, out Color border)
+        private static Color GetCategoryAccent(WheelCategory cat) => cat switch
         {
-            if (selected)
-            {
-                (fill, border) = cat switch
-                {
-                    WheelCategory.Structures => (new Color(0.22f, 0.36f, 0.52f, 0.94f), new Color(0.56f, 0.82f, 1.0f, 1.0f)),
-                    WheelCategory.Conveyors => (new Color(0.50f, 0.40f, 0.14f, 0.94f), new Color(0.98f, 0.82f, 0.32f, 1.0f)),
-                    WheelCategory.Pipes => (new Color(0.14f, 0.46f, 0.50f, 0.94f), new Color(0.38f, 0.94f, 0.98f, 1.0f)),
-                    WheelCategory.Extractors => (new Color(0.20f, 0.48f, 0.28f, 0.94f), new Color(0.52f, 0.96f, 0.60f, 1.0f)),
-                    WheelCategory.Power => (new Color(0.38f, 0.24f, 0.56f, 0.94f), new Color(0.76f, 0.56f, 1.0f, 1.0f)),
-                    _ => (new Color(0.54f, 0.30f, 0.18f, 0.94f), new Color(1.0f, 0.66f, 0.36f, 1.0f))
-                };
-                return;
-            }
+            WheelCategory.Structures => IndustrialTheme.Brass,
+            WheelCategory.Conveyors => IndustrialTheme.SignalSolid,
+            WheelCategory.Pipes => IndustrialTheme.SignalFluid,
+            WheelCategory.Extractors => IndustrialTheme.SignalOk,
+            WheelCategory.Power => new Color(0.68f, 0.54f, 0.82f),
+            _ => new Color(0.80f, 0.48f, 0.30f)
+        };
 
-            (fill, border) = cat switch
-            {
-                WheelCategory.Structures => (new Color(0.12f, 0.16f, 0.21f, 0.88f), new Color(0.32f, 0.44f, 0.58f, 0.85f)),
-                WheelCategory.Conveyors => (new Color(0.20f, 0.17f, 0.10f, 0.88f), new Color(0.56f, 0.46f, 0.20f, 0.85f)),
-                WheelCategory.Pipes => (new Color(0.09f, 0.17f, 0.19f, 0.88f), new Color(0.24f, 0.50f, 0.54f, 0.85f)),
-                WheelCategory.Extractors => (new Color(0.11f, 0.19f, 0.13f, 0.88f), new Color(0.30f, 0.54f, 0.34f, 0.85f)),
-                WheelCategory.Power => (new Color(0.16f, 0.12f, 0.22f, 0.88f), new Color(0.46f, 0.34f, 0.62f, 0.85f)),
-                _ => (new Color(0.20f, 0.13f, 0.10f, 0.88f), new Color(0.56f, 0.34f, 0.22f, 0.85f))
-            };
-        }
+        private static string GetIconKey(WheelCategory cat) => cat switch
+        {
+            WheelCategory.Pipes => "pipe_fluid",
+            WheelCategory.Conveyors => "flow_arrow",
+            WheelCategory.Extractors => "head_lift",
+            WheelCategory.Power => "power_bolt",
+            WheelCategory.Processing => "coal_fuel",
+            _ => "tank_gauge"
+        };
 
         private static string GetShortLabel(StructureType t) => t switch
         {
@@ -392,7 +391,7 @@ public partial class BuildWheelMenu : CanvasLayer
             var outline = new Vector2[pts.Length + 1];
             pts.CopyTo(outline, 0);
             outline[pts.Length] = pts[0];
-            DrawPolyline(outline, border, 2.0f, true);
+            DrawPolyline(outline, border, 1.8f, true);
         }
     }
 }

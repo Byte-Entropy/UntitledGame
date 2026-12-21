@@ -41,11 +41,11 @@ public partial class TitleMenu : Control
 
     private void BuildUi()
     {
-        var bg = new ColorRect { Color = new Color(0.06f, 0.08f, 0.08f, 1.0f) };
+        var bg = new ColorRect { Color = IndustrialTheme.GunmetalDark };
         bg.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(bg);
 
-        var accentBand = new ColorRect { Color = new Color(0.11f, 0.16f, 0.14f, 0.55f) };
+        var accentBand = new ColorRect { Color = new Color(IndustrialTheme.GunmetalBase, 0.72f) };
         accentBand.SetAnchorsPreset(LayoutPreset.TopWide);
         accentBand.OffsetBottom = 180;
         AddChild(accentBand);
@@ -54,29 +54,22 @@ public partial class TitleMenu : Control
         center.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(440, 0) };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        var panel = new CutCornerPanel
         {
-            BgColor = new Color(0.09f, 0.12f, 0.12f, 0.98f),
-            BorderColor = new Color(0.38f, 0.52f, 0.44f, 1.0f),
-            BorderWidthTop = 2,
-            BorderWidthBottom = 2,
-            BorderWidthLeft = 2,
-            BorderWidthRight = 2,
-            CornerRadiusTopLeft = 12,
-            CornerRadiusTopRight = 12,
-            CornerRadiusBottomLeft = 12,
-            CornerRadiusBottomRight = 12,
-            AntiAliasing = true,
-            ContentMarginTop = 28,
-            ContentMarginBottom = 28,
-            ContentMarginLeft = 28,
-            ContentMarginRight = 28
-        });
+            Chamfer = 14.0f,
+            FillColor = IndustrialTheme.GunmetalBase,
+            BorderColor = IndustrialTheme.Brass,
+            ShowRivets = true,
+            ShowBrushedLines = true,
+            ShowBrassHairline = true,
+            PaddingH = 30,
+            PaddingV = 26,
+            CustomMinimumSize = new Vector2(460, 0)
+        };
         center.AddChild(panel);
 
         var stack = new VBoxContainer();
-        panel.AddChild(stack);
+        panel.AddContent(stack);
 
         BuildMainPanel(stack);
         BuildSettingsPanel(stack);
@@ -85,41 +78,36 @@ public partial class TitleMenu : Control
     private void BuildMainPanel(VBoxContainer parent)
     {
         _mainPanel = new VBoxContainer();
-        _mainPanel.AddThemeConstantOverride("separation", 12);
+        _mainPanel.AddThemeConstantOverride("separation", 10);
         parent.AddChild(_mainPanel);
 
-        var title = new Label
-        {
-            Text = "CRAFTORY",
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        title.AddThemeFontSizeOverride("font_size", 32);
-        title.AddThemeColorOverride("font_color", new Color(0.76f, 0.96f, 0.82f));
+        var title = IndustrialTheme.CreateHeaderLabel("CRAFTORY", 34, IndustrialTheme.Brass);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
         _mainPanel.AddChild(title);
 
-        var subtitle = new Label
-        {
-            Text = "Industrial Chemistry & Spline Automation",
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        subtitle.AddThemeColorOverride("font_color", new Color(0.64f, 0.74f, 0.70f));
+        var subtitle = IndustrialTheme.CreateMonoLabel("INDUSTRIAL CHEMISTRY & SPLINE AUTOMATION", 11, IndustrialTheme.MutedText);
+        subtitle.HorizontalAlignment = HorizontalAlignment.Center;
         _mainPanel.AddChild(subtitle);
 
-        _mainPanel.AddChild(new HSeparator());
+        _mainPanel.AddChild(IndustrialTheme.CreateBrassRule(1.5f));
 
-        _continueBtn = new Button { Text = "Continue", CustomMinimumSize = new Vector2(0, 42) };
+        _continueBtn = new Button { Text = "CONTINUE", CustomMinimumSize = new Vector2(0, 42) };
+        IndustrialTheme.StyleIndustrialButton(_continueBtn, IndustrialTheme.SignalOk);
         _continueBtn.Pressed += () => LaunchGame(loadExisting: true);
         _mainPanel.AddChild(_continueBtn);
 
-        var newBtn = new Button { Text = "New Game", CustomMinimumSize = new Vector2(0, 42) };
+        var newBtn = new Button { Text = "NEW GAME", CustomMinimumSize = new Vector2(0, 42) };
+        IndustrialTheme.StyleIndustrialButton(newBtn, IndustrialTheme.Brass);
         newBtn.Pressed += () => LaunchGame(loadExisting: false);
         _mainPanel.AddChild(newBtn);
 
-        var settingsBtn = new Button { Text = "Settings", CustomMinimumSize = new Vector2(0, 38) };
+        var settingsBtn = new Button { Text = "SETTINGS", CustomMinimumSize = new Vector2(0, 38) };
+        IndustrialTheme.StyleIndustrialButton(settingsBtn);
         settingsBtn.Pressed += ShowSettings;
         _mainPanel.AddChild(settingsBtn);
 
-        var quitBtn = new Button { Text = "Quit", CustomMinimumSize = new Vector2(0, 38) };
+        var quitBtn = new Button { Text = "QUIT", CustomMinimumSize = new Vector2(0, 38) };
+        IndustrialTheme.StyleIndustrialButton(quitBtn, IndustrialTheme.SignalWarn);
         quitBtn.Pressed += () => GetTree().Quit();
         _mainPanel.AddChild(quitBtn);
     }
@@ -130,26 +118,30 @@ public partial class TitleMenu : Control
         _settingsPanel.AddThemeConstantOverride("separation", 10);
         parent.AddChild(_settingsPanel);
 
-        var hdr = new Label { Text = "SETTINGS", HorizontalAlignment = HorizontalAlignment.Center };
-        hdr.AddThemeColorOverride("font_color", new Color(0.76f, 0.96f, 0.82f));
+        var hdr = IndustrialTheme.CreateHeaderLabel("SYSTEM SETTINGS", 18, IndustrialTheme.Brass);
+        hdr.HorizontalAlignment = HorizontalAlignment.Center;
         _settingsPanel.AddChild(hdr);
+        _settingsPanel.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
 
         float curVol = Mathf.Clamp(Mathf.DbToLinear(AudioServer.GetBusVolumeDb(0)), 0.0f, 1.0f);
-        _volLabel = new Label { Text = $"Master Volume: {Mathf.RoundToInt(curVol * 100)}%" };
+        _volLabel = IndustrialTheme.CreateMonoLabel($"MASTER VOLUME: {Mathf.RoundToInt(curVol * 100)}%", 12, IndustrialTheme.SteelText);
         _settingsPanel.AddChild(_volLabel);
 
         var volSlider = new HSlider { MinValue = 0.0, MaxValue = 1.0, Step = 0.02, Value = curVol };
         volSlider.ValueChanged += v =>
         {
             float lin = (float)v;
-            _volLabel.Text = $"Master Volume: {Mathf.RoundToInt(lin * 100)}%";
+            _volLabel.Text = $"MASTER VOLUME: {Mathf.RoundToInt(lin * 100)}%";
             AudioServer.SetBusVolumeDb(0, lin <= 0.001f ? -80.0f : Mathf.LinearToDb(lin));
         };
         _settingsPanel.AddChild(volSlider);
 
         var aaRow = new HBoxContainer();
-        aaRow.AddChild(new Label { Text = "Antialiasing", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        Label aaLbl = IndustrialTheme.CreateHeaderLabel("ANTIALIASING", 13, IndustrialTheme.SteelText);
+        aaLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        aaRow.AddChild(aaLbl);
         var aaSelect = new OptionButton { CustomMinimumSize = new Vector2(145, 30) };
+        IndustrialTheme.StyleIndustrialButton(aaSelect);
         aaSelect.AddItem("Off", (int)AntiAliasingMode.Off);
         aaSelect.AddItem("MSAA 2x", (int)AntiAliasingMode.Msaa2x);
         aaSelect.AddItem("MSAA 4x", (int)AntiAliasingMode.Msaa4x);
@@ -179,7 +171,8 @@ public partial class TitleMenu : Control
         wheelCheck.Toggled += on => { GameSettings.BuildWheelToggleMode = on; };
         _settingsPanel.AddChild(wheelCheck);
 
-        var backBtn = new Button { Text = "Back", CustomMinimumSize = new Vector2(0, 36) };
+        var backBtn = new Button { Text = "BACK", CustomMinimumSize = new Vector2(0, 36) };
+        IndustrialTheme.StyleIndustrialButton(backBtn);
         backBtn.Pressed += ShowMain;
         _settingsPanel.AddChild(backBtn);
     }

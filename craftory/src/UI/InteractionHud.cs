@@ -17,8 +17,8 @@ public partial class InteractionHud : CanvasLayer
     private ColorRect _oceanFogOverlay = null!;
     private Label _oceanWarningLabel = null!;
     private Label _toastLabel = null!;
-    private ProgressBar _healthBar = null!;
-    private ProgressBar _staminaBar = null!;
+    private AnalogBarGauge _healthGauge = null!;
+    private AnalogBarGauge _staminaGauge = null!;
 
     private CenterContainer _bottomStripHost = null!;
     private CutCornerPanel _instrumentPlate = null!;
@@ -80,10 +80,8 @@ public partial class InteractionHud : CanvasLayer
 
         if (_player != null)
         {
-            _healthBar.MaxValue = _player.MaxHealth;
-            _healthBar.Value = _player.Health;
-            _staminaBar.MaxValue = _player.MaxStamina;
-            _staminaBar.Value = _player.Stamina;
+            _healthGauge.SetValue(_player.MaxHealth > 0.0f ? _player.Health / _player.MaxHealth : 0.0f, IndustrialTheme.SignalWarn);
+            _staminaGauge.SetValue(_player.MaxStamina > 0.0f ? _player.Stamina / _player.MaxStamina : 0.0f, IndustrialTheme.Brass);
 
             float fog = _player.OceanFogIntensity;
             _oceanFogOverlay.Visible = fog > 0.01f;
@@ -491,49 +489,99 @@ public partial class InteractionHud : CanvasLayer
 
     private void BuildVitalsBars(Control root)
     {
-        var box = new VBoxContainer
+        var plate = new CutCornerPanel
         {
-            Name = "VitalsBox",
+            Name = "VitalsPlate",
+            Chamfer = 7.0f,
+            FillColor = new Color(IndustrialTheme.GunmetalBase, 0.92f),
+            BorderColor = IndustrialTheme.AgedBrass,
+            ShowRivets = true,
+            ShowBrushedLines = false,
+            PaddingH = 10,
+            PaddingV = 6,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        box.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-        box.OffsetLeft = -115;
-        box.OffsetRight = 115;
-        box.OffsetTop = 14;
-        box.OffsetBottom = 52;
-        box.AddThemeConstantOverride("separation", 5);
-        root.AddChild(box);
+        plate.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        plate.OffsetLeft = -138;
+        plate.OffsetRight = 138;
+        plate.OffsetTop = 10;
+        plate.OffsetBottom = 52;
+        root.AddChild(plate);
 
-        _healthBar = CreateBar(new Color(0.72f, 0.22f, 0.20f), 14);
-        _staminaBar = CreateBar(new Color(0.74f, 0.62f, 0.22f), 10);
+        var box = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("separation", 4);
+        plate.AddContent(box);
 
-        box.AddChild(_healthBar);
-        box.AddChild(_staminaBar);
+        var hpRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        hpRow.AddThemeConstantOverride("separation", 6);
+        Label hpLbl = IndustrialTheme.CreateMonoLabel("HP", 11, IndustrialTheme.SignalWarn);
+        hpLbl.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _healthGauge = new AnalogBarGauge
+        {
+            Value01 = 1.0f,
+            FillColor = IndustrialTheme.SignalWarn,
+            Segments = 10,
+            CustomMinimumSize = new Vector2(220, 12),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        hpRow.AddChild(hpLbl);
+        hpRow.AddChild(_healthGauge);
+        box.AddChild(hpRow);
+
+        var stRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        stRow.AddThemeConstantOverride("separation", 6);
+        Label stLbl = IndustrialTheme.CreateMonoLabel("ST", 11, IndustrialTheme.Brass);
+        stLbl.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _staminaGauge = new AnalogBarGauge
+        {
+            Value01 = 1.0f,
+            FillColor = IndustrialTheme.Brass,
+            Segments = 10,
+            CustomMinimumSize = new Vector2(220, 9),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        stRow.AddChild(stLbl);
+        stRow.AddChild(_staminaGauge);
+        box.AddChild(stRow);
     }
 
     private void BuildHotbar(Control root)
     {
-        _slotNormalStyle = IndustrialTheme.CreateButtonStyle(new Color(IndustrialTheme.GunmetalBase, 0.88f), IndustrialTheme.AgedBrass, 1);
+        _slotNormalStyle = IndustrialTheme.CreateButtonStyle(IndustrialTheme.RecessedWell, IndustrialTheme.AgedBrass, 1);
         _slotActiveStyle = IndustrialTheme.CreateButtonStyle(IndustrialTheme.GunmetalRaised, IndustrialTheme.Brass, 2);
+
+        var plate = new CutCornerPanel
+        {
+            Name = "HotbarPlate",
+            Chamfer = 8.0f,
+            FillColor = new Color(IndustrialTheme.GunmetalBase, 0.92f),
+            BorderColor = IndustrialTheme.AgedBrass,
+            ShowRivets = true,
+            ShowBrushedLines = false,
+            PaddingH = 10,
+            PaddingV = 6,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        plate.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        plate.OffsetLeft = -194;
+        plate.OffsetRight = 194;
+        plate.OffsetTop = -74;
+        plate.OffsetBottom = -12;
+        root.AddChild(plate);
 
         var bar = new HBoxContainer
         {
             Name = "Hotbar",
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        bar.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        bar.OffsetLeft = -180;
-        bar.OffsetRight = 180;
-        bar.OffsetTop = -72;
-        bar.OffsetBottom = -16;
         bar.AddThemeConstantOverride("separation", 6);
-        root.AddChild(bar);
+        plate.AddContent(bar);
 
         for (int i = 0; i < _hotbarSlots.Length; i++)
         {
             var slot = new PanelContainer
             {
-                CustomMinimumSize = new Vector2(54, 54),
+                CustomMinimumSize = new Vector2(54, 48),
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             slot.AddThemeStyleboxOverride("panel", _slotNormalStyle);
@@ -549,33 +597,5 @@ public partial class InteractionHud : CanvasLayer
             _hotbarSlots[i] = slot;
             _hotbarIcons[i] = icon;
         }
-    }
-
-    private static ProgressBar CreateBar(Color fillColor, float height)
-    {
-        var bar = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 100,
-            Value = 100,
-            ShowPercentage = false,
-            CustomMinimumSize = new Vector2(230, height),
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-
-        var bg = new StyleBoxFlat
-        {
-            BgColor = IndustrialTheme.RecessedWell,
-            BorderColor = IndustrialTheme.AgedBrass,
-            BorderWidthTop = 1,
-            BorderWidthBottom = 1,
-            BorderWidthLeft = 1,
-            BorderWidthRight = 1
-        };
-        var fill = new StyleBoxFlat { BgColor = fillColor };
-
-        bar.AddThemeStyleboxOverride("background", bg);
-        bar.AddThemeStyleboxOverride("fill", fill);
-        return bar;
     }
 }

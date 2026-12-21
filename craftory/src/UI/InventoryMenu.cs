@@ -160,10 +160,11 @@ public partial class InventoryMenu : CanvasLayer
 
         var btn = new Button
         {
-            Text = $"Craft {yieldCount}x {label}  ({reqText})",
+            Text = $"CRAFT {yieldCount}x {label.ToUpperInvariant()}  ({reqText})",
             Disabled = !canCraft,
             CustomMinimumSize = new Vector2(0, 30)
         };
+        IndustrialTheme.StyleIndustrialButton(btn, canCraft ? IndustrialTheme.Brass : IndustrialTheme.AgedBrass);
         btn.Pressed += () =>
         {
             for (int i = 0; i < inputs.Length; i++)
@@ -214,34 +215,23 @@ public partial class InventoryMenu : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
 
-        var panel = new PanelContainer
+        var panel = new CutCornerPanel
         {
-            CustomMinimumSize = new Vector2(780, 480)
+            Chamfer = 12.0f,
+            FillColor = IndustrialTheme.GunmetalBase,
+            BorderColor = IndustrialTheme.Brass,
+            ShowRivets = true,
+            ShowBrushedLines = true,
+            ShowBrassHairline = true,
+            PaddingH = 20,
+            PaddingV = 18,
+            CustomMinimumSize = new Vector2(800, 490)
         };
-        var style = new StyleBoxFlat
-        {
-            BgColor = new Color(0.09f, 0.11f, 0.11f, 0.96f),
-            BorderColor = new Color(0.36f, 0.44f, 0.40f, 0.95f),
-            BorderWidthTop = 2,
-            BorderWidthBottom = 2,
-            BorderWidthLeft = 2,
-            BorderWidthRight = 2,
-            CornerRadiusTopLeft = 10,
-            CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10,
-            CornerRadiusBottomRight = 10,
-            AntiAliasing = true,
-            ContentMarginTop = 18,
-            ContentMarginBottom = 18,
-            ContentMarginLeft = 18,
-            ContentMarginRight = 18
-        };
-        panel.AddThemeStyleboxOverride("panel", style);
         center.AddChild(panel);
 
         var hbox = new HBoxContainer();
         hbox.AddThemeConstantOverride("separation", 20);
-        panel.AddChild(hbox);
+        panel.AddContent(hbox);
 
         BuildCharacterPreviewColumn(hbox);
         BuildInventoryColumn(hbox);
@@ -340,7 +330,8 @@ public partial class InventoryMenu : CanvasLayer
         _inventoryList.AddThemeConstantOverride("separation", 5);
         col.AddChild(_inventoryList);
 
-        var closeBtn = new Button { Text = "Close [Tab / Esc]", CustomMinimumSize = new Vector2(0, 32) };
+        var closeBtn = new Button { Text = "CLOSE [TAB / ESC]", CustomMinimumSize = new Vector2(0, 32) };
+        IndustrialTheme.StyleIndustrialButton(closeBtn);
         closeBtn.Pressed += () => SetOpen(false);
         col.AddChild(closeBtn);
     }

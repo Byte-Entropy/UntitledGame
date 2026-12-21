@@ -13,17 +13,33 @@ public partial class EncyclopediaMenu : CanvasLayer
     private readonly List<Button> _tabButtons = new();
     private readonly Dictionary<string, ImageTexture?> _svgCache = new();
     private bool _isOpen;
-    private int _activeTab;
 
     private static readonly (string tab, string title)[] Chapters =
     {
-        ("Era 0 · Steam", "ERA 0 — STEAM & MANUAL FOUNDATION (PLAINS)"),
-        ("Era 1 · Electrical", "ERA 1 — PRIMITIVE ELECTRICAL (ALPINE MOUNTAINS)"),
-        ("Era 2 · Chlor-Alkali", "ERA 2 — CHLOR-ALKALI & KROLL REFINING (SALT FLATS)"),
-        ("Era 3 · SMD & Lasers", "ERA 3 — HIGH-DENSITY SMD & PHOTONICS (VOLCANIC)"),
-        ("Era 4 · Portals", "ERA 4 — SPATIAL LOGISTICS & PORTALS (ENDGAME)"),
-        ("Power", "POWER GRID, PYLONS & OPTICAL LASER RELAYS"),
-        ("Suit & Biomes", "BIOME MINERALS & SUIT TRAVERSAL UPGRADES")
+        ("ERA 0 · STEAM", "ERA 0 — STEAM & MANUAL FOUNDATION (PLAINS)"),
+        ("ERA 1 · ELECTRICAL", "ERA 1 — PRIMITIVE ELECTRICAL (ALPINE MOUNTAINS)"),
+        ("ERA 2 · CHLOR-ALKALI", "ERA 2 — CHLOR-ALKALI & KROLL REFINING (SALT FLATS)"),
+        ("ERA 3 · SMD & LASERS", "ERA 3 — HIGH-DENSITY SMD & PHOTONICS (VOLCANIC)"),
+        ("ERA 4 · PORTALS", "ERA 4 — SPATIAL LOGISTICS & PORTALS (ENDGAME)"),
+        ("POWER", "POWER GRID, PYLONS & OPTICAL LASER RELAYS"),
+        ("MINERALS & SUIT", "MINERAL SCHEMATICS & SUIT TRAVERSAL UPGRADES")
+    };
+
+    private static readonly (ItemId ore, string sym, string biome)[] MineralSchematics =
+    {
+        (ItemId.Ilmenite, "Ti", "Plains · Era 0"),
+        (ItemId.Silicon, "Si", "Plains · Era 0"),
+        (ItemId.Coal, "C", "Plains · Era 0"),
+        (ItemId.Copper, "Cu", "Mountains · Era 1"),
+        (ItemId.Sphalerite, "Zn", "Mountains · Era 1"),
+        (ItemId.Galena, "Pb", "Mountains · Era 1"),
+        (ItemId.Molybdenite, "Mo", "Mountains · Era 1"),
+        (ItemId.Halite, "NaCl", "Salt Flats · Era 2"),
+        (ItemId.Lithium, "Li", "Salt Flats · Era 2"),
+        (ItemId.Trona, "NaCO", "Salt Flats · Era 2"),
+        (ItemId.Cobalt, "Co", "Volcanic · Era 3"),
+        (ItemId.Cassiterite, "Sn", "Volcanic · Era 3"),
+        (ItemId.Tantalite, "Ta", "Volcanic · Era 3")
     };
 
     public bool IsOpen => _isOpen;
@@ -59,12 +75,12 @@ public partial class EncyclopediaMenu : CanvasLayer
     private void SelectChapter(int index)
     {
         if (index < 0 || index >= Chapters.Length) return;
-        _activeTab = index;
         _chapterTitle.Text = Chapters[index].title;
 
         for (int i = 0; i < _tabButtons.Count; i++)
         {
-            _tabButtons[i].Modulate = i == index ? new Color(0.75f, 1.0f, 0.80f) : Colors.White;
+            IndustrialTheme.StyleIndustrialButton(_tabButtons[i], i == index ? IndustrialTheme.Brass : IndustrialTheme.AgedBrass);
+            _tabButtons[i].AddThemeColorOverride("font_color", i == index ? IndustrialTheme.Brass : IndustrialTheme.SteelText);
         }
 
         foreach (Node child in _contentList.GetChildren())
@@ -88,29 +104,50 @@ public partial class EncyclopediaMenu : CanvasLayer
             AddSvgTexture("power_chain", SvgFlowchartBuilder.BuildPowerChainSvgTexture);
             AddInfoCard(
                 "STEAM & PROXIMITY PYLONS (ERA 0–2)",
-                "• Water Boiler: Place on shoreline, stoke with Coal, pipe Steam directly to Steam Miners or Steam Turbines.\n" +
-                "• Steam Turbine: Converts piped Steam into +40 MW of grid power.\n" +
-                "• Power Pylon: Automatically links machines within 35m and neighboring pylons within 45m (no manual wire dragging).");
+                "• WATER PUMP: Place on/within 5m of water. Manual crank [F] or pipe Steam for +14m lift.\n" +
+                "• WATER TOWER: 1000 L gravity reservoir (+12m lift) feeding Boilers.\n" +
+                "• WATER BOILER: Takes Coal (BeltIn) + Fresh Water (PipeIn), outputs Steam at Chimney (PipeOut).\n" +
+                "• STEAM TURBINE: +40 MW from chimney Steam. POWER PYLON: 35m machine / 45m pylon auto-grid.");
             AddInfoCard(
                 "OPTICAL LASER RELAYS & PORTAL GATES (ERA 3–4)",
-                "• Optical Laser Relay: Transmits high MW across 250m+ ravines and the Rite-of-Passage Ridge.\n" +
-                "• Spatial Portal Gate: Draws 50 MW; paired gates instantaneously teleport belt items between distant biomes.");
+                "• OPTICAL LASER RELAY: Transmits high MW across 250m+ ravines and ridges.\n" +
+                "• SPATIAL PORTAL GATE: Draws 50 MW; paired gates teleport belt items instantaneously.");
         }
         else
         {
-            AddInfoCard(
-                "RADIAL BIOMES & MINERALS",
-                "• Spawn Basin (Plains, r < 175m): Ilmenite (Ti), Quartz Sand (Si), Coal, Fresh Water.\n" +
-                "• Alpine Mountains: Copper, Sphalerite (Zn), Galena (Pb), Molybdenite (Mo).\n" +
-                "• Salt Flats: Halite (Salt), Lithium, Trona (Soda Ash), direct Brine pools.\n" +
-                "• Volcanic Crags: Cobalt, Cassiterite (Tin), Tantalite (Tantalum).");
+            var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            grid.AddThemeConstantOverride("h_separation", 8);
+            grid.AddThemeConstantOverride("v_separation", 8);
+            _contentList.AddChild(grid);
+
+            for (int i = 0; i < MineralSchematics.Length; i++)
+            {
+                var (ore, sym, biome) = MineralSchematics[i];
+                string key = $"min_{ore}";
+                if (!_svgCache.TryGetValue(key, out ImageTexture? tex))
+                {
+                    tex = SvgFlowchartBuilder.BuildMineralCardSvgTexture(ore, sym, biome);
+                    _svgCache[key] = tex;
+                }
+                if (tex != null)
+                {
+                    grid.AddChild(new TextureRect
+                    {
+                        Texture = tex,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
+                        SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+                    });
+                }
+            }
+
             AddInfoCard(
                 "SUIT & TRAVERSAL UPGRADES (ERA 0 → 4)",
-                "• Era 0: Double Jump, Slide/Roll, Steam Vent Boosters.\n" +
-                "• Era 1: Wall-Running (Mo-Lube + Brass) & Copper-Wire Grapple Hook.\n" +
-                "• Era 2: Titanium Mag-Boots (vertical metal wall-run + zero-friction belt surfing).\n" +
-                "• Era 3: Optical Prism Suit (zip-line along active power lasers + Refraction Blink).\n" +
-                "• Era 4: Personal Rift Gun (momentum-preserving paired portals).");
+                "• ERA 0: Double Jump, Slide/Roll, Steam Vent Boosters.\n" +
+                "• ERA 1: Wall-Running (Mo-Lube + Brass) & Copper-Wire Grapple Hook.\n" +
+                "• ERA 2: Titanium Mag-Boots (vertical metal wall-run + zero-friction belt surfing).\n" +
+                "• ERA 3: Optical Prism Suit (zip-line along active power lasers + Refraction Blink).\n" +
+                "• ERA 4: Personal Rift Gun (momentum-preserving paired portals).");
         }
     }
 
@@ -121,58 +158,43 @@ public partial class EncyclopediaMenu : CanvasLayer
             tex = builder();
             _svgCache[key] = tex;
         }
-
         if (tex == null) return;
 
-        var rect = new TextureRect
+        _contentList.AddChild(new TextureRect
         {
             Texture = tex,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-        };
-        _contentList.AddChild(rect);
+        });
     }
 
     private void AddInfoCard(string heading, string body)
     {
-        var panel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        var well = new CutCornerPanel
         {
-            BgColor = new Color(0.08f, 0.10f, 0.10f, 0.94f),
-            BorderColor = new Color(0.28f, 0.36f, 0.32f, 1.0f),
-            BorderWidthTop = 1,
-            BorderWidthBottom = 1,
-            BorderWidthLeft = 1,
-            BorderWidthRight = 1,
-            CornerRadiusTopLeft = 8,
-            CornerRadiusTopRight = 8,
-            CornerRadiusBottomLeft = 8,
-            CornerRadiusBottomRight = 8,
-            AntiAliasing = true,
-            ContentMarginTop = 12,
-            ContentMarginBottom = 12,
-            ContentMarginLeft = 14,
-            ContentMarginRight = 14
-        });
+            Chamfer = 6.0f,
+            FillColor = IndustrialTheme.RecessedWell,
+            BorderColor = IndustrialTheme.AgedBrass,
+            IsRecessed = true,
+            ShowRivets = false,
+            ShowBrushedLines = false,
+            PaddingH = 12,
+            PaddingV = 10,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
 
         var vb = new VBoxContainer();
         vb.AddThemeConstantOverride("separation", 6);
-        panel.AddChild(vb);
+        well.AddContent(vb);
 
-        var h = new Label { Text = heading };
-        h.AddThemeColorOverride("font_color", new Color(0.76f, 0.95f, 0.80f));
-        vb.AddChild(h);
+        vb.AddChild(IndustrialTheme.CreateHeaderLabel(heading, 13, IndustrialTheme.Brass));
 
-        var b = new Label
-        {
-            Text = body,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        b.AddThemeColorOverride("font_color", new Color(0.84f, 0.89f, 0.86f));
+        var b = IndustrialTheme.CreateMonoLabel(body, 11, IndustrialTheme.SteelText);
+        b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         vb.AddChild(b);
 
-        _contentList.AddChild(panel);
+        _contentList.AddChild(well);
     }
 
     private void BuildUi()
@@ -189,70 +211,57 @@ public partial class EncyclopediaMenu : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
 
-        var book = new PanelContainer { CustomMinimumSize = new Vector2(860, 540) };
-        book.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        var book = new CutCornerPanel
         {
-            BgColor = new Color(0.09f, 0.11f, 0.11f, 0.96f),
-            BorderColor = new Color(0.38f, 0.46f, 0.40f, 1.0f),
-            BorderWidthTop = 2,
-            BorderWidthBottom = 2,
-            BorderWidthLeft = 2,
-            BorderWidthRight = 2,
-            CornerRadiusTopLeft = 10,
-            CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10,
-            CornerRadiusBottomRight = 10,
-            AntiAliasing = true,
-            ContentMarginTop = 18,
-            ContentMarginBottom = 18,
-            ContentMarginLeft = 18,
-            ContentMarginRight = 18
-        });
+            Chamfer = 12.0f,
+            FillColor = IndustrialTheme.GunmetalBase,
+            BorderColor = IndustrialTheme.Brass,
+            ShowRivets = true,
+            ShowBrushedLines = true,
+            ShowBrassHairline = true,
+            PaddingH = 20,
+            PaddingV = 18,
+            CustomMinimumSize = new Vector2(880, 560)
+        };
         center.AddChild(book);
 
         var hbox = new HBoxContainer();
         hbox.AddThemeConstantOverride("separation", 18);
-        book.AddChild(hbox);
+        book.AddContent(hbox);
 
-        var leftCol = new VBoxContainer { CustomMinimumSize = new Vector2(195, 0) };
-        leftCol.AddThemeConstantOverride("separation", 7);
+        var leftCol = new VBoxContainer { CustomMinimumSize = new Vector2(200, 0) };
+        leftCol.AddThemeConstantOverride("separation", 6);
         hbox.AddChild(leftCol);
 
-        leftCol.AddChild(new Label
-        {
-            Text = "FIELD GUIDE [H]",
-            HorizontalAlignment = HorizontalAlignment.Center
-        });
+        var hdr = IndustrialTheme.CreateHeaderLabel("FIELD GUIDE [H]", 16, IndustrialTheme.Brass);
+        hdr.HorizontalAlignment = HorizontalAlignment.Center;
+        leftCol.AddChild(hdr);
+        leftCol.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
 
         _tabButtons.Clear();
         for (int i = 0; i < Chapters.Length; i++)
         {
             int captured = i;
-            var btn = new Button
-            {
-                Text = Chapters[i].tab,
-                CustomMinimumSize = new Vector2(0, 36)
-            };
+            var btn = new Button { Text = Chapters[i].tab, CustomMinimumSize = new Vector2(0, 34) };
+            IndustrialTheme.StyleIndustrialButton(btn);
             btn.Pressed += () => SelectChapter(captured);
             leftCol.AddChild(btn);
             _tabButtons.Add(btn);
         }
 
-        var closeBtn = new Button
-        {
-            Text = "Close [H]",
-            CustomMinimumSize = new Vector2(0, 34)
-        };
+        leftCol.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
+        var closeBtn = new Button { Text = "CLOSE [H / ESC]", CustomMinimumSize = new Vector2(0, 34) };
+        IndustrialTheme.StyleIndustrialButton(closeBtn, IndustrialTheme.AgedBrass);
         closeBtn.Pressed += () => SetOpen(false);
         leftCol.AddChild(closeBtn);
 
         var rightCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        rightCol.AddThemeConstantOverride("separation", 10);
+        rightCol.AddThemeConstantOverride("separation", 8);
         hbox.AddChild(rightCol);
 
-        _chapterTitle = new Label { Text = "" };
-        _chapterTitle.AddThemeColorOverride("font_color", new Color(0.76f, 0.96f, 0.78f));
+        _chapterTitle = IndustrialTheme.CreateHeaderLabel("", 16, IndustrialTheme.SteelText);
         rightCol.AddChild(_chapterTitle);
+        rightCol.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
 
         var scroll = new ScrollContainer
         {
@@ -261,11 +270,8 @@ public partial class EncyclopediaMenu : CanvasLayer
         };
         rightCol.AddChild(scroll);
 
-        _contentList = new VBoxContainer
-        {
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-        };
-        _contentList.AddThemeConstantOverride("separation", 10);
+        _contentList = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _contentList.AddThemeConstantOverride("separation", 8);
         scroll.AddChild(_contentList);
     }
 }

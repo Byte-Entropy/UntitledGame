@@ -145,35 +145,23 @@ public partial class PauseMenu : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
 
-        var panelBox = new PanelContainer
+        var panelBox = new CutCornerPanel
         {
             Name = "MenuBox",
-            CustomMinimumSize = new Vector2(400, 0)
+            Chamfer = 12.0f,
+            FillColor = IndustrialTheme.GunmetalBase,
+            BorderColor = IndustrialTheme.Brass,
+            ShowRivets = true,
+            ShowBrushedLines = true,
+            ShowBrassHairline = true,
+            PaddingH = 24,
+            PaddingV = 22,
+            CustomMinimumSize = new Vector2(440, 0)
         };
-        var panelStyle = new StyleBoxFlat
-        {
-            BgColor = new Color(0.09f, 0.11f, 0.11f, 0.96f),
-            BorderColor = new Color(0.36f, 0.44f, 0.40f, 1.0f),
-            BorderWidthTop = 2,
-            BorderWidthBottom = 2,
-            BorderWidthLeft = 2,
-            BorderWidthRight = 2,
-            CornerRadiusTopLeft = 10,
-            CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10,
-            CornerRadiusBottomRight = 10,
-            AntiAliasing = true,
-            AntiAliasingSize = 1.5f,
-            ContentMarginTop = 22,
-            ContentMarginBottom = 22,
-            ContentMarginLeft = 24,
-            ContentMarginRight = 24
-        };
-        panelBox.AddThemeStyleboxOverride("panel", panelStyle);
         center.AddChild(panelBox);
 
         var stack = new VBoxContainer { Name = "PanelStack" };
-        panelBox.AddChild(stack);
+        panelBox.AddContent(stack);
 
         BuildMainPanel(stack);
         BuildSoundPanel(stack);
@@ -469,19 +457,19 @@ public partial class PauseMenu : CanvasLayer
 
     private static Label CreateHeader(string title)
     {
-        return new Label
-        {
-            Text = title,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
+        Label lbl = IndustrialTheme.CreateHeaderLabel(title, 18, IndustrialTheme.Brass);
+        lbl.HorizontalAlignment = HorizontalAlignment.Center;
+        return lbl;
     }
 
     private static Button CreateButton(string text)
     {
-        return new Button
+        var btn = new Button
         {
-            Text = text,
+            Text = text.ToUpperInvariant(),
             CustomMinimumSize = new Vector2(0, 36)
         };
+        IndustrialTheme.StyleIndustrialButton(btn);
+        return btn;
     }
 }

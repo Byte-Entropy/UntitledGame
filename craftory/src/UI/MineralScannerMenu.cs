@@ -71,35 +71,28 @@ public partial class MineralScannerMenu : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
 
-        var panel = new PanelContainer
+        var panel = new CutCornerPanel
         {
-            CustomMinimumSize = new Vector2(680, 0)
+            Chamfer = 12.0f,
+            FillColor = IndustrialTheme.GunmetalBase,
+            BorderColor = IndustrialTheme.Brass,
+            ShowRivets = true,
+            ShowBrushedLines = true,
+            ShowBrassHairline = true,
+            PaddingH = 22,
+            PaddingV = 18,
+            CustomMinimumSize = new Vector2(720, 0)
         };
-        var style = new StyleBoxFlat
-        {
-            BgColor = new Color(0.10f, 0.12f, 0.11f, 0.95f),
-            BorderColor = new Color(0.24f, 0.65f, 0.34f, 0.95f),
-            BorderWidthTop = 2,
-            BorderWidthBottom = 2,
-            BorderWidthLeft = 2,
-            BorderWidthRight = 2,
-            ContentMarginTop = 20,
-            ContentMarginBottom = 20,
-            ContentMarginLeft = 20,
-            ContentMarginRight = 20
-        };
-        panel.AddThemeStyleboxOverride("panel", style);
         center.AddChild(panel);
 
         var mainVbox = new VBoxContainer();
-        mainVbox.AddThemeConstantOverride("separation", 14);
-        panel.AddChild(mainVbox);
+        mainVbox.AddThemeConstantOverride("separation", 12);
+        panel.AddContent(mainVbox);
 
-        mainVbox.AddChild(new Label
-        {
-            Text = "MINERAL SCANNER [V]",
-            HorizontalAlignment = HorizontalAlignment.Center
-        });
+        var hdr = IndustrialTheme.CreateHeaderLabel("MINERAL SCANNER [V]", 18, IndustrialTheme.Brass);
+        hdr.HorizontalAlignment = HorizontalAlignment.Center;
+        mainVbox.AddChild(hdr);
+        mainVbox.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
 
         var columns = new HBoxContainer();
         columns.AddThemeConstantOverride("separation", 12);
@@ -107,10 +100,10 @@ public partial class MineralScannerMenu : CanvasLayer
 
         (string title, TerrainBiome biome)[] groups =
         {
-            ("Plains", TerrainBiome.Plains),
-            ("Mountains", TerrainBiome.Mountains),
-            ("Salt Flats", TerrainBiome.SaltFlats),
-            ("Volcanic", TerrainBiome.Volcanic)
+            ("PLAINS", TerrainBiome.Plains),
+            ("MOUNTAINS", TerrainBiome.Mountains),
+            ("SALT FLATS", TerrainBiome.SaltFlats),
+            ("VOLCANIC", TerrainBiome.Volcanic)
         };
 
         foreach (var (title, biome) in groups)
@@ -122,30 +115,31 @@ public partial class MineralScannerMenu : CanvasLayer
             col.AddThemeConstantOverride("separation", 6);
             columns.AddChild(col);
 
-            col.AddChild(new Label
-            {
-                Text = title,
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
+            var colHdr = IndustrialTheme.CreateHeaderLabel(title, 13, IndustrialTheme.MutedText);
+            colHdr.HorizontalAlignment = HorizontalAlignment.Center;
+            col.AddChild(colHdr);
 
             foreach (OreType ore in MineralDeposit.GetBiomeMinerals(biome))
             {
                 OreType captured = ore;
                 var btn = new Button
                 {
-                    Text = MineralDeposit.GetDisplayName(captured),
+                    Text = MineralDeposit.GetDisplayName(captured).ToUpperInvariant(),
                     CustomMinimumSize = new Vector2(0, 34)
                 };
+                IndustrialTheme.StyleIndustrialButton(btn);
                 btn.Pressed += () => SelectMineral(captured);
                 col.AddChild(btn);
             }
         }
 
+        mainVbox.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
         var clearBtn = new Button
         {
-            Text = "Clear Scanner Highlight",
+            Text = "CLEAR SCANNER HIGHLIGHT",
             CustomMinimumSize = new Vector2(0, 34)
         };
+        IndustrialTheme.StyleIndustrialButton(clearBtn, IndustrialTheme.SignalWarn);
         clearBtn.Pressed += () => SelectMineral(OreType.None);
         mainVbox.AddChild(clearBtn);
     }

@@ -13,9 +13,9 @@ public static class SvgFlowchartBuilder
         var sb = new StringBuilder(2048);
 
         sb.Append($"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>");
-        sb.Append($"<rect x='1' y='1' width='{w - 2}' height='{h - 2}' rx='8' fill='#141918' stroke='#35423d' stroke-width='1.5'/>");
+        sb.Append($"<polygon points='8,1 {w - 8},1 {w - 1},8 {w - 1},{h - 8} {w - 8},{h - 1} 8,{h - 1} 1,{h - 8} 1,8' fill='#121618' stroke='#8c6820' stroke-width='1.5'/>");
 
-        sb.Append($"<text x='14' y='18' font-family='sans-serif' font-size='11' font-weight='bold' fill='#b9d8be'>ERA {recipe.Era} · {Escape(recipe.Title)}</text>");
+        sb.Append($"<text x='14' y='18' font-family='sans-serif' font-size='11' font-weight='bold' fill='#c89b3c'>ERA {recipe.Era} · {Escape(recipe.Title.ToUpperInvariant())}</text>");
         if (recipe.PowerMw < -0.01f)
         {
             sb.Append($"<text x='{w - 14}' y='18' text-anchor='end' font-family='sans-serif' font-size='11' font-weight='bold' fill='#64e888'>+{-recipe.PowerMw:F0} MW</text>");
@@ -77,8 +77,8 @@ public static class SvgFlowchartBuilder
         var sb = new StringBuilder(2048);
 
         sb.Append($"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>");
-        sb.Append($"<rect x='1' y='1' width='{w - 2}' height='{h - 2}' rx='8' fill='#141918' stroke='#4d3c6b' stroke-width='1.5'/>");
-        sb.Append("<text x='14' y='19' font-family='sans-serif' font-size='11' font-weight='bold' fill='#cba8ff'>POWER DISTRIBUTION PIPELINE (STEAM → PYLONS → OPTICAL LASER RELAYS)</text>");
+        sb.Append($"<polygon points='8,1 {w - 8},1 {w - 1},8 {w - 1},{h - 8} {w - 8},{h - 1} 8,{h - 1} 1,{h - 8} 1,8' fill='#121618' stroke='#c89b3c' stroke-width='1.5'/>");
+        sb.Append("<text x='14' y='19' font-family='sans-serif' font-size='11' font-weight='bold' fill='#c89b3c'>POWER DISTRIBUTION PIPELINE (STEAM → PYLONS → OPTICAL LASER RELAYS)</text>");
 
         AppendMachineThumbnail(sb, MachineKind.WaterBoiler, 16, 32, 82, 58);
         sb.Append("<text x='57' y='105' text-anchor='middle' font-family='sans-serif' font-size='9.5' font-weight='bold' fill='#d6e6dc'>Water Boiler</text>");
@@ -128,6 +128,29 @@ public static class SvgFlowchartBuilder
         AppendPowerArrow(sb, 434, 17, 480, 17);
         sb.Append("<text x='488' y='21' font-family='sans-serif' font-size='10' fill='#c69cff'>Power (MW)</text>");
 
+        sb.Append("</svg>");
+        return RenderSvg(sb.ToString());
+    }
+
+    public static ImageTexture? BuildMineralCardSvgTexture(ItemId ore, string symbol, string biomeTag)
+    {
+        const int w = 274;
+        const int h = 54;
+        string hex = ItemHex(ore);
+        string name = Escape(ItemCatalog.GetDisplayName(ore).ToUpperInvariant());
+        var sb = new StringBuilder(1024);
+
+        sb.Append($"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>");
+        sb.Append($"<polygon points='6,1 {w - 6},1 {w - 1},6 {w - 1},{h - 6} {w - 6},{h - 1} 6,{h - 1} 1,{h - 6} 1,6' fill='#121618' stroke='#8c6820' stroke-width='1.4'/>");
+
+        sb.Append($"<polygon points='12,38 22,14 34,20 42,38' fill='{hex}' stroke='#d4d8d4' stroke-width='1.2'/>");
+        sb.Append($"<polygon points='22,14 28,38 38,38 34,20' fill='#0d1012' opacity='0.28'/>");
+
+        sb.Append($"<rect x='48' y='10' width='40' height='34' fill='#1e2326' stroke='#c89b3c' stroke-width='1.3'/>");
+        sb.Append($"<text x='68' y='32' text-anchor='middle' font-family='monospace' font-size='13' font-weight='bold' fill='#c89b3c'>{Escape(symbol)}</text>");
+
+        sb.Append($"<text x='98' y='24' font-family='sans-serif' font-size='11.5' font-weight='bold' fill='#d4d8d4'>{name}</text>");
+        sb.Append($"<text x='98' y='41' font-family='monospace' font-size='10' fill='#7f8a8c'>{Escape(biomeTag.ToUpperInvariant())}</text>");
         sb.Append("</svg>");
         return RenderSvg(sb.ToString());
     }

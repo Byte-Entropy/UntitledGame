@@ -3,7 +3,8 @@
 Read these files before searching the codebase so edits stay fast, accurate, and low-token:
 
 1. **`DIRECTIVES.md`** — Non-negotiable coding style, build verification, Godot 4.7.2 / C# rules, and architecture invariants.
-2. **`PROJECT_MAP.md`** — Exact file-by-file map of `craftory/src/`, `shaders/`, `scenes/Main.tscn`, global shader uniforms, and port conventions.
+2. **`DESIGN_DIRECTIVES.md`** — Strict Late-90s / Cold War Industrial Hardware UI palette, chamfered plate rules, typography, and `IndustrialTheme` primitives.
+3. **`PROJECT_MAP.md`** — Exact file-by-file map of `craftory/src/`, `shaders/`, `scenes/Main.tscn`, global shader uniforms, and port conventions.
 3. **`skills/`** — Focused, step-by-step modification checklists:
    - `skills/add-structure-or-machine.md` — Adding or modifying machines, power structures, routing blocks, and prefabs.
    - `skills/add-item-or-recipe.md` — Adding ores, processed items, fluids, chemical reactions, and SVG Field Guide entries.

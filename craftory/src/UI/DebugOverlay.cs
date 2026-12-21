@@ -14,7 +14,7 @@ public partial class DebugOverlay : CanvasLayer
     private PlayerController? _player;
     private SimulationRunner? _simRunner;
     private WorldTerrainView? _terrain;
-    private PanelContainer _panel = null!;
+    private CutCornerPanel _panel = null!;
     private Label _label = null!;
     private bool _visible;
 
@@ -79,34 +79,23 @@ public partial class DebugOverlay : CanvasLayer
 
     private void BuildUi()
     {
-        _panel = new PanelContainer
+        _panel = new CutCornerPanel
         {
             Name = "DebugPanel",
-            Position = new Vector2(12, 12)
+            Position = new Vector2(12, 12),
+            Chamfer = 7.0f,
+            FillColor = new Color(IndustrialTheme.RecessedWell, 0.88f),
+            BorderColor = IndustrialTheme.AgedBrass,
+            IsRecessed = true,
+            ShowRivets = false,
+            ShowBrushedLines = false,
+            PaddingH = 12,
+            PaddingV = 8
         };
-
-        var style = new StyleBoxFlat
-        {
-            BgColor = new Color(0.05f, 0.07f, 0.06f, 0.72f),
-            BorderColor = new Color(0.32f, 0.42f, 0.34f, 0.9f),
-            BorderWidthTop = 1,
-            BorderWidthBottom = 1,
-            BorderWidthLeft = 1,
-            BorderWidthRight = 1,
-            ContentMarginTop = 8,
-            ContentMarginBottom = 8,
-            ContentMarginLeft = 10,
-            ContentMarginRight = 10
-        };
-        _panel.AddThemeStyleboxOverride("panel", style);
         AddChild(_panel);
 
-        _label = new Label
-        {
-            Name = "DebugLabel",
-            Text = ""
-        };
-        _label.AddThemeColorOverride("font_color", new Color(0.84f, 0.95f, 0.84f));
-        _panel.AddChild(_label);
+        _label = IndustrialTheme.CreateMonoLabel("", 12, IndustrialTheme.SteelText);
+        _label.Name = "DebugLabel";
+        _panel.AddContent(_label);
     }
 }

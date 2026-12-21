@@ -152,57 +152,51 @@ public partial class ProgressionHubMenu : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(520, 0) };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        var panel = new CutCornerPanel
         {
-            BgColor = new Color(0.09f, 0.11f, 0.11f, 0.96f),
-            BorderColor = new Color(0.38f, 0.50f, 0.44f, 1.0f),
-            BorderWidthTop = 2,
-            BorderWidthBottom = 2,
-            BorderWidthLeft = 2,
-            BorderWidthRight = 2,
-            CornerRadiusTopLeft = 10,
-            CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10,
-            CornerRadiusBottomRight = 10,
-            AntiAliasing = true,
-            ContentMarginTop = 22,
-            ContentMarginBottom = 22,
-            ContentMarginLeft = 24,
-            ContentMarginRight = 24
-        });
+            Chamfer = 12.0f,
+            FillColor = IndustrialTheme.GunmetalBase,
+            BorderColor = IndustrialTheme.Brass,
+            ShowRivets = true,
+            ShowBrushedLines = true,
+            ShowBrassHairline = true,
+            PaddingH = 24,
+            PaddingV = 20,
+            CustomMinimumSize = new Vector2(540, 0)
+        };
         center.AddChild(panel);
 
         var vb = new VBoxContainer();
         vb.AddThemeConstantOverride("separation", 10);
-        panel.AddChild(vb);
+        panel.AddContent(vb);
 
-        var hdr = new Label { Text = "ERA MILESTONE HUB [M]", HorizontalAlignment = HorizontalAlignment.Center };
-        hdr.AddThemeColorOverride("font_color", new Color(0.76f, 0.96f, 0.80f));
+        var hdr = IndustrialTheme.CreateHeaderLabel("ERA MILESTONE HUB [M]", 18, IndustrialTheme.Brass);
+        hdr.HorizontalAlignment = HorizontalAlignment.Center;
         vb.AddChild(hdr);
 
-        _eraLabel = new Label { Text = "CURRENT ERA: ERA 0", HorizontalAlignment = HorizontalAlignment.Center };
+        _eraLabel = IndustrialTheme.CreateMonoLabel("CURRENT ERA: ERA 0", 13, IndustrialTheme.SteelText);
+        _eraLabel.HorizontalAlignment = HorizontalAlignment.Center;
         vb.AddChild(_eraLabel);
 
-        vb.AddChild(new HSeparator());
+        vb.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
 
-        _nextTitleLabel = new Label { Text = "" };
-        _nextTitleLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.86f, 0.58f));
+        _nextTitleLabel = IndustrialTheme.CreateHeaderLabel("", 14, IndustrialTheme.Brass);
         vb.AddChild(_nextTitleLabel);
 
         _reqList = new VBoxContainer();
         _reqList.AddThemeConstantOverride("separation", 4);
         vb.AddChild(_reqList);
 
-        _rewardLabel = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _rewardLabel.AddThemeColorOverride("font_color", new Color(0.74f, 0.86f, 0.92f));
+        _rewardLabel = IndustrialTheme.CreateMonoLabel("", 11, IndustrialTheme.SignalFluid);
+        _rewardLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         vb.AddChild(_rewardLabel);
 
-        _submitBtn = new Button { Text = "Submit Items & Advance Era", CustomMinimumSize = new Vector2(0, 38) };
+        _submitBtn = new Button { Text = "SUBMIT ITEMS & ADVANCE ERA", CustomMinimumSize = new Vector2(0, 38) };
+        IndustrialTheme.StyleIndustrialButton(_submitBtn, IndustrialTheme.SignalOk);
         _submitBtn.Pressed += OnSubmitPressed;
         vb.AddChild(_submitBtn);
 
-        vb.AddChild(new HSeparator());
+        vb.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
 
         _sandboxCheck = new CheckBox { Text = "Sandbox Unlock All (Disable Era Gating)" };
         _sandboxCheck.Toggled += on =>
@@ -211,7 +205,8 @@ public partial class ProgressionHubMenu : CanvasLayer
         };
         vb.AddChild(_sandboxCheck);
 
-        var closeBtn = new Button { Text = "Close [M]", CustomMinimumSize = new Vector2(0, 34) };
+        var closeBtn = new Button { Text = "CLOSE [M / ESC]", CustomMinimumSize = new Vector2(0, 34) };
+        IndustrialTheme.StyleIndustrialButton(closeBtn);
         closeBtn.Pressed += () => SetOpen(false);
         vb.AddChild(closeBtn);
     }
