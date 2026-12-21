@@ -174,8 +174,8 @@ public partial class InteractionHud : CanvasLayer
             string mode = PlacedStructure.GetModeName(_buildController.CurrentBuildMode).ToUpperInvariant();
             string wheelKey = KeybindConfig.GetKeyName(GameAction.BuildWheel);
             string modeKey = KeybindConfig.GetKeyName(GameAction.BuildMode);
-            string rotKey = KeybindConfig.GetKeyName(GameAction.RotateBuild);
             string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
+            string buildKey = KeybindConfig.GetKeyName(GameAction.ToggleBuild);
 
             if (_buildController.IsAnchoring)
             {
@@ -185,7 +185,7 @@ public partial class InteractionHud : CanvasLayer
             else
             {
                 ShowGenericPrompt($"B_{piece}_{mode}", "BUILD", IndustrialTheme.Brass, $"{piece} [{mode}]",
-                    ("LMB", "PLACE"), ("MMB", "COPY"), (wheelKey, "WHEEL"), (modeKey, "MODE"), (rotKey, "ROT"), (disKey, "DEL"), ("B", "EXIT"));
+                    ("LMB", "PLACE"), ("SCROLL", "ROT"), ("MMB", "COPY"), (wheelKey, "WHEEL"), (modeKey, "MODE"), (disKey, "DEL"), (buildKey, "EXIT"));
             }
             return;
         }
@@ -194,7 +194,8 @@ public partial class InteractionHud : CanvasLayer
         {
             MineralDeposit d = _player.HoveredDeposit;
             string name = MineralDeposit.GetDisplayName(d.Ore).ToUpperInvariant();
-            ShowGenericPrompt($"DEP_{d.Ore}", "DEPOSIT", IndustrialTheme.SignalOk, name, ("LMB", "MINE"), ("B", "BUILD"));
+            string buildKey = KeybindConfig.GetKeyName(GameAction.ToggleBuild);
+            ShowGenericPrompt($"DEP_{d.Ore}", "DEPOSIT", IndustrialTheme.SignalOk, name, ("LMB", "MINE"), (buildKey, "BUILD"));
             return;
         }
 

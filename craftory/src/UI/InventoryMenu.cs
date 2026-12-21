@@ -110,7 +110,6 @@ public partial class InventoryMenu : CanvasLayer
         }
 
         _inventoryList.AddChild(CreateItemRow("Chisel (Tool)", "1"));
-        _inventoryList.AddChild(CreateItemRow("Mallet (Tool)", "1"));
 
         bool hasItems = false;
         foreach (var kvp in _player.ItemInventory)

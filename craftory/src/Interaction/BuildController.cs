@@ -17,7 +17,7 @@ public partial class BuildController : Node3D
 
     private const float DismantleDuration = 2.0f;
     private const float PortSnapRadius = 2.6f;
-    private const float PoleHeightOffset = 1.24f;
+    private const float PoleHeightOffset = 1.44f;
 
     private PlayerController? _player;
     private WorldTerrainView? _terrain;
@@ -41,6 +41,8 @@ public partial class BuildController : Node3D
     private MeshInstance3D _portHighlightMesh = null!;
 
     private readonly List<MeshInstance3D> _ghostPool = new();
+    private Node3D? _prefabGhostRoot;
+    private StructureType? _prefabGhostType;
     private readonly Dictionary<int, (PlacedStructure data, Node3D node)> _placed = new();
     private readonly List<PlacementCandidate> _currentPreview = new();
     private ArrayMesh _redLeverMesh = null!;
@@ -81,7 +83,7 @@ public partial class BuildController : Node3D
     private bool _buildModeEnabled;
     public BuildMode CurrentBuildMode => _buildMode;
     public int YawSteps => _yawSteps;
-    public bool IsBuildModeActive => _buildModeEnabled || (_player != null && _player.EquippedTool == ToolType.Mallet);
+    public bool IsBuildModeActive => _buildModeEnabled;
     public bool IsDismantleMode => _isDismantleMode;
 
     public void SetBuildMode(bool active)
@@ -493,7 +495,7 @@ public partial class BuildController : Node3D
     {
         if (@event is InputEventKey key && key.Pressed && !key.Echo && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
-            if (key.Keycode == Key.B)
+            if (KeybindConfig.Matches(key, GameAction.ToggleBuild))
             {
                 _buildModeEnabled = !_buildModeEnabled;
                 if (!_buildModeEnabled)
@@ -501,7 +503,7 @@ public partial class BuildController : Node3D
                     CancelAnchor();
                     ExitDismantleMode();
                 }
-                ActionToast?.Invoke(_buildModeEnabled ? "Build Mode: ON" : "Build Mode: OFF");
+                ActionToast?.Invoke(_buildModeEnabled ? "BUILD MODE: ON" : "BUILD MODE: OFF");
                 return;
             }
             if (KeybindConfig.Matches(key, GameAction.DismantleMode))
@@ -509,13 +511,13 @@ public partial class BuildController : Node3D
                 if (_isDismantleMode)
                 {
                     ExitDismantleMode();
-                    ActionToast?.Invoke("Dismantle Mode: OFF");
+                    ActionToast?.Invoke("DISMANTLE MODE: OFF");
                 }
                 else
                 {
                     _isDismantleMode = true;
                     CancelAnchor();
-                    ActionToast?.Invoke("Dismantle Mode: ON");
+                    ActionToast?.Invoke("DISMANTLE MODE: ON");
                 }
                 return;
             }
@@ -538,13 +540,21 @@ public partial class BuildController : Node3D
             {
                 CycleBuildMode();
             }
-            else if (!_isDismantleMode && KeybindConfig.Matches(bkey, GameAction.RotateBuild))
-            {
-                _yawSteps = (_yawSteps + 1) % 4;
-            }
         }
         else if (@event is InputEventMouseButton mb && mb.Pressed)
         {
+            if (!_isDismantleMode && mb.ButtonIndex == MouseButton.WheelUp)
+            {
+                _yawSteps = (_yawSteps + 1) % 4;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (!_isDismantleMode && mb.ButtonIndex == MouseButton.WheelDown)
+            {
+                _yawSteps = (_yawSteps + 3) % 4;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (mb.ButtonIndex == MouseButton.Middle)
             {
                 TryCopyHoveredStructure();
@@ -1615,6 +1625,31 @@ public partial class BuildController : Node3D
 
     private void RenderPreviewGhosts()
     {
+        bool usePrefabGhost = (PlacedStructure.IsMachine(_selectedType) || PlacedStructure.IsRoutingBlock(_selectedType))
+            && _currentPreview.Count == 1;
+
+        if (usePrefabGhost)
+        {
+            for (int i = 0; i < _ghostPool.Count; i++) _ghostPool[i].Visible = false;
+
+            if (_prefabGhostRoot == null || _prefabGhostType != _selectedType)
+            {
+                if (_prefabGhostRoot != null && IsInstanceValid(_prefabGhostRoot)) _prefabGhostRoot.QueueFree();
+                _prefabGhostRoot = BuildPrefabGhost(_selectedType);
+                _prefabGhostType = _selectedType;
+                _ghostsRoot.AddChild(_prefabGhostRoot);
+            }
+
+            PlacementCandidate c = _currentPreview[0];
+            _prefabGhostRoot.Position = c.WorldPos;
+            _prefabGhostRoot.Rotation = new Vector3(0.0f, c.YawSteps * Mathf.Pi * 0.5f, 0.0f);
+            _prefabGhostRoot.Visible = true;
+            ApplyGhostMaterialRecursive(_prefabGhostRoot, c.Valid ? _ghostValidMaterial : _ghostInvalidMaterial);
+            return;
+        }
+
+        if (_prefabGhostRoot != null && IsInstanceValid(_prefabGhostRoot)) _prefabGhostRoot.Visible = false;
+
         ArrayMesh mesh = PrefabRegistry.GetStructureMesh(_selectedType);
         while (_ghostPool.Count < _currentPreview.Count)
         {
@@ -1641,9 +1676,71 @@ public partial class BuildController : Node3D
         }
     }
 
+    private Node3D BuildPrefabGhost(StructureType type)
+    {
+        var root = new Node3D { Name = $"PrefabGhost_{type}" };
+        Node3D prefab = PrefabRegistry.InstantiatePrefab(type, _ghostValidMaterial, _ghostValidMaterial);
+        root.AddChild(prefab);
+
+        var arrowSt = MeshBuilderUtil.BeginFlatMesh();
+        Color arrowCol = new(0.95f, 0.78f, 0.24f);
+        MeshBuilderUtil.AddBox(arrowSt, new Vector3(0.0f, 0.16f, -1.65f), new Vector3(0.28f, 0.08f, 1.05f), arrowCol);
+        MeshBuilderUtil.AddTri(arrowSt, new Vector3(-0.52f, 0.20f, -2.10f), new Vector3(0.0f, 0.20f, -2.85f), new Vector3(0.52f, 0.20f, -2.10f), arrowCol);
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "GhostDirectionArrow",
+            Mesh = arrowSt.Commit(),
+            MaterialOverride = MeshBuilderUtil.CreateEmissiveMaterial(arrowCol, 2.0f, 0.90f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        AttachGhostPortMarkers(prefab, root);
+        return root;
+    }
+
+    private static void AttachGhostPortMarkers(Node node, Node3D ghostRoot)
+    {
+        foreach (Node child in node.GetChildren())
+        {
+            if (child is Marker3D marker && marker.Name.ToString().StartsWith("Port_"))
+            {
+                string n = marker.Name.ToString();
+                Color col = n.Contains("PipeIn") ? new Color(0.30f, 0.84f, 0.94f)
+                    : n.Contains("PipeOut") ? new Color(0.92f, 0.94f, 0.96f)
+                    : n.Contains("BeltIn") ? new Color(0.94f, 0.62f, 0.22f)
+                    : new Color(0.38f, 0.92f, 0.48f);
+
+                ghostRoot.AddChild(new MeshInstance3D
+                {
+                    Name = $"GhostPort_{n}",
+                    Position = marker.Position,
+                    Mesh = new SphereMesh { Radius = 0.24f, Height = 0.48f, RadialSegments = 8, Rings = 4 },
+                    MaterialOverride = MeshBuilderUtil.CreateEmissiveMaterial(col, 2.2f, 0.92f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                });
+            }
+            AttachGhostPortMarkers(child, ghostRoot);
+        }
+    }
+
+    private static void ApplyGhostMaterialRecursive(Node node, Material mat)
+    {
+        foreach (Node child in node.GetChildren())
+        {
+            if (child.Name.ToString().StartsWith("Ghost")) continue;
+            if (child is MeshInstance3D mi)
+            {
+                mi.MaterialOverride = mat;
+                mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            ApplyGhostMaterialRecursive(child, mat);
+        }
+    }
+
     private void HideAllGhosts()
     {
         for (int i = 0; i < _ghostPool.Count; i++) _ghostPool[i].Visible = false;
+        if (_prefabGhostRoot != null && IsInstanceValid(_prefabGhostRoot)) _prefabGhostRoot.Visible = false;
     }
 
     private void BuildAlignmentGuides()

@@ -219,21 +219,24 @@ public sealed class FactoryMachine
 
         if (Kind == MachineKind.WaterTower)
         {
-            if (StoredFluid != ItemId.None && StoredFluid != fluid && FluidStorageLevel > 0.01f) return false;
-            if (FluidStorageLevel >= 0.999f) return false;
+            if (StoredFluid != ItemId.None && StoredFluid != fluid && FluidStorageLevel > 0.005f) return false;
+            float room = 1.0f - FluidStorageLevel;
+            if (room <= 0.0005f) return false;
             StoredFluid = fluid;
-            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + amount * 0.08f);
+            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + Math.Min(room, amount * 0.08f));
             return true;
         }
 
-        if (FluidInputLevel >= 0.92f) return false;
-        if (FluidInputItem == ItemId.None || FluidInputLevel <= 0.01f)
+        if (FluidInputItem == ItemId.None || FluidInputLevel <= 0.005f)
         {
             FluidInputItem = fluid;
         }
         if (FluidInputItem != fluid) return false;
 
-        FluidInputLevel = Math.Min(1.0f, FluidInputLevel + amount);
+        float need = 1.0f - FluidInputLevel;
+        if (need <= 0.0005f) return false;
+
+        FluidInputLevel = Math.Min(1.0f, FluidInputLevel + Math.Min(need, amount));
         return true;
     }
 
@@ -484,9 +487,10 @@ public sealed class FactoryMachine
 
     private void StepTurbine()
     {
-        if (FluidInputItem == ItemId.Steam && FluidInputLevel >= 0.08f)
+        float threshold = State == MachineState.Working ? 0.012f : 0.05f;
+        if (FluidInputItem == ItemId.Steam && FluidInputLevel >= threshold)
         {
-            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.06f);
+            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.022f);
             BoilerPressure = Math.Min(1.0f, BoilerPressure + 0.08f);
             State = MachineState.Working;
             StatusNote = "Generating +40 MW";

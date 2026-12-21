@@ -62,7 +62,7 @@ public static class PrefabRegistry
             StructureType.Splitter => RoutingStructuresFactory.CreateSplitter(metalMat),
             StructureType.Merger => RoutingStructuresFactory.CreateMerger(metalMat),
             StructureType.PipeJunction => RoutingStructuresFactory.CreatePipeJunction(metalMat),
-            StructureType.SupportPole => RoutingStructuresFactory.CreateSupportPole(1.15f, metalMat),
+            StructureType.SupportPole => RoutingStructuresFactory.CreateSupportPole(1.36f, metalMat),
             StructureType.ManualBloomery => ManualBloomeryFactory.CreateManualBloomery(worldMat),
             StructureType.WaterBoiler => WaterBoilerFactory.CreateWaterBoiler(metalMat),
             StructureType.SteamMiner => MinerMeshFactory.CreateSteamMiner(metalMat),
@@ -186,7 +186,7 @@ public static class PrefabRegistry
                 break;
 
             case StructureType.SupportPole:
-                AddPort(root, "Port_Pole_0", new Vector3(0.0f, 1.24f, 0.0f), 0.0f);
+                AddPort(root, "Port_Pole_0", new Vector3(0.0f, 1.44f, 0.0f), 0.0f);
                 break;
 
             case StructureType.SteamMiner:

@@ -139,7 +139,7 @@ public partial class PlayerController : CharacterBody3D
         _fsm.Died += Respawn;
         Stamina = MaxStamina;
         _hotbar[0] = ToolType.Chisel;
-        _hotbar[1] = ToolType.Mallet;
+        _hotbar[1] = ToolType.None;
         _selectedSlot = 0;
 
         FloorMaxAngle = Mathf.DegToRad(58.0f);
@@ -252,6 +252,9 @@ public partial class PlayerController : CharacterBody3D
             }
             else if (mb.ButtonIndex == MouseButton.WheelUp)
             {
+                BuildController? bc = GetNodeOrNull<BuildController>("../BuildController");
+                if (bc != null && bc.IsBuildModeActive) return;
+
                 if (_isThirdPerson)
                 {
                     if (ThirdPersonDistance <= MinThirdPersonDistance + 0.05f)
@@ -267,6 +270,8 @@ public partial class PlayerController : CharacterBody3D
             }
             else if (mb.ButtonIndex == MouseButton.WheelDown)
             {
+                BuildController? bc = GetNodeOrNull<BuildController>("../BuildController");
+                if (bc != null && bc.IsBuildModeActive) return;
                 if (!_isThirdPerson)
                 {
                     _isThirdPerson = true;
@@ -797,6 +802,18 @@ public partial class PlayerController : CharacterBody3D
         bool lowPosture = _isCrouching || _isSliding || _fsm.IsRolling;
         float targetEyeY = lowPosture ? CrouchEyeHeight : StandEyeHeight;
         float targetShoulderX = _isThirdPerson ? 0.45f : 0.0f;
+
+        if (_collider?.Shape is CapsuleShape3D cap)
+        {
+            float targetH = lowPosture ? 0.84f : 1.80f;
+            float targetCy = lowPosture ? 0.42f : 0.90f;
+            cap.Height = Mathf.Lerp(cap.Height, targetH, Mathf.Clamp(dt * 18.0f, 0f, 1f));
+            Vector3 cpos = _collider.Position;
+            cpos.Y = Mathf.Lerp(cpos.Y, targetCy, Mathf.Clamp(dt * 18.0f, 0f, 1f));
+            _collider.Position = cpos;
+        }
+
+        _footsteps.SetSliding(_isSliding && IsOnFloor(), HorizontalSpeed / 14.0f);
 
         Vector3 pivotPos = _headPivot.Position;
         pivotPos.X = Mathf.Lerp(pivotPos.X, targetShoulderX, Mathf.Clamp(dt * 12.0f, 0f, 1f));

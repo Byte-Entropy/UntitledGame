@@ -167,7 +167,7 @@ public partial class TitleMenu : Control
         xrayCheck.Toggled += on => { GameSettings.FluidXRayEnabled = on; GameSettings.ApplyAll(GetTree()); };
         _settingsPanel.AddChild(xrayCheck);
 
-        var wheelCheck = new CheckBox { Text = "Toggle Build Wheel (off = Hold Q)", ButtonPressed = GameSettings.BuildWheelToggleMode };
+        var wheelCheck = new CheckBox { Text = "Toggle Build Wheel (off = Hold E)", ButtonPressed = GameSettings.BuildWheelToggleMode };
         wheelCheck.Toggled += on => { GameSettings.BuildWheelToggleMode = on; };
         _settingsPanel.AddChild(wheelCheck);
 

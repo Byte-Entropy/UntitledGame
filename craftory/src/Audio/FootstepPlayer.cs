@@ -7,11 +7,12 @@ namespace Craftory.Audio;
 
 public partial class FootstepPlayer : Node
 {
-	[Export] public float VolumeDb { get; set; } = -7.5f;
+	[Export] public float VolumeDb { get; set; } = -14.5f;
 	[Export] public float PitchJitter { get; set; } = 0.06f;
 
 	private AudioStreamPlayer _stepPlayer = null!;
 	private AudioStreamPlayer _sfxPlayer = null!;
+	private AudioStreamPlayer _slidePlayer = null!;
 	private AudioStream[] _plainsClips = Array.Empty<AudioStream>();
 	private AudioStream[] _mountainClips = Array.Empty<AudioStream>();
 	private AudioStream[] _saltClips = Array.Empty<AudioStream>();
@@ -35,6 +36,14 @@ public partial class FootstepPlayer : Node
 			VolumeDb = VolumeDb
 		};
 		AddChild(_sfxPlayer);
+
+		_slidePlayer = new AudioStreamPlayer
+		{
+			Name = "SlideScrapePlayer",
+			Stream = BuildSlideScrapeWav(),
+			VolumeDb = -16.0f
+		};
+		AddChild(_slidePlayer);
 
 		_plainsClips = LoadClipBank("plains", 4);
 		_mountainClips = LoadClipBank("mountains", 4);
@@ -71,9 +80,24 @@ public partial class FootstepPlayer : Node
 		_stepPlayer.Stream = bank[index];
 
 		float jitter = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * PitchJitter;
-		_stepPlayer.PitchScale = isLanding ? 0.88f + jitter * 0.5f : 1.0f + jitter;
-		_stepPlayer.VolumeDb = isLanding ? VolumeDb + 2.5f : VolumeDb;
+		_stepPlayer.PitchScale = isLanding ? 0.86f + jitter * 0.4f : 0.94f + jitter;
+		_stepPlayer.VolumeDb = isLanding ? VolumeDb + 1.5f : VolumeDb;
 		_stepPlayer.Play();
+	}
+
+	public void SetSliding(bool sliding, float speedRatio)
+	{
+		if (sliding && speedRatio > 0.12f)
+		{
+			float clamped = Mathf.Clamp(speedRatio, 0.12f, 1.2f);
+			_slidePlayer.VolumeDb = Mathf.Lerp(-24.0f, -12.0f, clamped);
+			_slidePlayer.PitchScale = Mathf.Lerp(0.78f, 1.16f, clamped);
+			if (!_slidePlayer.Playing) _slidePlayer.Play();
+		}
+		else if (_slidePlayer.Playing)
+		{
+			_slidePlayer.Stop();
+		}
 	}
 
 	public void PlayDoubleJump()
@@ -83,7 +107,7 @@ public partial class FootstepPlayer : Node
 		float jitter = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * 0.04f;
 		_sfxPlayer.Stream = _doubleJumpClip;
 		_sfxPlayer.PitchScale = 1.0f + jitter;
-		_sfxPlayer.VolumeDb = VolumeDb + 1.0f;
+		_sfxPlayer.VolumeDb = VolumeDb + 3.5f;
 		_sfxPlayer.Play();
 	}
 
@@ -94,8 +118,45 @@ public partial class FootstepPlayer : Node
 		float jitter = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * 0.05f;
 		_sfxPlayer.Stream = _damageHitClip;
 		_sfxPlayer.PitchScale = 1.18f + jitter;
-		_sfxPlayer.VolumeDb = VolumeDb - 4.0f;
+		_sfxPlayer.VolumeDb = VolumeDb + 1.0f;
 		_sfxPlayer.Play();
+	}
+
+	private static AudioStreamWav BuildSlideScrapeWav()
+	{
+		const int sampleRate = 11025;
+		const int count = (int)(sampleRate * 0.65f);
+		var bytes = new byte[count * 2];
+		var rng = new Random(4207);
+
+		float lp = 0.0f;
+		float hpPrev = 0.0f;
+		float hpOut = 0.0f;
+
+		for (int i = 0; i < count; i++)
+		{
+			float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+			lp += (white - lp) * 0.24f;
+			hpOut = 0.86f * (hpOut + lp - hpPrev);
+			hpPrev = lp;
+
+			float grit = Mathf.Round(hpOut * 14.0f) / 14.0f;
+			float sample = Mathf.Clamp(grit * 0.72f, -1.0f, 1.0f);
+			short s16 = (short)(sample * 32767.0f);
+			bytes[i * 2] = (byte)(s16 & 0xFF);
+			bytes[i * 2 + 1] = (byte)((s16 >> 8) & 0xFF);
+		}
+
+		return new AudioStreamWav
+		{
+			Data = bytes,
+			Format = AudioStreamWav.FormatEnum.Format16Bits,
+			MixRate = sampleRate,
+			Stereo = false,
+			LoopMode = AudioStreamWav.LoopModeEnum.Forward,
+			LoopBegin = 0,
+			LoopEnd = count
+		};
 	}
 
 	private int PickNonRepeatingIndex(int count)
@@ -119,11 +180,8 @@ public partial class FootstepPlayer : Node
 			string path = $"res://assets/audio/footsteps/{prefix}_step_{i}.wav";
 			if (ResourceLoader.Exists(path))
 			{
-				var stream = GD.Load<AudioStream>(path);
-				if (stream != null)
-				{
-					list.Add(stream);
-				}
+				AudioStream? stream = GD.Load<AudioStream>(path);
+				if (stream != null) list.Add(stream);
 			}
 		}
 		return list.ToArray();

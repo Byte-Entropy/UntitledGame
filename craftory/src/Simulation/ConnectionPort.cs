@@ -135,12 +135,9 @@ public sealed class PortRegistry
 
         if (isBelt)
         {
-            return lookingForEnd
-                ? type == PortType.BeltIn
-                : type == PortType.BeltOut;
+            return type is PortType.BeltIn or PortType.BeltOut;
         }
 
-        return type == PortType.PipeBi ||
-               (lookingForEnd ? type == PortType.PipeIn : type == PortType.PipeOut);
+        return type is PortType.PipeBi or PortType.PipeIn or PortType.PipeOut;
     }
 }

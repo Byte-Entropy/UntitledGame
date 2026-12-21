@@ -396,7 +396,7 @@ public partial class PauseMenu : CanvasLayer
 
         var wheelToggleCheck = new CheckBox
         {
-            Text = "Toggle Build Wheel (off = Hold Q)",
+            Text = "Toggle Build Wheel (off = Hold E)",
             ButtonPressed = GameSettings.BuildWheelToggleMode
         };
         wheelToggleCheck.Toggled += on =>

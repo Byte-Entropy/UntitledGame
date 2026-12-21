@@ -131,6 +131,118 @@ public static class IndustrialTheme
         return box;
     }
 
+    public static ImageTexture? GetStructureIcon(Craftory.Simulation.StructureType type, Color accent)
+    {
+        string hex = "#" + accent.ToHtml(false);
+        string key = $"st_{type}_{hex}";
+        if (IconCache.TryGetValue(key, out ImageTexture? cached)) return cached;
+
+        string body = type switch
+        {
+            Craftory.Simulation.StructureType.Floor =>
+                $"<polygon points='3,14 12,9 21,14 12,19' fill='{hex}' stroke='#d4d8d4' stroke-width='1.4'/>" +
+                $"<polyline points='3,14 3,17 12,22 21,17 21,14' fill='none' stroke='#c89b3c' stroke-width='1.4'/>",
+            Craftory.Simulation.StructureType.Wall =>
+                $"<rect x='5' y='3' width='14' height='18' fill='none' stroke='{hex}' stroke-width='1.8'/>" +
+                $"<line x1='5' y1='12' x2='19' y2='12' stroke='#c89b3c' stroke-width='1.4'/>" +
+                $"<line x1='12' y1='3' x2='12' y2='21' stroke='#7f8a8c' stroke-width='1.2'/>",
+            Craftory.Simulation.StructureType.Roof =>
+                $"<polygon points='2,14 12,5 22,14' fill='{hex}' stroke='#d4d8d4' stroke-width='1.5'/>" +
+                $"<line x1='4' y1='17' x2='20' y2='17' stroke='#c89b3c' stroke-width='1.8'/>",
+            Craftory.Simulation.StructureType.Stairs =>
+                $"<polyline points='3,20 8,20 8,15 13,15 13,10 18,10 18,5 21,5' fill='none' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<line x1='3' y1='20' x2='21' y2='20' stroke='#c89b3c' stroke-width='1.5'/>",
+            Craftory.Simulation.StructureType.Belt =>
+                $"<rect x='2' y='7' width='20' height='10' fill='none' stroke='#7f8a8c' stroke-width='1.6'/>" +
+                $"<polyline points='7,9 11,12 7,15' fill='none' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<polyline points='13,9 17,12 13,15' fill='none' stroke='#c89b3c' stroke-width='2.0'/>",
+            Craftory.Simulation.StructureType.Splitter =>
+                $"<line x1='2' y1='12' x2='11' y2='12' stroke='#d4d8d4' stroke-width='2.0'/>" +
+                $"<polyline points='11,12 20,6' fill='none' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<polyline points='11,12 20,18' fill='none' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<rect x='8' y='9' width='6' height='6' fill='#c89b3c'/>",
+            Craftory.Simulation.StructureType.Merger =>
+                $"<polyline points='4,6 13,12' fill='none' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<polyline points='4,18 13,12' fill='none' stroke='{hex}' stroke-width='2.0'/>" +
+                $"<line x1='13' y1='12' x2='22' y2='12' stroke='#d4d8d4' stroke-width='2.0'/>" +
+                $"<rect x='10' y='9' width='6' height='6' fill='#c89b3c'/>",
+            Craftory.Simulation.StructureType.SupportPole =>
+                $"<line x1='7' y1='6' x2='7' y2='21' stroke='#d4d8d4' stroke-width='2.0'/>" +
+                $"<line x1='17' y1='6' x2='17' y2='21' stroke='#d4d8d4' stroke-width='2.0'/>" +
+                $"<rect x='4' y='4' width='16' height='3' fill='{hex}'/>" +
+                $"<line x1='4' y1='21' x2='20' y2='21' stroke='#c89b3c' stroke-width='1.8'/>",
+            Craftory.Simulation.StructureType.FluidPipe =>
+                $"<rect x='2' y='9' width='20' height='6' fill='none' stroke='{hex}' stroke-width='1.8'/>" +
+                $"<rect x='1' y='7' width='3' height='10' fill='#c89b3c'/>" +
+                $"<rect x='20' y='7' width='3' height='10' fill='#c89b3c'/>",
+            Craftory.Simulation.StructureType.PipeJunction =>
+                $"<line x1='2' y1='12' x2='22' y2='12' stroke='{hex}' stroke-width='3.5'/>" +
+                $"<line x1='12' y1='2' x2='12' y2='22' stroke='{hex}' stroke-width='3.5'/>" +
+                $"<rect x='8' y='8' width='8' height='8' fill='#1e2326' stroke='#c89b3c' stroke-width='1.6'/>",
+            Craftory.Simulation.StructureType.WaterPump =>
+                $"<rect x='8' y='9' width='8' height='12' fill='none' stroke='{hex}' stroke-width='1.8'/>" +
+                $"<line x1='12' y1='4' x2='12' y2='9' stroke='#d4d8d4' stroke-width='2.0'/>" +
+                $"<line x1='6' y1='4' x2='18' y2='4' stroke='#c89b3c' stroke-width='2.2'/>",
+            Craftory.Simulation.StructureType.WaterTower =>
+                $"<rect x='6' y='3' width='12' height='9' fill='{hex}' stroke='#c89b3c' stroke-width='1.5'/>" +
+                $"<line x1='8' y1='12' x2='5' y2='21' stroke='#d4d8d4' stroke-width='1.8'/>" +
+                $"<line x1='16' y1='12' x2='19' y2='21' stroke='#d4d8d4' stroke-width='1.8'/>" +
+                $"<line x1='6' y1='17' x2='18' y2='17' stroke='#7f8a8c' stroke-width='1.2'/>",
+            Craftory.Simulation.StructureType.WaterBoiler =>
+                $"<rect x='3' y='10' width='15' height='10' fill='none' stroke='{hex}' stroke-width='1.8'/>" +
+                $"<rect x='14' y='3' width='4' height='7' fill='#d4d8d4'/>" +
+                $"<circle cx='8' cy='15' r='2.5' fill='#c89b3c'/>",
+            Craftory.Simulation.StructureType.SteamMiner =>
+                $"<rect x='6' y='4' width='12' height='7' fill='none' stroke='#d4d8d4' stroke-width='1.6'/>" +
+                $"<polygon points='8,11 16,11 12,21' fill='{hex}'/>" +
+                $"<line x1='4' y1='4' x2='20' y2='4' stroke='#c89b3c' stroke-width='1.8'/>",
+            Craftory.Simulation.StructureType.ElectricMiner =>
+                $"<rect x='5' y='4' width='14' height='8' fill='none' stroke='#c89b3c' stroke-width='1.8'/>" +
+                $"<polygon points='7,12 17,12 12,22' fill='{hex}'/>",
+            Craftory.Simulation.StructureType.LaserOpticMiner =>
+                $"<polygon points='4,5 20,5 16,10 8,10' fill='none' stroke='#c89b3c' stroke-width='1.6'/>" +
+                $"<line x1='12' y1='10' x2='12' y2='22' stroke='{hex}' stroke-width='2.6'/>",
+            Craftory.Simulation.StructureType.ManualBloomery =>
+                $"<polygon points='6,20 18,20 15,5 9,5' fill='none' stroke='#d4d8d4' stroke-width='1.8'/>" +
+                $"<rect x='9' y='13' width='6' height='5' fill='{hex}'/>",
+            Craftory.Simulation.StructureType.Smelter =>
+                $"<rect x='4' y='10' width='16' height='10' fill='none' stroke='#d4d8d4' stroke-width='1.8'/>" +
+                $"<rect x='6' y='3' width='4' height='7' fill='#c89b3c'/>" +
+                $"<rect x='14' y='5' width='3' height='5' fill='#7f8a8c'/>" +
+                $"<rect x='9' y='14' width='6' height='4' fill='{hex}'/>",
+            Craftory.Simulation.StructureType.ChemicalReactor =>
+                $"<rect x='4' y='4' width='6' height='12' fill='{hex}' stroke='#d4d8d4' stroke-width='1.4'/>" +
+                $"<rect x='14' y='4' width='6' height='12' fill='#c89b3c' stroke='#d4d8d4' stroke-width='1.4'/>" +
+                $"<rect x='3' y='16' width='18' height='5' fill='#2b3236'/>",
+            Craftory.Simulation.StructureType.PcbAssembler =>
+                $"<rect x='4' y='13' width='16' height='7' fill='none' stroke='#d4d8d4' stroke-width='1.6'/>" +
+                $"<rect x='7' y='15' width='10' height='3' fill='{hex}'/>" +
+                $"<polyline points='5,13 9,5 15,9' fill='none' stroke='#c89b3c' stroke-width='2.0'/>",
+            Craftory.Simulation.StructureType.SteamTurbine =>
+                $"<rect x='3' y='7' width='12' height='10' fill='none' stroke='#d4d8d4' stroke-width='1.8'/>" +
+                $"<circle cx='17' cy='12' r='5' fill='{hex}' stroke='#c89b3c' stroke-width='1.5'/>",
+            Craftory.Simulation.StructureType.PowerPylon =>
+                $"<polygon points='8,21 16,21 13,4 11,4' fill='none' stroke='#d4d8d4' stroke-width='1.6'/>" +
+                $"<line x1='5' y1='8' x2='19' y2='8' stroke='#c89b3c' stroke-width='2.0'/>" +
+                $"<circle cx='12' cy='3' r='2' fill='{hex}'/>",
+            Craftory.Simulation.StructureType.LaserRelay =>
+                $"<line x1='12' y1='13' x2='12' y2='21' stroke='#d4d8d4' stroke-width='2.2'/>" +
+                $"<circle cx='12' cy='9' r='5' fill='none' stroke='#c89b3c' stroke-width='1.8'/>" +
+                $"<circle cx='12' cy='9' r='2.2' fill='{hex}'/>",
+            Craftory.Simulation.StructureType.PortalGate =>
+                $"<rect x='5' y='3' width='14' height='18' fill='none' stroke='#c89b3c' stroke-width='2.2'/>" +
+                $"<rect x='8' y='6' width='8' height='12' fill='{hex}'/>",
+            _ =>
+                $"<rect x='4' y='4' width='16' height='16' fill='none' stroke='{hex}' stroke-width='1.8'/>"
+        };
+
+        string svg = $"<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'>{body}</svg>";
+        var img = new Image();
+        ImageTexture? tex = img.LoadSvgFromString(svg, 1.5f) == Error.Ok ? ImageTexture.CreateFromImage(img) : null;
+        IconCache[key] = tex;
+        return tex;
+    }
+
     public static ImageTexture? GetSvgIcon(string id, Color? primaryOverride = null)
     {
         string hex = primaryOverride.HasValue ? "#" + primaryOverride.Value.ToHtml(false) : "#d4d8d4";

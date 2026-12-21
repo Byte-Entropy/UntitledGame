@@ -259,10 +259,10 @@ public partial class BuildWheelMenu : CanvasLayer
                 DrawWedge(center, innerR, outerR, a0, a1, fill, border);
 
                 Vector2 midPos = center + new Vector2(Mathf.Cos(midAngle), Mathf.Sin(midAngle)) * ((innerR + outerR) * 0.52f);
-                ImageTexture? icon = IndustrialTheme.GetSvgIcon(GetIconKey(_category), unlocked ? catAccent : IndustrialTheme.MutedText);
+                ImageTexture? icon = IndustrialTheme.GetStructureIcon(items[i], unlocked ? catAccent : IndustrialTheme.MutedText);
                 if (icon != null)
                 {
-                    DrawTextureRect(icon, new Rect2(midPos - new Vector2(11.0f, 22.0f), new Vector2(22.0f, 22.0f)), false);
+                    DrawTextureRect(icon, new Rect2(midPos - new Vector2(12.0f, 24.0f), new Vector2(24.0f, 24.0f)), false);
                 }
 
                 string text = unlocked
