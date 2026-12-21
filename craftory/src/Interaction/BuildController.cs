@@ -596,8 +596,19 @@ public partial class BuildController : Node3D
         {
             Name = "Mesh",
             Mesh = mesh,
-            MaterialOverride = isBelt ? _beltMaterial : _floorMaterial
+            MaterialOverride = isBelt ? _beltMaterial : MeshBuilderUtil.LoadFluidShellMaterial()
         });
+
+        if (!isBelt)
+        {
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "FluidCore",
+                Mesh = SplineLogisticsMeshBuilder.BuildPipeFluidCoreMesh(spline, new Color(0.22f, 0.74f, 0.88f)),
+                MaterialOverride = _worldMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
 
         SplineLogisticsMeshBuilder.AttachSplineColliders(root, spline, data.Id, isBelt);
 

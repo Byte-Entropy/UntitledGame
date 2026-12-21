@@ -53,7 +53,7 @@ public static class RoutingStructuresFactory
     public static Node3D CreatePipeJunction(Material? metalMat = null)
     {
         var root = new Node3D { Name = "PipeJunction" };
-        Material mat = metalMat ?? MeshBuilderUtil.LoadMetalMaterial();
+        Material mat = MeshBuilderUtil.LoadFluidShellMaterial();
 
         var st = MeshBuilderUtil.BeginFlatMesh();
         Color hub = new(0.46f, 0.51f, 0.54f);
@@ -70,6 +70,16 @@ public static class RoutingStructuresFactory
         MeshBuilderUtil.AddBox(st, center + new Vector3(0.64f, 0.0f, 0.0f), new Vector3(0.22f, 0.86f, 0.86f), brass);
 
         root.AddChild(new MeshInstance3D { Name = "BodyMesh", Mesh = st.Commit(), MaterialOverride = mat });
+
+        var fluidSt = MeshBuilderUtil.BeginFlatMesh();
+        MeshBuilderUtil.AddBox(fluidSt, center, new Vector3(0.72f, 0.72f, 0.72f), new Color(0.22f, 0.74f, 0.88f));
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "JunctionFluidCore",
+            Mesh = fluidSt.Commit(),
+            MaterialOverride = MeshBuilderUtil.LoadWorldMaterial(),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         return root;
     }
 

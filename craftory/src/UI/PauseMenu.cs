@@ -24,6 +24,7 @@ public partial class PauseMenu : CanvasLayer
         ProcessMode = ProcessModeEnum.Always;
         Layer = 10;
 
+        GameSettings.ApplyAll(GetTree());
         BuildUi();
         SetMenuOpen(false);
     }
@@ -121,16 +122,22 @@ public partial class PauseMenu : CanvasLayer
         };
         var panelStyle = new StyleBoxFlat
         {
-            BgColor = new Color(0.11f, 0.13f, 0.12f, 0.96f),
-            BorderColor = new Color(0.35f, 0.40f, 0.36f, 1.0f),
+            BgColor = new Color(0.09f, 0.11f, 0.11f, 0.96f),
+            BorderColor = new Color(0.36f, 0.44f, 0.40f, 1.0f),
             BorderWidthTop = 2,
             BorderWidthBottom = 2,
             BorderWidthLeft = 2,
             BorderWidthRight = 2,
+            CornerRadiusTopLeft = 10,
+            CornerRadiusTopRight = 10,
+            CornerRadiusBottomLeft = 10,
+            CornerRadiusBottomRight = 10,
+            AntiAliasing = true,
+            AntiAliasingSize = 1.5f,
             ContentMarginTop = 22,
             ContentMarginBottom = 22,
-            ContentMarginLeft = 22,
-            ContentMarginRight = 22
+            ContentMarginLeft = 24,
+            ContentMarginRight = 24
         };
         panelBox.AddThemeStyleboxOverride("panel", panelStyle);
         center.AddChild(panelBox);
@@ -283,17 +290,77 @@ public partial class PauseMenu : CanvasLayer
     private void BuildVideoPanel(VBoxContainer parent)
     {
         _videoPanel = new VBoxContainer { Name = "VideoPanel", Visible = false };
-        _videoPanel.AddThemeConstantOverride("separation", 12);
+        _videoPanel.AddThemeConstantOverride("separation", 10);
         parent.AddChild(_videoPanel);
 
-        _videoPanel.AddChild(CreateHeader("VIDEO"));
+        _videoPanel.AddChild(CreateHeader("VIDEO & OPTIONS"));
 
-        var placeholder = new Label
+        var aaRow = new HBoxContainer();
+        aaRow.AddChild(new Label
         {
-            Text = "Video controls not implemented yet.",
-            HorizontalAlignment = HorizontalAlignment.Center
+            Text = "Antialiasing",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        });
+        var aaSelect = new OptionButton { CustomMinimumSize = new Vector2(145, 30) };
+        aaSelect.AddItem("Off", (int)AntiAliasingMode.Off);
+        aaSelect.AddItem("MSAA 2x", (int)AntiAliasingMode.Msaa2x);
+        aaSelect.AddItem("MSAA 4x", (int)AntiAliasingMode.Msaa4x);
+        aaSelect.AddItem("FXAA", (int)AntiAliasingMode.Fxaa);
+        aaSelect.Selected = (int)GameSettings.AntiAliasing;
+        aaSelect.ItemSelected += idx =>
+        {
+            GameSettings.AntiAliasing = (AntiAliasingMode)idx;
+            GameSettings.ApplyAll(GetTree());
         };
-        _videoPanel.AddChild(placeholder);
+        aaRow.AddChild(aaSelect);
+        _videoPanel.AddChild(aaRow);
+
+        var pixelCheck = new CheckBox
+        {
+            Text = "Pixelated Retro Shader",
+            ButtonPressed = GameSettings.PixelatedShaderEnabled
+        };
+        pixelCheck.Toggled += on =>
+        {
+            GameSettings.PixelatedShaderEnabled = on;
+            GameSettings.ApplyAll(GetTree());
+        };
+        _videoPanel.AddChild(pixelCheck);
+
+        var blurCheck = new CheckBox
+        {
+            Text = "Distance Atmospheric Blur",
+            ButtonPressed = GameSettings.DistanceBlurEnabled
+        };
+        blurCheck.Toggled += on =>
+        {
+            GameSettings.DistanceBlurEnabled = on;
+            GameSettings.ApplyAll(GetTree());
+        };
+        _videoPanel.AddChild(blurCheck);
+
+        var xrayCheck = new CheckBox
+        {
+            Text = "Fluid Look-Through Cutaway",
+            ButtonPressed = GameSettings.FluidXRayEnabled
+        };
+        xrayCheck.Toggled += on =>
+        {
+            GameSettings.FluidXRayEnabled = on;
+            GameSettings.ApplyAll(GetTree());
+        };
+        _videoPanel.AddChild(xrayCheck);
+
+        var wheelToggleCheck = new CheckBox
+        {
+            Text = "Toggle Build Wheel (off = Hold Q)",
+            ButtonPressed = GameSettings.BuildWheelToggleMode
+        };
+        wheelToggleCheck.Toggled += on =>
+        {
+            GameSettings.BuildWheelToggleMode = on;
+        };
+        _videoPanel.AddChild(wheelToggleCheck);
 
         var backBtn = CreateButton("Back");
         backBtn.Pressed += () => ShowPanel(_mainPanel);

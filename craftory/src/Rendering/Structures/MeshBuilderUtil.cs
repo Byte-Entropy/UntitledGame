@@ -108,12 +108,12 @@ public static class MeshBuilderUtil
             Vector3 b1 = backC + off1;
 
             Color sideCol = (i & 1) == 0 ? color : color * 0.94f;
-            AddQuad(st, f0, f1, b1, b0, sideCol);
+            AddQuad(st, f0, b0, b1, f1, sideCol);
 
             if (capEnds)
             {
-                AddTri(st, frontC, f1, f0, color * 0.92f);
-                AddTri(st, backC, b0, b1, color * 0.92f);
+                AddTri(st, frontC, f0, f1, color * 0.92f);
+                AddTri(st, backC, b1, b0, color * 0.92f);
             }
         }
     }
@@ -189,6 +189,11 @@ public static class MeshBuilderUtil
     public static ShaderMaterial LoadMetalMaterial()
     {
         return new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/metal_structure.gdshader") };
+    }
+
+    public static ShaderMaterial LoadFluidShellMaterial()
+    {
+        return new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fluid_shell.gdshader") };
     }
 
     public static ShaderMaterial LoadWorldMaterial()

@@ -50,7 +50,7 @@ public static class SplineLogisticsMeshBuilder
         return st.Commit();
     }
 
-    public static ArrayMesh BuildPipeSplineMesh(CubicHermiteSpline spline, bool includeIndicator = true)
+    public static ArrayMesh BuildPipeSplineMesh(CubicHermiteSpline spline, bool includeIndicator = false)
     {
         var st = MeshBuilderUtil.BeginFlatMesh();
 
@@ -87,7 +87,42 @@ public static class SplineLogisticsMeshBuilder
                 Color c = (k & 1) == 0 ? ringCol : ringCol * 0.94f;
                 if (includeIndicator && !isFlange && k == 1) c = indicatorCol;
 
-                AddFlatQuad(st, p0 + o0a, p1 + o1a, p1 + o1b, p0 + o0b, noUv, c);
+                AddFlatQuad(st, p0 + o0a, p0 + o0b, p1 + o1b, p1 + o1a, noUv, c);
+            }
+        }
+
+        return st.Commit();
+    }
+
+    public static ArrayMesh BuildPipeFluidCoreMesh(CubicHermiteSpline spline, Color fluidColor)
+    {
+        var st = MeshBuilderUtil.BeginFlatMesh();
+
+        int segs = Mathf.Clamp(Mathf.CeilToInt(spline.TotalLength / 1.15f), 4, 48);
+        const int sides = 6;
+        const float radius = 0.22f;
+        Vector2 noUv = new(-1.0f, -1.0f);
+
+        for (int i = 0; i < segs; i++)
+        {
+            float d0 = (i / (float)segs) * spline.TotalLength;
+            float d1 = ((i + 1) / (float)segs) * spline.TotalLength;
+
+            ComputeFrame(spline.SampleAtDistance(d0), out Vector3 p0, out Vector3 r0, out Vector3 u0);
+            ComputeFrame(spline.SampleAtDistance(d1), out Vector3 p1, out Vector3 r1, out Vector3 u1);
+
+            for (int k = 0; k < sides; k++)
+            {
+                float a0 = (k / (float)sides) * Mathf.Tau;
+                float a1 = ((k + 1) / (float)sides) * Mathf.Tau;
+
+                Vector3 o0a = (r0 * Mathf.Cos(a0) + u0 * Mathf.Sin(a0)) * radius;
+                Vector3 o0b = (r0 * Mathf.Cos(a1) + u0 * Mathf.Sin(a1)) * radius;
+                Vector3 o1a = (r1 * Mathf.Cos(a0) + u1 * Mathf.Sin(a0)) * radius;
+                Vector3 o1b = (r1 * Mathf.Cos(a1) + u1 * Mathf.Sin(a1)) * radius;
+
+                Color c = (k & 1) == 0 ? fluidColor : fluidColor * 0.92f;
+                AddFlatQuad(st, p0 + o0a, p0 + o0b, p1 + o1b, p1 + o1a, noUv, c);
             }
         }
 
@@ -114,7 +149,15 @@ public static class SplineLogisticsMeshBuilder
                 Vector3 l1 = p1 - r1 * 0.62f + u1 * 0.16f;
                 Vector3 rr1 = p1 + r1 * 0.62f + u1 * 0.16f;
 
+                Vector3 bl0 = p0 - r0 * 0.62f - u0 * 0.10f;
+                Vector3 br0 = p0 + r0 * 0.62f - u0 * 0.10f;
+                Vector3 bl1 = p1 - r1 * 0.62f - u1 * 0.10f;
+                Vector3 br1 = p1 + r1 * 0.62f - u1 * 0.10f;
+
                 AddFlatQuad(colSt, l0, l1, rr1, rr0, Vector2.Zero, Colors.White);
+                AddFlatQuad(colSt, br0, br1, bl1, bl0, Vector2.Zero, Colors.White);
+                AddFlatQuad(colSt, bl0, bl1, l1, l0, Vector2.Zero, Colors.White);
+                AddFlatQuad(colSt, rr0, rr1, br1, br0, Vector2.Zero, Colors.White);
             }
 
             ArrayMesh colMesh = colSt.Commit();

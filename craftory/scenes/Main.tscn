@@ -44,7 +44,7 @@ shader_parameter/grain_scale = 3.5
 shader_parameter/fog_enabled = true
 shader_parameter/fog_color = Color(0.45, 0.50, 0.47, 1)
 shader_parameter/fog_start = 26.0
-shader_parameter/fog_end = 108.0
+shader_parameter/fog_end = 104.0
 
 [node name="Main" type="Node3D" unique_id=1840980280]
 

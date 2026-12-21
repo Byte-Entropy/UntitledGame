@@ -26,10 +26,27 @@ project/assembly_name="Craftory"
 
 [physics]
 
-common/physics_ticks_per_second=60
-common/max_physics_steps_per_frame=8
 3d/physics_engine="Jolt Physics"
 
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[shader_globals]
+
+fluid_xray_enabled={
+"type": "bool",
+"value": true
+}
+fluid_xray_pos={
+"type": "vec3",
+"value": Vector3(0, -9999, 0)
+}
+fluid_xray_radius={
+"type": "float",
+"value": 1.35
+}
+pixelated_mode={
+"type": "bool",
+"value": false
+}

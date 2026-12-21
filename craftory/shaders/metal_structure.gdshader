@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 
+global uniform bool pixelated_mode;
+
 uniform float plate_size = 1.25;
 uniform float seam_width = 0.032;
 uniform float bolt_inset = 0.13;
@@ -46,6 +48,10 @@ void fragment() {
 		uv = v_local_pos.xy;
 	}
 
+	if (pixelated_mode) {
+		uv = floor(uv * 10.0) / 10.0;
+	}
+
 	vec2 plate_id = floor(uv / plate_size);
 	vec2 local_uv = fract(uv / plate_size);
 
@@ -70,9 +76,13 @@ void fragment() {
 		col *= 0.58;
 	}
 
-	vec2 grain_cell = floor(uv * 10.0);
-	float g = (hash21(grain_cell) - 0.5) * grain_strength * 2.0;
+	vec2 grain_cell = floor(uv * (pixelated_mode ? 8.0 : 10.0));
+	float g = (hash21(grain_cell) - 0.5) * grain_strength * (pixelated_mode ? 3.2 : 2.0);
 	col += col * g;
+
+	if (pixelated_mode) {
+		col = floor(col * 16.0 + 0.5) / 16.0;
+	}
 
 	if (fog_enabled) {
 		float fog_t = clamp((v_view_dist - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);

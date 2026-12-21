@@ -50,13 +50,23 @@ public static class WaterMeshBuilder
                 Vector3 v11 = new(x1, waterY, z1);
                 Vector3 v01 = new(x0, waterY, z1);
 
-                float sh00 = 1.0f - Mathf.Clamp((waterY - chunk.VertexY[lx, lz]) / 1.45f, 0.0f, 1.0f);
-                float sh10 = 1.0f - Mathf.Clamp((waterY - chunk.VertexY[lx + 1, lz]) / 1.45f, 0.0f, 1.0f);
-                float sh11 = 1.0f - Mathf.Clamp((waterY - chunk.VertexY[lx + 1, lz + 1]) / 1.45f, 0.0f, 1.0f);
-                float sh01 = 1.0f - Mathf.Clamp((waterY - chunk.VertexY[lx, lz + 1]) / 1.45f, 0.0f, 1.0f);
+                float d00 = Mathf.Max(0.0f, waterY - chunk.VertexY[lx, lz]);
+                float d10 = Mathf.Max(0.0f, waterY - chunk.VertexY[lx + 1, lz]);
+                float d11 = Mathf.Max(0.0f, waterY - chunk.VertexY[lx + 1, lz + 1]);
+                float d01 = Mathf.Max(0.0f, waterY - chunk.VertexY[lx, lz + 1]);
 
-                AddWaterTri(st, v00, v10, v11, sh00, sh10, sh11, waterCol);
-                AddWaterTri(st, v00, v11, v01, sh00, sh11, sh01, waterCol);
+                float sh00 = 1.0f - Mathf.Clamp(d00 / 0.55f, 0.0f, 1.0f);
+                float sh10 = 1.0f - Mathf.Clamp(d10 / 0.55f, 0.0f, 1.0f);
+                float sh11 = 1.0f - Mathf.Clamp(d11 / 0.55f, 0.0f, 1.0f);
+                float sh01 = 1.0f - Mathf.Clamp(d01 / 0.55f, 0.0f, 1.0f);
+
+                float dp00 = Mathf.Clamp(d00 / 3.5f, 0.0f, 1.0f);
+                float dp10 = Mathf.Clamp(d10 / 3.5f, 0.0f, 1.0f);
+                float dp11 = Mathf.Clamp(d11 / 3.5f, 0.0f, 1.0f);
+                float dp01 = Mathf.Clamp(d01 / 3.5f, 0.0f, 1.0f);
+
+                AddWaterTri(st, v00, v10, v11, sh00, sh10, sh11, dp00, dp10, dp11, waterCol);
+                AddWaterTri(st, v00, v11, v01, sh00, sh11, sh01, dp00, dp11, dp01, waterCol);
             }
         }
 
@@ -79,15 +89,18 @@ public static class WaterMeshBuilder
         float shA,
         float shB,
         float shC,
+        float dpA,
+        float dpB,
+        float dpC,
         Color color)
     {
         st.SetNormal(Vector3.Up);
         st.SetColor(color);
-        st.SetUV(new Vector2(shA, 0.0f));
+        st.SetUV(new Vector2(shA, dpA));
         st.AddVertex(a);
-        st.SetUV(new Vector2(shB, 0.0f));
+        st.SetUV(new Vector2(shB, dpB));
         st.AddVertex(b);
-        st.SetUV(new Vector2(shC, 0.0f));
+        st.SetUV(new Vector2(shC, dpC));
         st.AddVertex(c);
     }
 }

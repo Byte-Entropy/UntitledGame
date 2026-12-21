@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 
+global uniform bool pixelated_mode;
+
 uniform float belt_speed = 1.8;
 uniform float chevron_repeat = 2.0;
 uniform vec3 track_color : source_color = vec3(0.18, 0.20, 0.22);
@@ -40,6 +42,10 @@ void fragment() {
 
 		rough = 0.86;
 		metal = 0.08;
+	}
+
+	if (pixelated_mode) {
+		col = floor(col * 16.0 + 0.5) / 16.0;
 	}
 
 	if (fog_enabled) {

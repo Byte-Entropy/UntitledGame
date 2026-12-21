@@ -7,7 +7,7 @@ public static class WaterBoilerFactory
     public static Node3D CreateWaterBoiler(Material? metalMat = null)
     {
         var root = new Node3D { Name = "WaterBoiler" };
-        Material mat = metalMat ?? MeshBuilderUtil.LoadMetalMaterial();
+        Material mat = MeshBuilderUtil.LoadFluidShellMaterial();
 
         var st = MeshBuilderUtil.BeginFlatMesh();
         Color tankSteel = new(0.45f, 0.49f, 0.52f);
@@ -43,6 +43,17 @@ public static class WaterBoilerFactory
             Name = "BoilerBody",
             Mesh = st.Commit(),
             MaterialOverride = mat
+        });
+
+        var fluidSt = MeshBuilderUtil.BeginFlatMesh();
+        Color waterGlow = new(0.22f, 0.72f, 0.88f);
+        MeshBuilderUtil.AddCylinderZ(fluidSt, tankCenter, 2.52f, 0.72f, 8, waterGlow);
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "BoilerFluidCore",
+            Mesh = fluidSt.Commit(),
+            MaterialOverride = MeshBuilderUtil.LoadWorldMaterial(),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
         var needlePivot = new Node3D

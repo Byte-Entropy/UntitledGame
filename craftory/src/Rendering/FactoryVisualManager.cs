@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Craftory.Interaction;
 using Craftory.Rendering.Items;
 using Craftory.Simulation;
 using Godot;
@@ -24,6 +25,8 @@ public partial class FactoryVisualManager : Node3D
     private readonly Dictionary<int, Node3D> _machineNodes = new();
     private readonly Dictionary<int, Node3D> _pipeNodes = new();
     private float _animTime;
+    private Vector3 _xrayPos = new(0.0f, -9999.0f, 0.0f);
+    private bool _xrayActive;
 
     public override void _Ready()
     {
@@ -78,6 +81,79 @@ public partial class FactoryVisualManager : Node3D
 
         UpdateMachineLodAndAnimations(dt, focus);
         RenderSplineBeltItems(focus);
+        UpdateFluidXRayCutaway(dt);
+    }
+
+    private void UpdateFluidXRayCutaway(float dt)
+    {
+        if (!GameSettings.FluidXRayEnabled)
+        {
+            if (_xrayActive)
+            {
+                _xrayActive = false;
+                _xrayPos = new Vector3(0.0f, -9999.0f, 0.0f);
+                RenderingServer.GlobalShaderParameterSet("fluid_xray_pos", _xrayPos);
+            }
+            return;
+        }
+
+        Camera3D? cam = GetViewport().GetCamera3D();
+        if (cam == null) return;
+
+        Vector3 from = cam.GlobalPosition;
+        Vector3 to = from + (-cam.GlobalBasis.Z) * 9.5f;
+        var query = PhysicsRayQueryParameters3D.Create(from, to);
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+
+        bool hitFluidVessel = false;
+        Vector3 targetPos = Vector3.Zero;
+
+        if (hit.Count > 0 && hit["collider"].Obj is Node collider && collider.HasMeta("structure_id"))
+        {
+            int sid = (int)collider.GetMeta("structure_id");
+            if (_simRunner != null)
+            {
+                if (_simRunner.World.SplinePipes.ContainsKey(sid))
+                {
+                    hitFluidVessel = true;
+                }
+                else if (_simRunner.World.Machines.TryGetValue(sid, out FactoryMachine? m) &&
+                         (m.Kind == MachineKind.WaterBoiler || m.Kind == MachineKind.ChemicalReactor))
+                {
+                    hitFluidVessel = true;
+                }
+                else
+                {
+                    foreach (ConnectionPort p in _simRunner.World.Ports.AllPorts.Values)
+                    {
+                        if (p.OwnerStructureId == sid &&
+                            (p.Type == PortType.PipeBi || p.Type == PortType.PipeIn || p.Type == PortType.PipeOut))
+                        {
+                            hitFluidVessel = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (hitFluidVessel)
+            {
+                targetPos = (Vector3)hit["position"];
+            }
+        }
+
+        if (hitFluidVessel)
+        {
+            _xrayPos = _xrayActive ? _xrayPos.Lerp(targetPos, Mathf.Min(1.0f, dt * 18.0f)) : targetPos;
+            _xrayActive = true;
+            RenderingServer.GlobalShaderParameterSet("fluid_xray_pos", _xrayPos);
+        }
+        else if (_xrayActive)
+        {
+            _xrayActive = false;
+            _xrayPos = new Vector3(0.0f, -9999.0f, 0.0f);
+            RenderingServer.GlobalShaderParameterSet("fluid_xray_pos", _xrayPos);
+        }
     }
 
     private void UpdateMachineLodAndAnimations(float dt, Vector3 focus)

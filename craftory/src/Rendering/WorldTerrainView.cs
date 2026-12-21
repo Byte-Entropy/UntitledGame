@@ -326,8 +326,8 @@ public partial class WorldTerrainView : Node3D
                     Multimesh = grassMm,
                     MaterialOverride = _grassMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                    VisibilityRangeEnd = 92.0f,
-                    VisibilityRangeEndMargin = 16.0f,
+                    VisibilityRangeEnd = 100.0f,
+                    VisibilityRangeEndMargin = 8.0f,
                     VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self
                 });
             }

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 
+global uniform bool pixelated_mode;
+
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.88;
 uniform float specular_value : hint_range(0.0, 1.0) = 0.12;
 
@@ -10,7 +12,7 @@ uniform float grain_scale : hint_range(0.5, 16.0) = 3.5;
 uniform bool fog_enabled = true;
 uniform vec3 fog_color : source_color = vec3(0.45, 0.50, 0.47);
 uniform float fog_start = 26.0;
-uniform float fog_end = 108.0;
+uniform float fog_end = 104.0;
 
 varying vec3 v_world_pos;
 varying float v_view_dist;
@@ -32,9 +34,15 @@ void fragment() {
 	vec3 col = COLOR.rgb;
 
 	if (grain_strength > 0.001) {
-		vec3 cell = floor(v_world_pos * grain_scale);
+		float scale = pixelated_mode ? 5.0 : grain_scale;
+		float strength = pixelated_mode ? max(grain_strength, 0.095) : grain_strength;
+		vec3 cell = floor(v_world_pos * scale);
 		float n = hash31(cell) - 0.5;
-		col += col * (n * grain_strength * 2.0);
+		col += col * (n * strength * 2.0);
+	}
+
+	if (pixelated_mode) {
+		col = floor(col * 16.0 + 0.5) / 16.0;
 	}
 
 	if (fog_enabled) {

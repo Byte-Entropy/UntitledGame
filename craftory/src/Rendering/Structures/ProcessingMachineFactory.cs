@@ -70,16 +70,15 @@ public static class ProcessingMachineFactory
         });
 
         var glassSt = MeshBuilderUtil.BeginFlatMesh();
-        Color glassTint = new(0.68f, 0.90f, 0.86f);
-        MeshBuilderUtil.AddFrustumY(glassSt, new Vector3(0.0f, 2.17f, -1.65f), 1.98f, 1.18f, 1.18f, 8, glassTint, capBottom: false, capTop: false);
-        MeshBuilderUtil.AddFrustumY(glassSt, new Vector3(0.0f, 2.17f, 1.65f), 1.98f, 1.18f, 1.18f, 8, glassTint, capBottom: false, capTop: false);
+        Color tankCasing = new(0.46f, 0.52f, 0.55f);
+        MeshBuilderUtil.AddFrustumY(glassSt, new Vector3(0.0f, 2.17f, -1.65f), 1.98f, 1.18f, 1.18f, 8, tankCasing, capBottom: false, capTop: false);
+        MeshBuilderUtil.AddFrustumY(glassSt, new Vector3(0.0f, 2.17f, 1.65f), 1.98f, 1.18f, 1.18f, 8, tankCasing, capBottom: false, capTop: false);
 
         root.AddChild(new MeshInstance3D
         {
-            Name = "GlassTanks",
+            Name = "FluidTankShells",
             Mesh = glassSt.Commit(),
-            MaterialOverride = MeshBuilderUtil.CreateGlassMaterial(glassTint, 0.38f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            MaterialOverride = MeshBuilderUtil.LoadFluidShellMaterial()
         });
 
         var fluidSt = MeshBuilderUtil.BeginFlatMesh();
