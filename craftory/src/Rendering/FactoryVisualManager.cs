@@ -24,6 +24,7 @@ public partial class FactoryVisualManager : Node3D
 
     private readonly Dictionary<int, Node3D> _machineNodes = new();
     private readonly Dictionary<int, Node3D> _pipeNodes = new();
+    private readonly Dictionary<ItemId, StandardMaterial3D> _fluidMaterials = new();
     private float _animTime;
     private Vector3 _xrayPos = new(0.0f, -9999.0f, 0.0f);
     private bool _xrayActive;
@@ -104,10 +105,14 @@ public partial class FactoryVisualManager : Node3D
                 if (node.Visible != vis) node.Visible = vis;
                 if (!vis) continue;
 
-                if (node.GetNodeOrNull<Node3D>("FluidCore") is Node3D core)
+                if (node.GetNodeOrNull<MeshInstance3D>("FluidCore") is MeshInstance3D core)
                 {
                     bool hasFluid = pipe.Fluid != ItemId.None && pipe.FillRatio > 0.02f;
                     core.Visible = hasFluid;
+                    if (hasFluid)
+                    {
+                        core.MaterialOverride = GetFluidMaterial(pipe.Fluid);
+                    }
                 }
             }
         }
@@ -199,11 +204,55 @@ public partial class FactoryVisualManager : Node3D
             float distSq = node.GlobalPosition.DistanceSquaredTo(focus);
             bool visible = distSq <= cullDistSq;
             if (node.Visible != visible) node.Visible = visible;
-            if (!visible || distSq > animDistSq) continue;
+            if (!visible) continue;
+
+            UpdateStatusLight(node, m);
+            if (distSq > animDistSq) continue;
 
             bool working = m.State == MachineState.Working;
             AnimateMachineNode(node, m, working, dt);
         }
+    }
+
+    private StandardMaterial3D GetFluidMaterial(ItemId fluid)
+    {
+        if (_fluidMaterials.TryGetValue(fluid, out StandardMaterial3D? cached)) return cached;
+
+        var (r, g, b) = ItemCatalog.GetColorRgb(fluid);
+        Color col = new(r, g, b);
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = col,
+            EmissionEnabled = true,
+            Emission = col,
+            EmissionEnergyMultiplier = fluid == ItemId.Steam ? 1.15f : 0.75f,
+            Roughness = 0.25f
+        };
+        _fluidMaterials[fluid] = mat;
+        return mat;
+    }
+
+    private static void UpdateStatusLight(Node3D root, FactoryMachine m)
+    {
+        if (root.GetNodeOrNull<Node3D>("MachineVisual")?.GetNodeOrNull<MeshInstance3D>("StatusLight") is not MeshInstance3D light)
+        {
+            return;
+        }
+        if (light.MaterialOverride is not StandardMaterial3D mat) return;
+
+        Color col = (m.PowerDrawMw > 0.0f && !m.IsPowered)
+            ? new Color(0.76f, 0.34f, 1.0f)
+            : m.State switch
+            {
+                MachineState.Working => new Color(0.24f, 0.94f, 0.44f),
+                MachineState.Blocked => new Color(0.96f, 0.68f, 0.20f),
+                MachineState.Starved => new Color(0.96f, 0.24f, 0.22f),
+                _ => new Color(0.36f, 0.40f, 0.42f)
+            };
+
+        mat.AlbedoColor = col;
+        mat.Emission = col;
+        mat.EmissionEnergyMultiplier = m.State == MachineState.Idle ? 0.5f : 2.1f;
     }
 
     private void AnimateMachineNode(Node3D root, FactoryMachine m, bool working, float dt)

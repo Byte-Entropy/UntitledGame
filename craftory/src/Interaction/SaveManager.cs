@@ -17,13 +17,14 @@ public partial class SaveManager : Node
     [Export] public float AutosaveIntervalSeconds { get; set; } = 90.0f;
 
     public const string SaveFilePath = "user://craftory_save.json";
+    public static bool PendingLoadOnStart { get; set; }
 
     private WorldTerrainView? _terrain;
     private PlayerController? _player;
     private BuildController? _builder;
     private SimulationRunner? _simRunner;
     private float _autosaveTimer;
-    public bool AutosaveEnabled { get; set; }
+    public bool AutosaveEnabled { get; set; } = true;
 
     public event Action<string>? SaveStatusChanged;
 
@@ -33,6 +34,17 @@ public partial class SaveManager : Node
         if (PlayerPath != null && !PlayerPath.IsEmpty) _player = GetNodeOrNull<PlayerController>(PlayerPath);
         if (BuildControllerPath != null && !BuildControllerPath.IsEmpty) _builder = GetNodeOrNull<BuildController>(BuildControllerPath);
         if (SimulationPath != null && !SimulationPath.IsEmpty) _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
+
+        if (PendingLoadOnStart)
+        {
+            PendingLoadOnStart = false;
+            CallDeferred(MethodName.DeferredLoad);
+        }
+    }
+
+    private void DeferredLoad()
+    {
+        LoadGame();
     }
 
     public override void _Process(double delta)

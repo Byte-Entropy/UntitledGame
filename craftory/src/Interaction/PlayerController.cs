@@ -237,7 +237,7 @@ public partial class PlayerController : CharacterBody3D
         {
             if (mb.ButtonIndex == MouseButton.Left)
             {
-                if (Input.MouseMode != Input.MouseModeEnum.Captured)
+                if (!Craftory.UI.UiMenuStack.IsAnyMenuOpen && Input.MouseMode != Input.MouseModeEnum.Captured)
                 {
                     Input.MouseMode = Input.MouseModeEnum.Captured;
                 }

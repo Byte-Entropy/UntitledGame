@@ -53,7 +53,7 @@ public partial class CompassRadarHud : CanvasLayer
             if (Terrain == null) return;
             Font font = ThemeDB.FallbackFont;
             DrawRadar(new Vector2(Size.X - RadarRadius - 18.0f, RadarRadius + 18.0f), font);
-            DrawCompass(new Vector2(Size.X * 0.5f, 22.0f), font);
+            DrawCompass(new Vector2(Size.X * 0.5f, 68.0f), font);
         }
 
         private void DrawCompass(Vector2 center, Font font)

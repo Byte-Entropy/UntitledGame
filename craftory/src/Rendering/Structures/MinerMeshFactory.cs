@@ -42,6 +42,7 @@ public static class MinerMeshFactory
 
         MeshBuilderUtil.AddFrustumY(frameSt, crown - Vector3.Up * 0.32f, 0.64f, 0.62f, 0.58f, 8, tankSteel);
         MeshBuilderUtil.AddFrustumY(frameSt, crown + Vector3.Up * 0.32f, 0.14f, 0.66f, 0.66f, 8, brass);
+        MeshBuilderUtil.AddCylinderZ(frameSt, crown + new Vector3(0.0f, 0.0f, 0.68f), 0.44f, 0.22f, 6, brass);
 
         MeshBuilderUtil.AddFrustumY(frameSt, new Vector3(-0.78f, 1.55f, 0.0f), 1.95f, 0.16f, 0.14f, 6, ironDark);
         MeshBuilderUtil.AddBox(frameSt, new Vector3(0.0f, 0.85f, -1.05f), new Vector3(0.72f, 0.56f, 0.65f), tankSteel);

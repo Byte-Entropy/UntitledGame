@@ -91,6 +91,7 @@ public partial class WorldTerrainView : Node3D
     private readonly Dictionary<int, MineralDeposit> _depositsById = new();
     private readonly HashSet<(int cx, int cz)> _pendingJobs = new();
     private readonly ConcurrentQueue<WorldChunkData> _completedChunks = new();
+    private readonly List<(float x, float z, float half)> _grassMasks = new();
 
     public override void _Ready()
     {
@@ -131,6 +132,45 @@ public partial class WorldTerrainView : Node3D
     public MineralDeposit? GetDepositById(int id) => _depositsById.GetValueOrDefault(id);
 
     public IEnumerable<MineralDeposit> GetLoadedDeposits() => _depositsById.Values;
+
+    public void CullGrassUnderBox(Vector3 worldCenter, float halfExtent)
+    {
+        _grassMasks.Add((worldCenter.X, worldCenter.Z, halfExtent));
+        float chunkSpan = _chunkSize * _tileSize;
+        int minCx = Mathf.FloorToInt((worldCenter.X - halfExtent) / chunkSpan);
+        int maxCx = Mathf.FloorToInt((worldCenter.X + halfExtent) / chunkSpan);
+        int minCz = Mathf.FloorToInt((worldCenter.Z - halfExtent) / chunkSpan);
+        int maxCz = Mathf.FloorToInt((worldCenter.Z + halfExtent) / chunkSpan);
+
+        for (int cz = minCz; cz <= maxCz; cz++)
+        {
+            for (int cx = minCx; cx <= maxCx; cx++)
+            {
+                if (_activeChunks.TryGetValue((cx, cz), out Node3D? chunkNode) &&
+                    chunkNode.GetNodeOrNull<MultiMeshInstance3D>("Grass") is MultiMeshInstance3D grassInst &&
+                    grassInst.Multimesh != null)
+                {
+                    ApplyMaskToMultiMesh(grassInst.Multimesh, worldCenter.X, worldCenter.Z, halfExtent);
+                }
+            }
+        }
+    }
+
+    public void ClearGrassMasks() => _grassMasks.Clear();
+
+    private static void ApplyMaskToMultiMesh(MultiMesh mm, float mx, float mz, float half)
+    {
+        int count = mm.InstanceCount;
+        Transform3D zero = new(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
+        for (int i = 0; i < count; i++)
+        {
+            Transform3D xf = mm.GetInstanceTransform(i);
+            if (Mathf.Abs(xf.Origin.X - mx) <= half && Mathf.Abs(xf.Origin.Z - mz) <= half)
+            {
+                mm.SetInstanceTransform(i, zero);
+            }
+        }
+    }
 
     public override void _Process(double delta)
     {
@@ -321,6 +361,10 @@ public partial class WorldTerrainView : Node3D
             MultiMesh? grassMm = PlainsGrassRenderer.BuildChunkGrassMultiMesh(data, Generator, _seed, _sharedGrassTuft);
             if (grassMm != null)
             {
+                for (int i = 0; i < _grassMasks.Count; i++)
+                {
+                    ApplyMaskToMultiMesh(grassMm, _grassMasks[i].x, _grassMasks[i].z, _grassMasks[i].half);
+                }
                 chunkNode.AddChild(new MultiMeshInstance3D
                 {
                     Name = "Grass",

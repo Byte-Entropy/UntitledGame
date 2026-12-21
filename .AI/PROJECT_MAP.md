@@ -18,8 +18,8 @@ Root `Main (Node3D)`:
 - `BuildWheelMenu (BuildWheelMenu.cs)` — `Q` hold-by-default (optionally toggle) 6-category radial menu: `STRUCTURES`, `CONVEYORS`, `PIPES`, `EXTRACTORS`, `PROCESSING`, `POWER`.
 - `EncyclopediaMenu (EncyclopediaMenu.cs)` — `H` Field Guide with ordered Era 0–4 SVG process flowcharts (`SvgFlowchartBuilder`), Power tab, and Suit/Biomes tab.
 - `MachineInspectorMenu (MachineInspectorMenu.cs)` — `F` live machine/pipe UI (state, recipe selector, pressure/fluid bars, real inventory transfers, manual Water Pump crank, Pipe Flush, clear Slag, collect outputs).
-- `SaveManager (SaveManager.cs)` — JSON Save/Load (`user://craftory_save.json`, `SaveVersion = 1`) + 90s autosave.
-- `TitleMenu (TitleMenu.cs)` — Startup Continue / New Game / Settings / Quit screen.
+- `SaveManager (SaveManager.cs)` — JSON Save/Load (`user://craftory_save.json`, `SaveVersion = 1`) + 90s autosave (`PendingLoadOnStart` flag from standalone `scenes/TitleScreen.tscn`).
+- `UiMenuStack (UiMenuStack.cs)` — Centralized modal menu stack so mouse stays visible while any menu/machine UI is open and `Esc` closes the top menu before opening `PauseMenu`.
 - `ProgressionHubMenu (ProgressionHubMenu.cs)` — `M` Era 0–4 Milestone submission hub + Sandbox Unlock All toggle.
 - `CompassRadarHud (CompassRadarHud.cs)` — Top compass strip + top-right mini-radar (Spawn Basin, mineral veins, placed machines).
 - `AssetBaker (AssetBaker.cs)` — `[Tool]` offline `.res`/`.scn` asset baker.

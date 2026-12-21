@@ -792,6 +792,11 @@ public partial class BuildController : Node3D
 
         _structuresRoot.AddChild(root);
         _placed[data.Id] = (data, root);
+
+        if (data.Type == StructureType.Floor)
+        {
+            _terrain?.CullGrassUnderBox(root.Position, _terrain.TileSize * 0.56f);
+        }
         poleStructureId = data.Id;
         return RegisterPortsFromPrefab(data.Id, root);
     }
@@ -843,6 +848,11 @@ public partial class BuildController : Node3D
 
         _structuresRoot.AddChild(root);
         _placed[data.Id] = (data, root);
+
+        if (data.Type == StructureType.Floor)
+        {
+            _terrain?.CullGrassUnderBox(root.Position, _terrain.TileSize * 0.56f);
+        }
     }
 
     private void AttachSplineReverseLever(Node3D root, CubicHermiteSpline spline, int structureId)
@@ -1297,6 +1307,11 @@ public partial class BuildController : Node3D
         Node3D root = BuildStructureNode(data, c.WorldPos);
         _structuresRoot.AddChild(root);
         _placed[data.Id] = (data, root);
+
+        if (data.Type == StructureType.Floor)
+        {
+            _terrain?.CullGrassUnderBox(root.Position, _terrain.TileSize * 0.56f);
+        }
 
         RegisterPortsFromPrefab(data.Id, root);
 

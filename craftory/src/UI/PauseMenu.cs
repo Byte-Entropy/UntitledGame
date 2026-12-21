@@ -54,7 +54,7 @@ public partial class PauseMenu : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    public override void _Input(InputEvent @event)
     {
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
@@ -74,6 +74,11 @@ public partial class PauseMenu : CanvasLayer
             {
                 if (!_isOpen)
                 {
+                    if (UiMenuStack.TryCloseTop())
+                    {
+                        GetViewport().SetInputAsHandled();
+                        return;
+                    }
                     SetMenuOpen(true);
                 }
                 else if (!_mainPanel.Visible)
@@ -215,6 +220,15 @@ public partial class PauseMenu : CanvasLayer
         var videoBtn = CreateButton("Video");
         videoBtn.Pressed += () => ShowPanel(_videoPanel);
         _mainPanel.AddChild(videoBtn);
+
+        var titleBtn = CreateButton("Return to Title");
+        titleBtn.Pressed += () =>
+        {
+            SetMenuOpen(false);
+            UiMenuStack.Clear();
+            GetTree().ChangeSceneToFile("res://scenes/TitleScreen.tscn");
+        };
+        _mainPanel.AddChild(titleBtn);
 
         var exitBtn = CreateButton("Exit");
         exitBtn.Pressed += () => GetTree().Quit();

@@ -83,7 +83,44 @@ public static class PrefabRegistry
         visual.Name = "MachineVisual";
         AttachPortMarkers(visual, type);
         AttachChimneySteamPuffs(visual, type);
+        AttachStatusLight(visual, type);
         return visual;
+    }
+
+    private static void AttachStatusLight(Node3D root, StructureType type)
+    {
+        if (!PlacedStructure.IsMachine(type)) return;
+
+        float y = type switch
+        {
+            StructureType.WaterTower => 8.75f,
+            StructureType.PowerPylon => 5.35f,
+            StructureType.LaserRelay => 4.25f,
+            StructureType.PortalGate => 4.05f,
+            StructureType.ChemicalReactor => 4.85f,
+            StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner => 3.55f,
+            StructureType.WaterBoiler => 2.45f,
+            StructureType.WaterPump => 2.45f,
+            _ => 2.65f
+        };
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.4f, 0.44f, 0.46f),
+            EmissionEnabled = true,
+            Emission = new Color(0.4f, 0.44f, 0.46f),
+            EmissionEnergyMultiplier = 2.0f,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "StatusLight",
+            Position = new Vector3(0.0f, y, 0.0f),
+            Mesh = new BoxMesh { Size = new Vector3(0.24f, 0.24f, 0.24f) },
+            MaterialOverride = mat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
     }
 
     private static void AttachChimneySteamPuffs(Node3D root, StructureType type)
@@ -154,7 +191,7 @@ public static class PrefabRegistry
 
             case StructureType.SteamMiner:
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -1.55f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.72f, 1.55f), Mathf.Pi);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 3.05f, 0.94f), Mathf.Pi);
                 break;
 
             case StructureType.ElectricMiner:

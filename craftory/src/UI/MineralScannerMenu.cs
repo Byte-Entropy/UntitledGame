@@ -28,12 +28,13 @@ public partial class MineralScannerMenu : CanvasLayer
         SetOpen(false);
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    public override void _Input(InputEvent @event)
     {
         if (GetTree().Paused) return;
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo && KeybindConfig.Matches(key, GameAction.Scanner))
         {
+            if (!_isOpen && UiMenuStack.IsAnyMenuOpen) return;
             SetOpen(!_isOpen);
             GetViewport().SetInputAsHandled();
         }
@@ -43,7 +44,8 @@ public partial class MineralScannerMenu : CanvasLayer
     {
         _isOpen = open;
         _root.Visible = open;
-        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        if (open) UiMenuStack.RegisterOpen(this, () => SetOpen(false));
+        else UiMenuStack.RegisterClosed(this);
     }
 
     private void SelectMineral(OreType ore)

@@ -37,12 +37,13 @@ public partial class InventoryMenu : CanvasLayer
         SetOpen(false);
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    public override void _Input(InputEvent @event)
     {
         if (GetTree().Paused) return;
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo && KeybindConfig.Matches(key, GameAction.Inventory))
         {
+            if (!_isOpen && UiMenuStack.IsAnyMenuOpen) return;
             SetOpen(!_isOpen);
             GetViewport().SetInputAsHandled();
         }
@@ -60,12 +61,15 @@ public partial class InventoryMenu : CanvasLayer
     {
         _isOpen = open;
         _root.Visible = open;
-        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-
         if (open)
         {
+            UiMenuStack.RegisterOpen(this, () => SetOpen(false));
             RebuildPreviewModel();
             RefreshInventoryList();
+        }
+        else
+        {
+            UiMenuStack.RegisterClosed(this);
         }
     }
 
@@ -212,16 +216,21 @@ public partial class InventoryMenu : CanvasLayer
 
         var panel = new PanelContainer
         {
-            CustomMinimumSize = new Vector2(720, 440)
+            CustomMinimumSize = new Vector2(780, 480)
         };
         var style = new StyleBoxFlat
         {
-            BgColor = new Color(0.10f, 0.12f, 0.11f, 0.95f),
-            BorderColor = new Color(0.35f, 0.42f, 0.36f, 0.95f),
+            BgColor = new Color(0.09f, 0.11f, 0.11f, 0.96f),
+            BorderColor = new Color(0.36f, 0.44f, 0.40f, 0.95f),
             BorderWidthTop = 2,
             BorderWidthBottom = 2,
             BorderWidthLeft = 2,
             BorderWidthRight = 2,
+            CornerRadiusTopLeft = 10,
+            CornerRadiusTopRight = 10,
+            CornerRadiusBottomLeft = 10,
+            CornerRadiusBottomRight = 10,
+            AntiAliasing = true,
             ContentMarginTop = 18,
             ContentMarginBottom = 18,
             ContentMarginLeft = 18,
@@ -323,17 +332,16 @@ public partial class InventoryMenu : CanvasLayer
             HorizontalAlignment = HorizontalAlignment.Center
         });
 
-        var scroll = new ScrollContainer
-        {
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill
-        };
-        col.AddChild(scroll);
-
         _inventoryList = new VBoxContainer
         {
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
         };
-        _inventoryList.AddThemeConstantOverride("separation", 6);
-        scroll.AddChild(_inventoryList);
+        _inventoryList.AddThemeConstantOverride("separation", 5);
+        col.AddChild(_inventoryList);
+
+        var closeBtn = new Button { Text = "Close [Tab / Esc]", CustomMinimumSize = new Vector2(0, 32) };
+        closeBtn.Pressed += () => SetOpen(false);
+        col.AddChild(closeBtn);
     }
 }

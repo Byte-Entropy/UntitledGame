@@ -17,7 +17,6 @@
 [ext_resource type="Script" path="res://src/Tools/AssetBaker.cs" id="15_baker"]
 [ext_resource type="Script" path="res://src/UI/MachineInspectorMenu.cs" id="16_inspector"]
 [ext_resource type="Script" path="res://src/Interaction/SaveManager.cs" id="17_save"]
-[ext_resource type="Script" path="res://src/UI/TitleMenu.cs" id="18_title"]
 [ext_resource type="Script" path="res://src/UI/ProgressionHubMenu.cs" id="19_hub"]
 [ext_resource type="Script" path="res://src/UI/CompassRadarHud.cs" id="20_radar"]
 
@@ -138,11 +137,6 @@ TerrainPath = NodePath("../WorldTerrain")
 PlayerPath = NodePath("../Player")
 BuildControllerPath = NodePath("../BuildController")
 SimulationPath = NodePath("../SimulationRunner")
-
-[node name="TitleMenu" type="CanvasLayer" parent="."]
-script = ExtResource("18_title")
-SaveManagerPath = NodePath("../SaveManager")
-PauseMenuPath = NodePath("../PauseMenu")
 
 [node name="ProgressionHubMenu" type="CanvasLayer" parent="."]
 script = ExtResource("19_hub")

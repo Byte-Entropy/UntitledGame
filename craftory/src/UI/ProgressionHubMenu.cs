@@ -47,22 +47,15 @@ public partial class ProgressionHubMenu : CanvasLayer
         SetOpen(false);
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    public override void _Input(InputEvent @event)
     {
         if (GetTree().Paused) return;
 
-        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.M)
         {
-            if (key.Keycode == Key.M)
-            {
-                SetOpen(!_isOpen);
-                GetViewport().SetInputAsHandled();
-            }
-            else if (_isOpen && key.Keycode == Key.Escape)
-            {
-                SetOpen(false);
-                GetViewport().SetInputAsHandled();
-            }
+            if (!_isOpen && UiMenuStack.IsAnyMenuOpen) return;
+            SetOpen(!_isOpen);
+            GetViewport().SetInputAsHandled();
         }
     }
 
@@ -70,8 +63,15 @@ public partial class ProgressionHubMenu : CanvasLayer
     {
         _isOpen = open;
         _root.Visible = open;
-        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-        if (open) RefreshView();
+        if (open)
+        {
+            UiMenuStack.RegisterOpen(this, () => SetOpen(false));
+            RefreshView();
+        }
+        else
+        {
+            UiMenuStack.RegisterClosed(this);
+        }
     }
 
     private void RefreshView()

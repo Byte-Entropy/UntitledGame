@@ -282,17 +282,36 @@ public partial class InteractionHud : CanvasLayer
         {
             Name = "PromptLabel",
             HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _promptLabel.AnchorLeft = 0.03f;
-        _promptLabel.AnchorRight = 0.97f;
+        _promptLabel.AnchorLeft = 0.08f;
+        _promptLabel.AnchorRight = 0.92f;
         _promptLabel.AnchorTop = 1.0f;
         _promptLabel.AnchorBottom = 1.0f;
-        _promptLabel.OffsetTop = -132;
-        _promptLabel.OffsetBottom = -82;
-        _promptLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.96f, 0.88f));
+        _promptLabel.OffsetTop = -126;
+        _promptLabel.OffsetBottom = -84;
+        _promptLabel.AddThemeColorOverride("font_color", new Color(0.96f, 0.97f, 0.92f));
+        _promptLabel.AddThemeStyleboxOverride("normal", new StyleBoxFlat
+        {
+            BgColor = new Color(0.05f, 0.07f, 0.07f, 0.78f),
+            BorderColor = new Color(0.28f, 0.36f, 0.34f, 0.72f),
+            BorderWidthTop = 1,
+            BorderWidthBottom = 1,
+            BorderWidthLeft = 1,
+            BorderWidthRight = 1,
+            CornerRadiusTopLeft = 6,
+            CornerRadiusTopRight = 6,
+            CornerRadiusBottomLeft = 6,
+            CornerRadiusBottomRight = 6,
+            AntiAliasing = true,
+            ContentMarginTop = 4,
+            ContentMarginBottom = 4,
+            ContentMarginLeft = 12,
+            ContentMarginRight = 12
+        });
         root.AddChild(_promptLabel);
 
         _toastLabel = new Label

@@ -78,11 +78,15 @@ public partial class BuildWheelMenu : CanvasLayer
     {
         _isOpen = open;
         _wheel.Visible = open;
-        if (open && _builder != null)
+        if (open)
         {
-            _wheel.SyncToStructure(_builder.SelectedType);
+            if (_builder != null) _wheel.SyncToStructure(_builder.SelectedType);
+            UiMenuStack.RegisterOpen(this, () => SetOpen(false));
         }
-        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        else
+        {
+            UiMenuStack.RegisterClosed(this);
+        }
     }
 
     private void OnItemSelected(StructureType type)

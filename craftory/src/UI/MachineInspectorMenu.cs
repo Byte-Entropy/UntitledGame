@@ -61,11 +61,11 @@ public partial class MachineInspectorMenu : CanvasLayer
         SetOpen(false);
     }
 
-    public override void _UnhandledInput(InputEvent @event)
+    public override void _Input(InputEvent @event)
     {
         if (!_isOpen || GetTree().Paused) return;
 
-        if (@event is InputEventKey key && key.Pressed && !key.Echo && (key.Keycode == Key.F || key.Keycode == Key.Escape))
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.F)
         {
             SetOpen(false);
             GetViewport().SetInputAsHandled();
@@ -102,12 +102,16 @@ public partial class MachineInspectorMenu : CanvasLayer
     {
         _isOpen = open;
         _root.Visible = open;
-        if (!open)
+        if (open)
+        {
+            UiMenuStack.RegisterOpen(this, () => SetOpen(false));
+        }
+        else
         {
             _machine = null;
             _pipe = null;
+            UiMenuStack.RegisterClosed(this);
         }
-        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
 
     private void PopulateRecipes()
@@ -171,15 +175,24 @@ public partial class MachineInspectorMenu : CanvasLayer
         _fluidBar.Visible = true;
         _flushPipeBtn.Visible = false;
 
-        _titleLabel.Text = m.Kind.ToString().ToUpperInvariant();
-        _stateLabel.Text = $"[{m.State.ToString().ToUpperInvariant()}]";
-        _stateLabel.AddThemeColorOverride("font_color", m.State switch
+        _titleLabel.Text = FormatMachineTitle(m.Kind);
+        bool unpowered = m.PowerDrawMw > 0.0f && !m.IsPowered;
+        if (unpowered)
         {
-            MachineState.Working => new Color(0.42f, 0.94f, 0.56f),
-            MachineState.Blocked => new Color(0.96f, 0.72f, 0.28f),
-            MachineState.Starved => new Color(0.96f, 0.36f, 0.32f),
-            _ => new Color(0.76f, 0.80f, 0.78f)
-        });
+            _stateLabel.Text = "[UNPOWERED]";
+            _stateLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.44f, 1.0f));
+        }
+        else
+        {
+            _stateLabel.Text = $"[{m.State.ToString().ToUpperInvariant()}]";
+            _stateLabel.AddThemeColorOverride("font_color", m.State switch
+            {
+                MachineState.Working => new Color(0.42f, 0.94f, 0.56f),
+                MachineState.Blocked => new Color(0.96f, 0.72f, 0.28f),
+                MachineState.Starved => new Color(0.96f, 0.36f, 0.32f),
+                _ => new Color(0.76f, 0.80f, 0.78f)
+            });
+        }
         _noteLabel.Text = m.StatusNote;
 
         float barVal = m.Kind is MachineKind.WaterBoiler or MachineKind.SteamTurbine
@@ -333,12 +346,12 @@ public partial class MachineInspectorMenu : CanvasLayer
 
         _progressCaption = new Label { Text = "Progress" };
         vb.AddChild(_progressCaption);
-        _progressBar = new ProgressBar { MinValue = 0, MaxValue = 100, CustomMinimumSize = new Vector2(0, 20) };
+        _progressBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 18) };
         vb.AddChild(_progressBar);
 
         _fluidCaption = new Label { Text = "Fluid" };
         vb.AddChild(_fluidCaption);
-        _fluidBar = new ProgressBar { MinValue = 0, MaxValue = 100, CustomMinimumSize = new Vector2(0, 20) };
+        _fluidBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 18) };
         vb.AddChild(_fluidBar);
 
         _detailsLabel = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -390,4 +403,23 @@ public partial class MachineInspectorMenu : CanvasLayer
         closeBtn.Pressed += () => SetOpen(false);
         vb.AddChild(closeBtn);
     }
+
+    private static string FormatMachineTitle(MachineKind kind) => kind switch
+    {
+        MachineKind.ManualBloomery => "MANUAL BLOOMERY",
+        MachineKind.WaterBoiler => "WATER BOILER",
+        MachineKind.SteamMiner => "STEAM MINER",
+        MachineKind.ElectricMiner => "ELECTRIC MINER",
+        MachineKind.LaserOpticMiner => "LASER OPTIC MINER",
+        MachineKind.Smelter => "SMELTER",
+        MachineKind.ChemicalReactor => "CHEMICAL REACTOR",
+        MachineKind.PcbAssembler => "PCB ASSEMBLER",
+        MachineKind.SteamTurbine => "STEAM TURBINE",
+        MachineKind.PowerPylon => "POWER PYLON",
+        MachineKind.LaserRelay => "OPTICAL LASER RELAY",
+        MachineKind.PortalGate => "SPATIAL PORTAL GATE",
+        MachineKind.WaterPump => "WATER PUMP",
+        MachineKind.WaterTower => "WATER TOWER",
+        _ => kind.ToString().ToUpperInvariant()
+    };
 }
