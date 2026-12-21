@@ -1,3 +1,4 @@
+using System.Text;
 using Craftory.Interaction;
 using Craftory.Simulation;
 using Godot;
@@ -12,16 +13,32 @@ public partial class InteractionHud : CanvasLayer
     private PlayerController? _player;
     private BuildController? _buildController;
     private ColorRect _crosshair = null!;
-    private ColorRect _oceanFogOverlay = null!;
     private ColorRect _damageFlash = null!;
+    private ColorRect _oceanFogOverlay = null!;
     private Label _oceanWarningLabel = null!;
-    private Label _promptLabel = null!;
     private Label _toastLabel = null!;
     private ProgressBar _healthBar = null!;
     private ProgressBar _staminaBar = null!;
-    private ProgressBar _dismantleBar = null!;
-    private PanelContainer[] _hotbarSlots = new PanelContainer[6];
-    private ToolIconView[] _hotbarIcons = new ToolIconView[6];
+
+    private CenterContainer _bottomStripHost = null!;
+    private CutCornerPanel _instrumentPlate = null!;
+    private HBoxContainer _instrumentRow = null!;
+    private AnalogBarGauge _dismantleGauge = null!;
+
+    private HBoxContainer _pipeReadoutRow = null!;
+    private TextureRect _pipeFluidIcon = null!;
+    private ColorRect _pipeFluidSwatch = null!;
+    private Label _pipeFluidLabel = null!;
+    private Label _pipeFlowLabel = null!;
+    private Label _pipeLiftLabel = null!;
+    private AnalogBarGauge _pipeFillGauge = null!;
+    private Label _pipeFillPctLabel = null!;
+
+    private HBoxContainer _genericPromptRow = null!;
+    private string _lastPromptSignature = "";
+
+    private readonly PanelContainer[] _hotbarSlots = new PanelContainer[6];
+    private readonly ToolIconView[] _hotbarIcons = new ToolIconView[6];
     private StyleBoxFlat _slotNormalStyle = null!;
     private StyleBoxFlat _slotActiveStyle = null!;
     private float _toastTimer;
@@ -29,7 +46,7 @@ public partial class InteractionHud : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 4;
+        Layer = 5;
         BuildUi();
 
         if (PlayerPath != null && !PlayerPath.IsEmpty)
@@ -50,8 +67,8 @@ public partial class InteractionHud : CanvasLayer
             _buildController = GetNodeOrNull<BuildController>(BuildControllerPath);
             if (_buildController != null)
             {
-                _buildController.StructureChanged += t => ShowToast($"Selected: {PlacedStructure.GetDisplayName(t)}");
-                _buildController.BuildModeChanged += m => ShowToast($"Build Mode: {PlacedStructure.GetModeName(m)}");
+                _buildController.StructureChanged += t => ShowToast($"SELECTED: {PlacedStructure.GetDisplayName(t).ToUpperInvariant()}");
+                _buildController.BuildModeChanged += m => ShowToast($"MODE: {PlacedStructure.GetModeName(m).ToUpperInvariant()}");
                 _buildController.ActionToast += ShowToast;
             }
         }
@@ -79,77 +96,10 @@ public partial class InteractionHud : CanvasLayer
             _damageFlashTimer -= (float)delta;
             _damageFlash.Visible = _damageFlashTimer > 0.0f;
             float a = Mathf.Clamp(_damageFlashTimer / 0.35f, 0.0f, 1.0f) * 0.38f;
-            _damageFlash.Color = new Color(0.85f, 0.12f, 0.10f, a);
+            _damageFlash.Color = new Color(0.72f, 0.16f, 0.14f, a);
         }
 
-        if (_crosshair.Visible && _buildController != null && _buildController.IsDismantleMode)
-        {
-            string filterText = _buildController.DismantleFilter.HasValue
-                ? PlacedStructure.GetDisplayName(_buildController.DismantleFilter.Value)
-                : "Off";
-            string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
-            string filterKey = KeybindConfig.GetKeyName(GameAction.DismantleFilter);
-            int count = _buildController.DismantleTargetCount;
-            _promptLabel.Text = $"DISMANTLE (Filter: {filterText})  |  Hold [LMB] Remove ({count})  [Ctrl] Multi  [{filterKey}] Filter  [{disKey}] Exit";
-            _promptLabel.Visible = true;
-
-            float prog = _buildController.DismantleProgress;
-            _dismantleBar.Visible = prog > 0.001f;
-            _dismantleBar.Value = prog * 100.0f;
-        }
-        else if (_crosshair.Visible && _player != null && _player.HoveredBeltLeverId > 0)
-        {
-            _dismantleBar.Visible = false;
-            _promptLabel.Text = "[LMB] Reverse Belt Line";
-            _promptLabel.Visible = true;
-        }
-        else if (_crosshair.Visible && _buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredSplinePipe() is SplinePipe pipe)
-        {
-            _dismantleBar.Visible = false;
-            string fluidName = ItemCatalog.GetDisplayName(pipe.Fluid);
-            _promptLabel.Text = $"Spline Pipe  |  Fluid: {fluidName}  |  Flow: {pipe.FlowRatePerMin:F0} m^3/min  |  Head Lift: {pipe.HeadLiftMeters:F1}m  |  Fill: {pipe.FillRatio * 100.0f:F0}%";
-            _promptLabel.Visible = true;
-        }
-        else if (_crosshair.Visible && _buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredMachine() is FactoryMachine m)
-        {
-            _dismantleBar.Visible = false;
-            string outText = m.OutputCount > 0 ? $"Out: {m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem)}" : "Out: 0";
-            string extra = m.Kind == MachineKind.ManualBloomery
-                ? $"  |  Fuel: {m.FuelCount}  Slag: {m.SlagCount}"
-                : m.Kind == MachineKind.WaterBoiler
-                    ? $"  |  Fuel: {m.FuelCount}  Press: {m.BoilerPressure * 100.0f:F0}%"
-                    : "";
-            _promptLabel.Text = $"{m.Kind} [{m.State}]  |  {outText}{extra}  |  [F] Interact";
-            _promptLabel.Visible = true;
-        }
-        else if (_crosshair.Visible && _buildController != null && _buildController.IsBuildModeActive)
-        {
-            _dismantleBar.Visible = false;
-            string piece = PlacedStructure.GetDisplayName(_buildController.SelectedType);
-            string mode = PlacedStructure.GetModeName(_buildController.CurrentBuildMode);
-            string wheelKey = KeybindConfig.GetKeyName(GameAction.BuildWheel);
-            string modeKey = KeybindConfig.GetKeyName(GameAction.BuildMode);
-            string rotKey = KeybindConfig.GetKeyName(GameAction.RotateBuild);
-            string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
-            string actionHint = _buildController.IsAnchoring ? "[LMB] Finish  [RMB] Cancel" : "[LMB] Place  [MMB] Copy";
-            _promptLabel.Text = $"{piece} ({mode})  |  {actionHint}  [{wheelKey}] Wheel  [{modeKey}] Mode  [{rotKey}] Rotate  [{disKey}] Dismantle";
-            _promptLabel.Visible = true;
-        }
-        else if (_player?.HoveredDeposit != null && _crosshair.Visible)
-        {
-            _dismantleBar.Visible = false;
-            MineralDeposit d = _player.HoveredDeposit;
-            string name = MineralDeposit.GetDisplayName(d.Ore);
-            _promptLabel.Text = _player.EquippedTool == ToolType.Chisel
-                ? $"[LMB] Mine {name}"
-                : $"Equip Chisel [1] to mine {name}";
-            _promptLabel.Visible = true;
-        }
-        else
-        {
-            _dismantleBar.Visible = false;
-            _promptLabel.Visible = false;
-        }
+        UpdateBottomInstrumentStrip();
 
         if (_toastTimer > 0.0f)
         {
@@ -160,16 +110,167 @@ public partial class InteractionHud : CanvasLayer
         }
     }
 
+    private void UpdateBottomInstrumentStrip()
+    {
+        if (!_crosshair.Visible)
+        {
+            _bottomStripHost.Visible = false;
+            _dismantleGauge.Visible = false;
+            return;
+        }
+
+        if (_buildController != null && _buildController.IsDismantleMode)
+        {
+            string filterText = _buildController.DismantleFilter.HasValue
+                ? PlacedStructure.GetDisplayName(_buildController.DismantleFilter.Value).ToUpperInvariant()
+                : "ALL";
+            string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
+            string filterKey = KeybindConfig.GetKeyName(GameAction.DismantleFilter);
+            int count = _buildController.DismantleTargetCount;
+
+            ShowGenericPrompt(
+                $"DIS_{filterText}_{count}",
+                "DISMANTLE", IndustrialTheme.SignalWarn,
+                $"FILTER: {filterText} ({count})",
+                ("LMB", "HOLD REMOVE"), ("CTRL", "MULTI"), (filterKey, "FILTER"), (disKey, "EXIT"));
+
+            float prog = _buildController.DismantleProgress;
+            _dismantleGauge.Visible = prog > 0.001f;
+            _dismantleGauge.SetValue(prog, IndustrialTheme.SignalWarn);
+            return;
+        }
+
+        _dismantleGauge.Visible = false;
+
+        if (_player != null && _player.HoveredBeltLeverId > 0)
+        {
+            ShowGenericPrompt("LEVER", "BELT LEVER", IndustrialTheme.SignalSolid, "", ("LMB", "REVERSE LINE"));
+            return;
+        }
+
+        if (_buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredSplinePipe() is SplinePipe pipe)
+        {
+            ShowPipeInstrument(pipe);
+            return;
+        }
+
+        if (_buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredMachine() is FactoryMachine m)
+        {
+            bool unpowered = m.PowerDrawMw > 0.0f && !m.IsPowered;
+            string tag = unpowered ? "UNPOWERED" : m.State.ToString().ToUpperInvariant();
+            Color tagCol = unpowered ? IndustrialTheme.SignalWarn
+                : m.State == MachineState.Working ? IndustrialTheme.SignalOk
+                : m.State == MachineState.Blocked ? IndustrialTheme.SignalSolid
+                : m.State == MachineState.Starved ? IndustrialTheme.SignalWarn
+                : IndustrialTheme.MutedText;
+
+            string title = MachineInspectorMenu.FormatMachineTitle(m.Kind);
+            string stat = m.OutputCount > 0 ? $"OUT {m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem).ToUpperInvariant()}" : m.StatusNote.ToUpperInvariant();
+            ShowGenericPrompt($"M_{m.StructureId}_{tag}_{stat}", tag, tagCol, $"{title} · {stat}", ("F", "INSPECT"));
+            return;
+        }
+
+        if (_buildController != null && _buildController.IsBuildModeActive)
+        {
+            string piece = PlacedStructure.GetDisplayName(_buildController.SelectedType).ToUpperInvariant();
+            string mode = PlacedStructure.GetModeName(_buildController.CurrentBuildMode).ToUpperInvariant();
+            string wheelKey = KeybindConfig.GetKeyName(GameAction.BuildWheel);
+            string modeKey = KeybindConfig.GetKeyName(GameAction.BuildMode);
+            string rotKey = KeybindConfig.GetKeyName(GameAction.RotateBuild);
+            string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);
+
+            if (_buildController.IsAnchoring)
+            {
+                ShowGenericPrompt($"BA_{piece}_{mode}", "BUILD", IndustrialTheme.Brass, $"{piece} [{mode}]",
+                    ("LMB", "FINISH"), ("RMB", "CANCEL"), (wheelKey, "WHEEL"));
+            }
+            else
+            {
+                ShowGenericPrompt($"B_{piece}_{mode}", "BUILD", IndustrialTheme.Brass, $"{piece} [{mode}]",
+                    ("LMB", "PLACE"), ("MMB", "COPY"), (wheelKey, "WHEEL"), (modeKey, "MODE"), (rotKey, "ROT"), (disKey, "DEL"), ("B", "EXIT"));
+            }
+            return;
+        }
+
+        if (_player?.HoveredDeposit != null)
+        {
+            MineralDeposit d = _player.HoveredDeposit;
+            string name = MineralDeposit.GetDisplayName(d.Ore).ToUpperInvariant();
+            ShowGenericPrompt($"DEP_{d.Ore}", "DEPOSIT", IndustrialTheme.SignalOk, name, ("LMB", "MINE"), ("B", "BUILD"));
+            return;
+        }
+
+        _bottomStripHost.Visible = false;
+    }
+
+    private void ShowPipeInstrument(SplinePipe pipe)
+    {
+        _bottomStripHost.Visible = true;
+        _pipeReadoutRow.Visible = true;
+        _genericPromptRow.Visible = false;
+
+        var (r, g, b) = pipe.Fluid == ItemId.None ? (0.48f, 0.54f, 0.55f) : ItemCatalog.GetColorRgb(pipe.Fluid);
+        Color fluidCol = new(r, g, b);
+
+        _pipeFluidSwatch.Color = fluidCol;
+        _pipeFluidIcon.Texture = IndustrialTheme.GetSvgIcon("pipe_fluid", fluidCol);
+        _pipeFluidLabel.Text = pipe.Fluid == ItemId.None ? "EMPTY" : ItemCatalog.GetDisplayName(pipe.Fluid).ToUpperInvariant();
+        _pipeFlowLabel.Text = $"{pipe.FlowRatePerMin,3:F0} m³/m";
+        _pipeLiftLabel.Text = $"{pipe.HeadLiftMeters,4:F1}m";
+        _pipeFillGauge.SetValue(pipe.FillRatio, pipe.Fluid == ItemId.None ? IndustrialTheme.MutedText : fluidCol);
+        _pipeFillPctLabel.Text = $"{Mathf.RoundToInt(pipe.FillRatio * 100.0f),3}%";
+    }
+
+    private void ShowGenericPrompt(string sig, string badge, Color badgeCol, string info, params (string key, string action)[] keys)
+    {
+        _bottomStripHost.Visible = true;
+        _pipeReadoutRow.Visible = false;
+        _genericPromptRow.Visible = true;
+
+        if (_lastPromptSignature == sig) return;
+        _lastPromptSignature = sig;
+
+        foreach (Node child in _genericPromptRow.GetChildren()) child.QueueFree();
+
+        var tagPlate = new CutCornerPanel
+        {
+            Chamfer = 4.0f,
+            FillColor = IndustrialTheme.RecessedWell,
+            BorderColor = badgeCol,
+            ShowRivets = false,
+            ShowBrushedLines = false,
+            PaddingH = 8,
+            PaddingV = 2,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        Label tagLbl = IndustrialTheme.CreateHeaderLabel(badge, 12, badgeCol);
+        tagLbl.MouseFilter = Control.MouseFilterEnum.Ignore;
+        tagPlate.AddContent(tagLbl);
+        _genericPromptRow.AddChild(tagPlate);
+
+        if (!string.IsNullOrEmpty(info))
+        {
+            Label infoLbl = IndustrialTheme.CreateMonoLabel(info, 12, IndustrialTheme.SteelText);
+            infoLbl.MouseFilter = Control.MouseFilterEnum.Ignore;
+            _genericPromptRow.AddChild(infoLbl);
+        }
+
+        for (int i = 0; i < keys.Length; i++)
+        {
+            _genericPromptRow.AddChild(IndustrialTheme.CreateKeycap(keys[i].key, keys[i].action));
+        }
+    }
+
     private void OnDepositMined(OreType ore, int gained, int total)
     {
-        ShowToast($"+{gained} {MineralDeposit.GetDisplayName(ore)}  (Total: {total})");
+        ShowToast($"+{gained} {MineralDeposit.GetDisplayName(ore).ToUpperInvariant()}  (TOTAL: {total})");
     }
 
     private void OnEquipmentChanged(int slot, ToolType tool)
     {
         RefreshHotbar();
         string name = ToolInfo.GetDisplayName(tool);
-        ShowToast(string.IsNullOrEmpty(name) ? "Equipped: Empty" : $"Equipped: {name}");
+        ShowToast(string.IsNullOrEmpty(name) ? "HANDS: EMPTY" : $"EQUIPPED: {name.ToUpperInvariant()}");
     }
 
     private void OnPlayerDamaged(float amount)
@@ -181,7 +282,7 @@ public partial class InteractionHud : CanvasLayer
 
     private void OnAttackDodged()
     {
-        ShowToast("DODGED! (Roll I-Frames)");
+        ShowToast("EVADED (I-FRAMES)");
     }
 
     public void ShowToast(string text)
@@ -223,113 +324,169 @@ public partial class InteractionHud : CanvasLayer
         _oceanFogOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         root.AddChild(_oceanFogOverlay);
 
+        _oceanWarningLabel = IndustrialTheme.CreateHeaderLabel("DEEP WATER FOG — RETURN TO LAND", 16, IndustrialTheme.SignalWarn);
+        _oceanWarningLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        _oceanWarningLabel.Visible = false;
+        _oceanWarningLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _oceanWarningLabel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _oceanWarningLabel.OffsetLeft = -220;
+        _oceanWarningLabel.OffsetRight = 220;
+        _oceanWarningLabel.OffsetTop = 104;
+        _oceanWarningLabel.OffsetBottom = 132;
+        root.AddChild(_oceanWarningLabel);
+
         _damageFlash = new ColorRect
         {
             Name = "DamageFlash",
-            Color = new Color(0.85f, 0.12f, 0.10f, 0.0f),
+            Color = new Color(0.72f, 0.16f, 0.14f, 0.0f),
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _damageFlash.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         root.AddChild(_damageFlash);
 
-        _oceanWarningLabel = new Label
-        {
-            Name = "OceanWarningLabel",
-            Text = "DENSE OCEAN FOG — TURN BACK!",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Visible = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
-        _oceanWarningLabel.AnchorLeft = 0.05f;
-        _oceanWarningLabel.AnchorRight = 0.95f;
-        _oceanWarningLabel.AnchorTop = 0.0f;
-        _oceanWarningLabel.AnchorBottom = 0.0f;
-        _oceanWarningLabel.OffsetTop = 64;
-        _oceanWarningLabel.OffsetBottom = 94;
-        _oceanWarningLabel.AddThemeColorOverride("font_color", new Color(0.98f, 0.38f, 0.24f));
-        root.AddChild(_oceanWarningLabel);
-
-        BuildVitalsBars(root);
-        BuildHotbar(root);
-
-        var center = new CenterContainer { Name = "CrosshairCenter" };
-        center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        center.MouseFilter = Control.MouseFilterEnum.Ignore;
-        root.AddChild(center);
-
         _crosshair = new ColorRect
         {
             Name = "Crosshair",
+            Color = IndustrialTheme.SteelText,
             CustomMinimumSize = new Vector2(4, 4),
-            Color = new Color(0.92f, 0.96f, 0.90f, 0.85f),
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        center.AddChild(_crosshair);
+        _crosshair.SetAnchorsPreset(Control.LayoutPreset.Center);
+        _crosshair.OffsetLeft = -2;
+        _crosshair.OffsetTop = -2;
+        _crosshair.OffsetRight = 2;
+        _crosshair.OffsetBottom = 2;
+        root.AddChild(_crosshair);
 
-        _dismantleBar = CreateBar(new Color(0.92f, 0.34f, 0.18f), 10);
-        _dismantleBar.CustomMinimumSize = new Vector2(180, 10);
-        _dismantleBar.SetAnchorsPreset(Control.LayoutPreset.Center);
-        _dismantleBar.OffsetLeft = -90;
-        _dismantleBar.OffsetRight = 90;
-        _dismantleBar.OffsetTop = 20;
-        _dismantleBar.OffsetBottom = 30;
-        _dismantleBar.Visible = false;
-        root.AddChild(_dismantleBar);
+        BuildVitalsBars(root);
+        BuildHotbar(root);
+        BuildBottomInstrumentStrip(root);
 
-        _promptLabel = new Label
+        _dismantleGauge = new AnalogBarGauge
         {
-            Name = "PromptLabel",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Visible = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore
+            Segments = 12,
+            CustomMinimumSize = new Vector2(260, 14)
         };
-        _promptLabel.AnchorLeft = 0.08f;
-        _promptLabel.AnchorRight = 0.92f;
-        _promptLabel.AnchorTop = 1.0f;
-        _promptLabel.AnchorBottom = 1.0f;
-        _promptLabel.OffsetTop = -126;
-        _promptLabel.OffsetBottom = -84;
-        _promptLabel.AddThemeColorOverride("font_color", new Color(0.96f, 0.97f, 0.92f));
-        _promptLabel.AddThemeStyleboxOverride("normal", new StyleBoxFlat
-        {
-            BgColor = new Color(0.05f, 0.07f, 0.07f, 0.78f),
-            BorderColor = new Color(0.28f, 0.36f, 0.34f, 0.72f),
-            BorderWidthTop = 1,
-            BorderWidthBottom = 1,
-            BorderWidthLeft = 1,
-            BorderWidthRight = 1,
-            CornerRadiusTopLeft = 6,
-            CornerRadiusTopRight = 6,
-            CornerRadiusBottomLeft = 6,
-            CornerRadiusBottomRight = 6,
-            AntiAliasing = true,
-            ContentMarginTop = 4,
-            ContentMarginBottom = 4,
-            ContentMarginLeft = 12,
-            ContentMarginRight = 12
-        });
-        root.AddChild(_promptLabel);
+        _dismantleGauge.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        _dismantleGauge.OffsetLeft = -130;
+        _dismantleGauge.OffsetRight = 130;
+        _dismantleGauge.OffsetTop = -146;
+        _dismantleGauge.OffsetBottom = -132;
+        root.AddChild(_dismantleGauge);
 
-        _toastLabel = new Label
-        {
-            Name = "ToastLabel",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Visible = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore
-        };
+        _toastLabel = IndustrialTheme.CreateMonoLabel("", 13, IndustrialTheme.Brass);
+        _toastLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        _toastLabel.Visible = false;
+        _toastLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
         _toastLabel.AnchorLeft = 0.05f;
         _toastLabel.AnchorRight = 0.95f;
         _toastLabel.AnchorTop = 1.0f;
         _toastLabel.AnchorBottom = 1.0f;
-        _toastLabel.OffsetTop = -168;
-        _toastLabel.OffsetBottom = -136;
-        _toastLabel.AddThemeColorOverride("font_color", new Color(0.75f, 0.96f, 0.72f));
+        _toastLabel.OffsetTop = -176;
+        _toastLabel.OffsetBottom = -150;
         root.AddChild(_toastLabel);
+    }
+
+    private void BuildBottomInstrumentStrip(Control root)
+    {
+        _bottomStripHost = new CenterContainer
+        {
+            Name = "BottomInstrumentHost",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _bottomStripHost.AnchorLeft = 0.02f;
+        _bottomStripHost.AnchorRight = 0.98f;
+        _bottomStripHost.AnchorTop = 1.0f;
+        _bottomStripHost.AnchorBottom = 1.0f;
+        _bottomStripHost.OffsetTop = -128;
+        _bottomStripHost.OffsetBottom = -82;
+        root.AddChild(_bottomStripHost);
+
+        _instrumentPlate = new CutCornerPanel
+        {
+            Chamfer = 9.0f,
+            FillColor = new Color(IndustrialTheme.GunmetalBase, 0.94f),
+            BorderColor = IndustrialTheme.Brass,
+            ShowRivets = true,
+            ShowBrushedLines = true,
+            PaddingH = 16,
+            PaddingV = 7,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _bottomStripHost.AddChild(_instrumentPlate);
+
+        _instrumentRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _instrumentPlate.AddContent(_instrumentRow);
+
+        _pipeReadoutRow = new HBoxContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _pipeReadoutRow.AddThemeConstantOverride("separation", 14);
+        _instrumentRow.AddChild(_pipeReadoutRow);
+
+        var fluidChip = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        fluidChip.AddThemeConstantOverride("separation", 6);
+        _pipeFluidIcon = new TextureRect
+        {
+            Texture = IndustrialTheme.GetSvgIcon("pipe_fluid", IndustrialTheme.SignalFluid),
+            CustomMinimumSize = new Vector2(20, 20),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _pipeFluidSwatch = new ColorRect { CustomMinimumSize = new Vector2(8, 16), Color = IndustrialTheme.SignalFluid, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _pipeFluidLabel = IndustrialTheme.CreateHeaderLabel("EMPTY", 13, IndustrialTheme.SteelText);
+        fluidChip.AddChild(_pipeFluidIcon);
+        fluidChip.AddChild(_pipeFluidSwatch);
+        fluidChip.AddChild(_pipeFluidLabel);
+        _pipeReadoutRow.AddChild(fluidChip);
+
+        var flowChip = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        flowChip.AddThemeConstantOverride("separation", 5);
+        flowChip.AddChild(new TextureRect
+        {
+            Texture = IndustrialTheme.GetSvgIcon("flow_arrow", IndustrialTheme.SignalFluid),
+            CustomMinimumSize = new Vector2(20, 20),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        });
+        _pipeFlowLabel = IndustrialTheme.CreateMonoLabel("  0 m³/m", 13, IndustrialTheme.SteelText);
+        flowChip.AddChild(_pipeFlowLabel);
+        _pipeReadoutRow.AddChild(flowChip);
+
+        var liftChip = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        liftChip.AddThemeConstantOverride("separation", 5);
+        liftChip.AddChild(new TextureRect
+        {
+            Texture = IndustrialTheme.GetSvgIcon("head_lift", IndustrialTheme.SignalFluid),
+            CustomMinimumSize = new Vector2(20, 20),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        });
+        _pipeLiftLabel = IndustrialTheme.CreateMonoLabel(" 0.0m", 13, IndustrialTheme.SteelText);
+        liftChip.AddChild(_pipeLiftLabel);
+        _pipeReadoutRow.AddChild(liftChip);
+
+        var fillChip = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        fillChip.AddThemeConstantOverride("separation", 6);
+        fillChip.AddChild(new TextureRect
+        {
+            Texture = IndustrialTheme.GetSvgIcon("tank_gauge", IndustrialTheme.SignalFluid),
+            CustomMinimumSize = new Vector2(20, 20),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        });
+        _pipeFillGauge = new AnalogBarGauge { CustomMinimumSize = new Vector2(78, 14), Segments = 8 };
+        _pipeFillPctLabel = IndustrialTheme.CreateMonoLabel("  0%", 13, IndustrialTheme.Brass);
+        fillChip.AddChild(_pipeFillGauge);
+        fillChip.AddChild(_pipeFillPctLabel);
+        _pipeReadoutRow.AddChild(fillChip);
+
+        _pipeReadoutRow.AddChild(IndustrialTheme.CreateKeycap("F", "FLUSH"));
+
+        _genericPromptRow = new HBoxContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _genericPromptRow.AddThemeConstantOverride("separation", 12);
+        _instrumentRow.AddChild(_genericPromptRow);
     }
 
     private void BuildVitalsBars(Control root)
@@ -356,67 +513,41 @@ public partial class InteractionHud : CanvasLayer
 
     private void BuildHotbar(Control root)
     {
-        _slotNormalStyle = new StyleBoxFlat
-        {
-            BgColor = new Color(0.08f, 0.10f, 0.09f, 0.80f),
-            BorderColor = new Color(0.30f, 0.34f, 0.31f, 0.9f),
-            BorderWidthTop = 1,
-            BorderWidthBottom = 1,
-            BorderWidthLeft = 1,
-            BorderWidthRight = 1,
-            ContentMarginTop = 4,
-            ContentMarginBottom = 4,
-            ContentMarginLeft = 6,
-            ContentMarginRight = 6
-        };
+        _slotNormalStyle = IndustrialTheme.CreateButtonStyle(new Color(IndustrialTheme.GunmetalBase, 0.88f), IndustrialTheme.AgedBrass, 1);
+        _slotActiveStyle = IndustrialTheme.CreateButtonStyle(IndustrialTheme.GunmetalRaised, IndustrialTheme.Brass, 2);
 
-        _slotActiveStyle = new StyleBoxFlat
+        var bar = new HBoxContainer
         {
-            BgColor = new Color(0.14f, 0.20f, 0.15f, 0.92f),
-            BorderColor = new Color(0.42f, 0.86f, 0.48f, 1.0f),
-            BorderWidthTop = 2,
-            BorderWidthBottom = 2,
-            BorderWidthLeft = 2,
-            BorderWidthRight = 2,
-            ContentMarginTop = 4,
-            ContentMarginBottom = 4,
-            ContentMarginLeft = 6,
-            ContentMarginRight = 6
-        };
-
-        var row = new HBoxContainer
-        {
-            Name = "HotbarRow",
-            Alignment = BoxContainer.AlignmentMode.Center,
+            Name = "Hotbar",
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        row.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        row.OffsetLeft = -240;
-        row.OffsetRight = 240;
-        row.OffsetTop = -74;
-        row.OffsetBottom = -16;
-        row.AddThemeConstantOverride("separation", 6);
-        root.AddChild(row);
+        bar.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        bar.OffsetLeft = -180;
+        bar.OffsetRight = 180;
+        bar.OffsetTop = -72;
+        bar.OffsetBottom = -16;
+        bar.AddThemeConstantOverride("separation", 6);
+        root.AddChild(bar);
 
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < _hotbarSlots.Length; i++)
         {
             var slot = new PanelContainer
             {
-                CustomMinimumSize = new Vector2(58, 54),
+                CustomMinimumSize = new Vector2(54, 54),
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             slot.AddThemeStyleboxOverride("panel", _slotNormalStyle);
 
             var icon = new ToolIconView
             {
-                CustomMinimumSize = new Vector2(46, 46),
-                MouseFilter = Control.MouseFilterEnum.Ignore
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill
             };
             slot.AddChild(icon);
 
+            bar.AddChild(slot);
             _hotbarSlots[i] = slot;
             _hotbarIcons[i] = icon;
-            row.AddChild(slot);
         }
     }
 
@@ -424,26 +555,24 @@ public partial class InteractionHud : CanvasLayer
     {
         var bar = new ProgressBar
         {
-            CustomMinimumSize = new Vector2(230, height),
-            ShowPercentage = false,
+            MinValue = 0,
+            MaxValue = 100,
             Value = 100,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(230, height),
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
 
         var bg = new StyleBoxFlat
         {
-            BgColor = new Color(0.08f, 0.09f, 0.08f, 0.78f),
-            BorderColor = new Color(0.32f, 0.36f, 0.33f, 0.9f),
+            BgColor = IndustrialTheme.RecessedWell,
+            BorderColor = IndustrialTheme.AgedBrass,
             BorderWidthTop = 1,
             BorderWidthBottom = 1,
             BorderWidthLeft = 1,
             BorderWidthRight = 1
         };
-
-        var fill = new StyleBoxFlat
-        {
-            BgColor = fillColor
-        };
+        var fill = new StyleBoxFlat { BgColor = fillColor };
 
         bar.AddThemeStyleboxOverride("background", bg);
         bar.AddThemeStyleboxOverride("fill", fill);
