@@ -17,7 +17,7 @@
 [ext_resource type="Script" path="res://src/Tools/AssetBaker.cs" id="15_baker"]
 [ext_resource type="Script" path="res://src/UI/MachineInspectorMenu.cs" id="16_inspector"]
 [ext_resource type="Script" path="res://src/Interaction/SaveManager.cs" id="17_save"]
-[ext_resource type="Script" path="res://src/UI/ProgressionHubMenu.cs" id="19_hub"]
+[ext_resource type="Script" path="res://src/UI/WorldMapMenu.cs" id="19_worldmap"]
 [ext_resource type="Script" path="res://src/UI/CompassRadarHud.cs" id="20_radar"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
@@ -125,6 +125,8 @@ SimulationPath = NodePath("../SimulationRunner")
 
 [node name="EncyclopediaMenu" type="CanvasLayer" parent="."]
 script = ExtResource("14_encyclopedia")
+SimulationPath = NodePath("../SimulationRunner")
+PlayerPath = NodePath("../Player")
 
 [node name="MachineInspectorMenu" type="CanvasLayer" parent="."]
 script = ExtResource("16_inspector")
@@ -138,10 +140,11 @@ PlayerPath = NodePath("../Player")
 BuildControllerPath = NodePath("../BuildController")
 SimulationPath = NodePath("../SimulationRunner")
 
-[node name="ProgressionHubMenu" type="CanvasLayer" parent="."]
-script = ExtResource("19_hub")
-SimulationPath = NodePath("../SimulationRunner")
+[node name="WorldMapMenu" type="CanvasLayer" parent="."]
+script = ExtResource("19_worldmap")
 PlayerPath = NodePath("../Player")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
 
 [node name="CompassRadarHud" type="CanvasLayer" parent="."]
 script = ExtResource("20_radar")

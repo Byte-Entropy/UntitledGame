@@ -508,11 +508,12 @@ public partial class PlayerController : CharacterBody3D
     {
         Vector3 horizMotion = new(Velocity.X * dt, 0.0f, Velocity.Z * dt);
         bool onBelt = _lastBeltPush.LengthSquared() > 0.01f;
-        bool tryStep = !onBelt && wasOnFloor && Velocity.Y <= 0.1f && horizMotion.LengthSquared() > 0.00001f;
+        bool tryStep = !onBelt && !_isSliding && wasOnFloor && Velocity.Y <= 0.1f && horizMotion.LengthSquared() > 0.00001f;
 
         if (!tryStep)
         {
             MoveAndSlide();
+            EnforceSlideAntiClip();
             return;
         }
 
@@ -537,6 +538,38 @@ public partial class PlayerController : CharacterBody3D
         }
 
         MoveAndSlide();
+        EnforceSlideAntiClip();
+    }
+
+    private void EnforceSlideAntiClip()
+    {
+        if (_isSliding)
+        {
+            int count = GetSlideCollisionCount();
+            for (int i = 0; i < count; i++)
+            {
+                KinematicCollision3D col = GetSlideCollision(i);
+                Vector3 n = col.GetNormal();
+                bool wedged = n.Y < -0.25f || (Mathf.Abs(n.Y) < 0.45f && col.GetCollider() is Node cn && cn.HasMeta("structure_id"));
+                if (wedged)
+                {
+                    _isSliding = false;
+                    _isCrouching = true;
+                    Velocity = new Vector3(Velocity.X * 0.15f, Mathf.Max(0.0f, Velocity.Y), Velocity.Z * 0.15f);
+                    break;
+                }
+            }
+        }
+
+        if (!_isNoclip && _terrain != null)
+        {
+            float groundY = _terrain.SampleHeightAtWorld(GlobalPosition.X, GlobalPosition.Z);
+            if (GlobalPosition.Y < groundY - 0.12f)
+            {
+                GlobalPosition = new Vector3(GlobalPosition.X, groundY + 0.05f, GlobalPosition.Z);
+                if (Velocity.Y < 0.0f) Velocity = new Vector3(Velocity.X, 0.0f, Velocity.Z);
+            }
+        }
     }
 
     private Vector3 GetFloorBeltPush()

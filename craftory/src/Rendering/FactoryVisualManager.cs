@@ -120,7 +120,10 @@ public partial class FactoryVisualManager : Node3D
 
     private void UpdateFluidXRayCutaway(float dt)
     {
-        if (!GameSettings.FluidXRayEnabled)
+        BuildController? builder = GetNodeOrNull<BuildController>("../BuildController");
+        bool suppressForBuild = builder != null && (builder.IsBuildModeActive || builder.IsDismantleMode);
+
+        if (!GameSettings.FluidXRayEnabled || suppressForBuild)
         {
             if (_xrayActive)
             {

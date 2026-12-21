@@ -7,15 +7,22 @@ namespace Craftory.UI;
 
 public partial class EncyclopediaMenu : CanvasLayer
 {
+    [Export] public NodePath? SimulationPath { get; set; }
+    [Export] public NodePath? PlayerPath { get; set; }
+
+    private SimulationRunner? _simRunner;
+    private PlayerController? _player;
     private Control _root = null!;
     private Label _chapterTitle = null!;
     private VBoxContainer _contentList = null!;
     private readonly List<Button> _tabButtons = new();
     private readonly Dictionary<string, ImageTexture?> _svgCache = new();
     private bool _isOpen;
+    private int _activeTab;
 
     private static readonly (string tab, string title)[] Chapters =
     {
+        ("MILESTONES", "ERA MILESTONE HUB & PROGRESSION"),
         ("ERA 0 · STEAM", "ERA 0 — STEAM & MANUAL FOUNDATION (PLAINS)"),
         ("ERA 1 · ELECTRICAL", "ERA 1 — PRIMITIVE ELECTRICAL (ALPINE MOUNTAINS)"),
         ("ERA 2 · CHLOR-ALKALI", "ERA 2 — CHLOR-ALKALI & KROLL REFINING (SALT FLATS)"),
@@ -23,6 +30,18 @@ public partial class EncyclopediaMenu : CanvasLayer
         ("ERA 4 · PORTALS", "ERA 4 — SPATIAL LOGISTICS & PORTALS (ENDGAME)"),
         ("POWER", "POWER GRID, PYLONS & OPTICAL LASER RELAYS"),
         ("MINERALS & SUIT", "MINERAL SCHEMATICS & SUIT TRAVERSAL UPGRADES")
+    };
+
+    private static readonly (int targetEra, string title, string reward, (ItemId item, int count)[] reqs)[] Milestones =
+    {
+        (1, "Era 1 — Primitive Electrical", "Unlocks: Smelter, Steam Turbine, Power Pylons, Electric Miner, Wall-Run & Grapple",
+            new[] { (ItemId.SpongeTitanium, 20), (ItemId.SiliconWafer, 10) }),
+        (2, "Era 2 — Chlor-Alkali & Kroll", "Unlocks: Chemical Reactor, Brine Electrolysis, Pure Titanium, Titanium Mag-Boots",
+            new[] { (ItemId.ThroughHolePcb, 15), (ItemId.BrassIngot, 20) }),
+        (3, "Era 3 — SMD & Photonic Power", "Unlocks: Laser Optic Miner, Optical Laser Relays (250m), SMD PCB, Prism Suit",
+            new[] { (ItemId.TitaniumIngot, 25), (ItemId.FiberglassBoard, 15) }),
+        (4, "Era 4 — Spatial Logistics", "Unlocks: Spatial Portal Gates (50 MW) & Personal Rift Gun",
+            new[] { (ItemId.SmdPcb, 10), (ItemId.LiCoCell, 10) })
     };
 
     private static readonly (ItemId ore, string sym, string biome)[] MineralSchematics =
@@ -47,6 +66,11 @@ public partial class EncyclopediaMenu : CanvasLayer
     public override void _Ready()
     {
         Layer = 9;
+        if (SimulationPath != null && !SimulationPath.IsEmpty)
+            _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
+        if (PlayerPath != null && !PlayerPath.IsEmpty)
+            _player = GetNodeOrNull<PlayerController>(PlayerPath);
+
         BuildUi();
         SelectChapter(0);
         SetOpen(false);
@@ -68,13 +92,21 @@ public partial class EncyclopediaMenu : CanvasLayer
     {
         _isOpen = open;
         _root.Visible = open;
-        if (open) UiMenuStack.RegisterOpen(this, () => SetOpen(false));
-        else UiMenuStack.RegisterClosed(this);
+        if (open)
+        {
+            UiMenuStack.RegisterOpen(this, () => SetOpen(false));
+            if (_activeTab == 0) SelectChapter(0);
+        }
+        else
+        {
+            UiMenuStack.RegisterClosed(this);
+        }
     }
 
     private void SelectChapter(int index)
     {
         if (index < 0 || index >= Chapters.Length) return;
+        _activeTab = index;
         _chapterTitle.Text = Chapters[index].title;
 
         for (int i = 0; i < _tabButtons.Count; i++)
@@ -88,17 +120,22 @@ public partial class EncyclopediaMenu : CanvasLayer
             child.QueueFree();
         }
 
-        if (index <= 4)
+        if (index == 0)
         {
+            BuildMilestonesView();
+        }
+        else if (index >= 1 && index <= 5)
+        {
+            int era = index - 1;
             AddSvgTexture("legend", SvgFlowchartBuilder.BuildLegendSvgTexture);
             foreach (RecipeDef r in RecipeCatalog.All)
             {
-                if (r.Era != index) continue;
+                if (r.Era != era) continue;
                 RecipeDef captured = r;
                 AddSvgTexture($"recipe_{r.Id}", () => SvgFlowchartBuilder.BuildRecipeSvgTexture(captured));
             }
         }
-        else if (index == 5)
+        else if (index == 6)
         {
             AddSvgTexture("legend", SvgFlowchartBuilder.BuildLegendSvgTexture);
             AddSvgTexture("power_chain", SvgFlowchartBuilder.BuildPowerChainSvgTexture);
@@ -149,6 +186,95 @@ public partial class EncyclopediaMenu : CanvasLayer
                 "• ERA 3: Optical Prism Suit (zip-line along active power lasers + Refraction Blink).\n" +
                 "• ERA 4: Personal Rift Gun (momentum-preserving paired portals).");
         }
+    }
+
+    private void BuildMilestonesView()
+    {
+        if (_simRunner == null || _player == null)
+        {
+            AddInfoCard("STATUS", "Simulation link not available.");
+            return;
+        }
+
+        ProgressionState prog = _simRunner.World.Progression;
+        var well = new CutCornerPanel
+        {
+            Chamfer = 7.0f,
+            FillColor = IndustrialTheme.RecessedWell,
+            BorderColor = IndustrialTheme.Brass,
+            IsRecessed = true,
+            ShowRivets = false,
+            ShowBrushedLines = false,
+            PaddingH = 14,
+            PaddingV = 12,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        var vb = new VBoxContainer();
+        vb.AddThemeConstantOverride("separation", 8);
+        well.AddContent(vb);
+
+        vb.AddChild(IndustrialTheme.CreateHeaderLabel($"CURRENT ERA: ERA {prog.CurrentEra}", 16, IndustrialTheme.Brass));
+        vb.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
+
+        if (prog.CurrentEra >= 4)
+        {
+            vb.AddChild(IndustrialTheme.CreateMonoLabel("ALL ERAS COMPLETED — SPATIAL & PHOTONIC ENDGAME ACHIEVED.", 12, IndustrialTheme.SignalOk));
+        }
+        else
+        {
+            var ms = Milestones[prog.CurrentEra];
+            vb.AddChild(IndustrialTheme.CreateHeaderLabel($"NEXT: {ms.title}", 14, IndustrialTheme.SteelText));
+
+            bool canSubmit = true;
+            for (int i = 0; i < ms.reqs.Length; i++)
+            {
+                var (item, need) = ms.reqs[i];
+                int have = _player.GetItemCount(item);
+                if (have < need) canSubmit = false;
+                vb.AddChild(IndustrialTheme.CreateMonoLabel(
+                    $"• {ItemCatalog.GetDisplayName(item).ToUpperInvariant()}: {have} / {need}",
+                    12,
+                    have >= need ? IndustrialTheme.SignalOk : IndustrialTheme.SignalSolid));
+            }
+
+            Label rew = IndustrialTheme.CreateMonoLabel(ms.reward, 11, IndustrialTheme.SignalFluid);
+            rew.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            vb.AddChild(rew);
+
+            var submitBtn = new Button
+            {
+                Text = "SUBMIT ITEMS & ADVANCE ERA",
+                Disabled = !canSubmit,
+                CustomMinimumSize = new Vector2(0, 36)
+            };
+            IndustrialTheme.StyleIndustrialButton(submitBtn, IndustrialTheme.SignalOk);
+            submitBtn.Pressed += () =>
+            {
+                for (int i = 0; i < ms.reqs.Length; i++)
+                {
+                    if (_player.GetItemCount(ms.reqs[i].item) < ms.reqs[i].count) return;
+                }
+                for (int i = 0; i < ms.reqs.Length; i++)
+                {
+                    _player.TryConsumeItem(ms.reqs[i].item, ms.reqs[i].count);
+                }
+                prog.UnlockEra(ms.targetEra);
+                SelectChapter(0);
+            };
+            vb.AddChild(submitBtn);
+        }
+
+        vb.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
+
+        var sandboxCheck = new CheckBox
+        {
+            Text = "Sandbox Unlock All (Disable Era Gating)",
+            ButtonPressed = prog.SandboxUnlockAll
+        };
+        sandboxCheck.Toggled += on => prog.SandboxUnlockAll = on;
+        vb.AddChild(sandboxCheck);
+
+        _contentList.AddChild(well);
     }
 
     private void AddSvgTexture(string key, System.Func<ImageTexture?> builder)
@@ -242,7 +368,7 @@ public partial class EncyclopediaMenu : CanvasLayer
         for (int i = 0; i < Chapters.Length; i++)
         {
             int captured = i;
-            var btn = new Button { Text = Chapters[i].tab, CustomMinimumSize = new Vector2(0, 34) };
+            var btn = new Button { Text = Chapters[i].tab, CustomMinimumSize = new Vector2(0, 32) };
             IndustrialTheme.StyleIndustrialButton(btn);
             btn.Pressed += () => SelectChapter(captured);
             leftCol.AddChild(btn);

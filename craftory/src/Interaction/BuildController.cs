@@ -405,8 +405,8 @@ public partial class BuildController : Node3D
             if (!Enum.TryParse(sp.Type, out StructureType stType)) continue;
             var curve = new CubicHermiteSpline(
                 sp.P0x, sp.P0y, sp.P0z,
-                sp.P1x, sp.P1y, sp.P1z,
                 sp.T0x, sp.T0y, sp.T0z,
+                sp.P1x, sp.P1y, sp.P1z,
                 sp.T1x, sp.T1y, sp.T1z);
 
             bool isBelt = stType == StructureType.Belt;
@@ -1246,16 +1246,55 @@ public partial class BuildController : Node3D
         }
 
         bool occupied = IsOccupied(_selectedType, gx, gz, baseY, yaw);
+        Vector3 finalWorldPos = new((gx + 0.5f) * tile, baseY, (gz + 0.5f) * tile);
+        if (validRule && _selectedType is StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner)
+        {
+            validRule = CanPlaceMinerOnNode(finalWorldPos);
+        }
 
         return new PlacementCandidate
         {
-            WorldPos = new Vector3((gx + 0.5f) * tile, baseY, (gz + 0.5f) * tile),
+            WorldPos = finalWorldPos,
             GridX = gx,
             GridZ = gz,
             BaseY = baseY,
             YawSteps = yaw,
             Valid = validRule && !occupied
         };
+    }
+
+    private bool CanPlaceMinerOnNode(Vector3 worldPos)
+    {
+        if (_terrain == null) return false;
+        MineralDeposit? target = null;
+        float bestDistSq = 7.0f * 7.0f;
+
+        foreach (MineralDeposit d in _terrain.GetLoadedDeposits())
+        {
+            float dx = d.WorldX - worldPos.X;
+            float dz = d.WorldZ - worldPos.Z;
+            float dSq = dx * dx + dz * dz;
+            if (dSq <= bestDistSq)
+            {
+                bestDistSq = dSq;
+                target = d;
+            }
+        }
+
+        if (target == null) return false;
+
+        foreach (var entry in _placed.Values)
+        {
+            if (entry.data.Type is not (StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner))
+                continue;
+            if (!IsInstanceValid(entry.node)) continue;
+
+            float dx = entry.node.GlobalPosition.X - target.WorldX;
+            float dz = entry.node.GlobalPosition.Z - target.WorldZ;
+            if (dx * dx + dz * dz <= 7.5f * 7.5f) return false;
+        }
+
+        return true;
     }
 
     private void BuildMultiPreview(PlacementCandidate start, PlacementCandidate end)
