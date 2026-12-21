@@ -28,6 +28,14 @@ public sealed class SplinePipe
 
     public float MidY => (Spline.P0y + Spline.P1y) * 0.5f;
 
+    public void Flush()
+    {
+        Fluid = ItemId.None;
+        FillRatio = 0.0f;
+        FlowRatePerMin = 0.0f;
+        HeadLiftMeters = 0.0f;
+    }
+
     public static void StepAll(SimulationWorld world)
     {
         if (world.SplinePipes.Count == 0) return;
@@ -72,6 +80,19 @@ public sealed class SplinePipe
                         pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.12f);
                         pipe.HeadLiftMeters = 12.0f;
                         pipe.FlowRatePerMin = MaxFlowRatePerMin * 0.85f;
+                    }
+                }
+            }
+            else if (m.Kind == MachineKind.ChemicalReactor)
+            {
+                if (m.FluidStorageLevel > 0.01f && pipe.FillRatio < 0.98f && m.TryDrawStoredFluid(0.05f, out ItemId chemFluid))
+                {
+                    if (pipe.Fluid == ItemId.None || pipe.Fluid == chemFluid)
+                    {
+                        pipe.Fluid = chemFluid;
+                        pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.14f);
+                        pipe.HeadLiftMeters = 10.0f;
+                        pipe.FlowRatePerMin = MaxFlowRatePerMin * 0.75f;
                     }
                 }
             }

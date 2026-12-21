@@ -94,10 +94,12 @@ public partial class PlayerController : CharacterBody3D
     private float _shakeMagnitude = 0.14f;
 
     private readonly Dictionary<OreType, int> _inventory = new();
+    private readonly Dictionary<ItemId, int> _itemInventory = new();
     private readonly ToolType[] _hotbar = new ToolType[6];
     private int _selectedSlot;
 
     public event Action<OreType, int, int>? DepositMined;
+    public event Action? InventoryChanged;
     public event Action<int, ToolType>? EquipmentChanged;
     public event Action<int>? BeltLeverPulled;
     public event Action<float>? PlayerDamaged;
@@ -113,6 +115,7 @@ public partial class PlayerController : CharacterBody3D
     public MineralDeposit? HoveredDeposit { get; private set; }
     public int HoveredBeltLeverId { get; private set; } = -1;
     public IReadOnlyDictionary<OreType, int> Inventory => _inventory;
+    public IReadOnlyDictionary<ItemId, int> ItemInventory => _itemInventory;
     public IReadOnlyList<ToolType> Hotbar => _hotbar;
     public int SelectedSlot => _selectedSlot;
     public ToolType EquippedTool => _hotbar[_selectedSlot];
@@ -698,12 +701,58 @@ public partial class PlayerController : CharacterBody3D
         EquipmentChanged?.Invoke(_selectedSlot, EquippedTool);
     }
 
+    public int GetItemCount(ItemId item) => _itemInventory.GetValueOrDefault(item);
+
+    public void AddItem(ItemId item, int amount)
+    {
+        if (item == ItemId.None || amount <= 0) return;
+        _itemInventory[item] = _itemInventory.GetValueOrDefault(item) + amount;
+        OreType asOre = ItemCatalog.ToOre(item);
+        if (asOre != OreType.None)
+        {
+            _inventory[asOre] = _itemInventory[item];
+        }
+        InventoryChanged?.Invoke();
+    }
+
+    public bool TryConsumeItem(ItemId item, int amount)
+    {
+        if (item == ItemId.None || amount <= 0) return false;
+        int cur = _itemInventory.GetValueOrDefault(item);
+        if (cur < amount) return false;
+        int rem = cur - amount;
+        if (rem == 0) _itemInventory.Remove(item);
+        else _itemInventory[item] = rem;
+        OreType asOre = ItemCatalog.ToOre(item);
+        if (asOre != OreType.None)
+        {
+            if (rem == 0) _inventory.Remove(asOre);
+            else _inventory[asOre] = rem;
+        }
+        InventoryChanged?.Invoke();
+        return true;
+    }
+
+    public void RestoreInventory(Dictionary<ItemId, int> items)
+    {
+        _inventory.Clear();
+        _itemInventory.Clear();
+        foreach (var kvp in items)
+        {
+            if (kvp.Key == ItemId.None || kvp.Value <= 0) continue;
+            _itemInventory[kvp.Key] = kvp.Value;
+            OreType asOre = ItemCatalog.ToOre(kvp.Key);
+            if (asOre != OreType.None) _inventory[asOre] = kvp.Value;
+        }
+        InventoryChanged?.Invoke();
+    }
+
     public void AddOreToInventory(OreType ore, int amount)
     {
         if (ore == OreType.None || amount <= 0) return;
-        int total = _inventory.GetValueOrDefault(ore) + amount;
-        _inventory[ore] = total;
-        DepositMined?.Invoke(ore, amount, total);
+        ItemId item = ItemCatalog.FromOre(ore);
+        AddItem(item, amount);
+        DepositMined?.Invoke(ore, amount, _inventory.GetValueOrDefault(ore));
     }
 
     private void TryMineHoveredDeposit()
@@ -713,11 +762,11 @@ public partial class PlayerController : CharacterBody3D
         int gained = HoveredDeposit.Mine(1);
         if (gained <= 0) return;
 
-        int total = _inventory.GetValueOrDefault(HoveredDeposit.Ore) + gained;
-        _inventory[HoveredDeposit.Ore] = total;
+        ItemId item = ItemCatalog.FromOre(HoveredDeposit.Ore);
+        AddItem(item, gained);
 
         _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
-        DepositMined?.Invoke(HoveredDeposit.Ore, gained, total);
+        DepositMined?.Invoke(HoveredDeposit.Ore, gained, _inventory.GetValueOrDefault(HoveredDeposit.Ore));
     }
 
     private void UpdateCameraAndPosture(float dt)

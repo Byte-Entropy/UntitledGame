@@ -28,6 +28,7 @@ public partial class InventoryMenu : CanvasLayer
             if (_player != null)
             {
                 _player.DepositMined += (_, _, _) => RefreshInventoryList();
+                _player.InventoryChanged += RefreshInventoryList;
                 _player.EquipmentChanged += OnEquipmentChanged;
             }
         }
@@ -107,23 +108,71 @@ public partial class InventoryMenu : CanvasLayer
         _inventoryList.AddChild(CreateItemRow("Chisel (Tool)", "1"));
         _inventoryList.AddChild(CreateItemRow("Mallet (Tool)", "1"));
 
-        bool hasOres = false;
-        foreach (var kvp in _player.Inventory)
+        bool hasItems = false;
+        foreach (var kvp in _player.ItemInventory)
         {
             if (kvp.Value <= 0) continue;
-            hasOres = true;
-            _inventoryList.AddChild(CreateItemRow(MineralDeposit.GetDisplayName(kvp.Key), kvp.Value.ToString()));
+            hasItems = true;
+            _inventoryList.AddChild(CreateItemRow(ItemCatalog.GetDisplayName(kvp.Key), kvp.Value.ToString()));
         }
 
-        if (!hasOres)
+        if (!hasItems)
         {
             var empty = new Label
             {
-                Text = "No minerals mined yet.",
+                Text = "No materials collected yet.",
                 Modulate = new Color(0.7f, 0.74f, 0.7f)
             };
             _inventoryList.AddChild(empty);
         }
+
+        _inventoryList.AddChild(new HSeparator());
+        var craftHdr = new Label
+        {
+            Text = "HAND-CRAFTING (STARTER)",
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        craftHdr.AddThemeColorOverride("font_color", new Color(0.74f, 0.94f, 0.78f));
+        _inventoryList.AddChild(craftHdr);
+
+        AddHandCraftButton("Sponge Titanium", ItemId.SpongeTitanium, 1, (ItemId.Ilmenite, 2), (ItemId.Coal, 1));
+        AddHandCraftButton("Copper Ingot", ItemId.CopperIngot, 1, (ItemId.Copper, 1));
+        AddHandCraftButton("Silicon Wafer", ItemId.SiliconWafer, 1, (ItemId.Silicon, 1), (ItemId.Coal, 1));
+        AddHandCraftButton("Brass Ingot", ItemId.BrassIngot, 2, (ItemId.Sphalerite, 1), (ItemId.Copper, 1));
+        AddHandCraftButton("Lead Ingot", ItemId.LeadIngot, 1, (ItemId.Galena, 1));
+    }
+
+    private void AddHandCraftButton(string label, ItemId output, int yieldCount, params (ItemId item, int count)[] inputs)
+    {
+        if (_player == null) return;
+        bool canCraft = true;
+        var reqText = new System.Text.StringBuilder();
+        for (int i = 0; i < inputs.Length; i++)
+        {
+            if (i > 0) reqText.Append(" + ");
+            reqText.Append($"{inputs[i].count} {ItemCatalog.GetDisplayName(inputs[i].item)}");
+            if (_player.GetItemCount(inputs[i].item) < inputs[i].count) canCraft = false;
+        }
+
+        var btn = new Button
+        {
+            Text = $"Craft {yieldCount}x {label}  ({reqText})",
+            Disabled = !canCraft,
+            CustomMinimumSize = new Vector2(0, 30)
+        };
+        btn.Pressed += () =>
+        {
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                if (_player.GetItemCount(inputs[i].item) < inputs[i].count) return;
+            }
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                _player.TryConsumeItem(inputs[i].item, inputs[i].count);
+            }
+            _player.AddItem(output, yieldCount);
+        };
+        _inventoryList.AddChild(btn);
     }
 
     private static Control CreateItemRow(string name, string count)

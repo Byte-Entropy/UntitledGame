@@ -19,6 +19,15 @@ public sealed class ProgressionState
 
     public bool HasSuitUpgrade(string upgradeId) => SandboxUnlockAll || _unlockedSuitUpgrades.Contains(upgradeId);
 
+    public void Reset()
+    {
+        CurrentEra = 0;
+        _unlockedSuitUpgrades.Clear();
+        _unlockedSuitUpgrades.Add("DoubleJump");
+        _unlockedSuitUpgrades.Add("Dash");
+        _unlockedSuitUpgrades.Add("SteamVentBoost");
+    }
+
     public void UnlockEra(int era)
     {
         if (era > CurrentEra) CurrentEra = era;

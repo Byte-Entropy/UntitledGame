@@ -7,8 +7,10 @@ namespace Craftory.UI;
 public partial class BuildWheelMenu : CanvasLayer
 {
     [Export] public NodePath? BuildControllerPath { get; set; }
+    [Export] public NodePath? SimulationPath { get; set; }
 
     private BuildController? _builder;
+    private SimulationRunner? _simRunner;
     private WheelCanvas _wheel = null!;
     private bool _isOpen;
 
@@ -22,9 +24,14 @@ public partial class BuildWheelMenu : CanvasLayer
         {
             _builder = GetNodeOrNull<BuildController>(BuildControllerPath);
         }
+        if (SimulationPath != null && !SimulationPath.IsEmpty)
+        {
+            _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
+        }
 
         _wheel = new WheelCanvas { Name = "WheelCanvas" };
         _wheel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _wheel.IsUnlockedCheck = type => _simRunner == null || _simRunner.World.Progression.IsStructureUnlocked(type);
         _wheel.ItemSelected += OnItemSelected;
         AddChild(_wheel);
 
@@ -80,6 +87,11 @@ public partial class BuildWheelMenu : CanvasLayer
 
     private void OnItemSelected(StructureType type)
     {
+        if (_simRunner != null && !_simRunner.World.Progression.IsStructureUnlocked(type))
+        {
+            SetOpen(false);
+            return;
+        }
         _builder?.SelectStructure(type);
         SetOpen(false);
     }
@@ -97,6 +109,7 @@ public partial class BuildWheelMenu : CanvasLayer
     private partial class WheelCanvas : Control
     {
         public event System.Action<StructureType>? ItemSelected;
+        public System.Func<StructureType, bool>? IsUnlockedCheck;
 
         private static readonly StructureType[][] CategoryItems =
         {
@@ -238,14 +251,22 @@ public partial class BuildWheelMenu : CanvasLayer
                 float a0 = midAngle - sector * 0.465f;
                 float a1 = midAngle + sector * 0.465f;
 
-                bool selected = items[i] == HoveredType;
+                bool unlocked = IsUnlockedCheck == null || IsUnlockedCheck(items[i]);
+                bool selected = items[i] == HoveredType && unlocked;
                 GetCategoryPalette(_category, selected, out Color fill, out Color border);
+                if (!unlocked)
+                {
+                    fill = new Color(0.08f, 0.08f, 0.09f, 0.85f);
+                    border = new Color(0.24f, 0.24f, 0.26f, 0.70f);
+                }
                 DrawWedge(center, innerR, outerR, a0, a1, fill, border);
 
                 Vector2 labelPos = center + new Vector2(Mathf.Cos(midAngle), Mathf.Sin(midAngle)) * ((innerR + outerR) * 0.52f);
-                string text = GetShortLabel(items[i]);
-                Vector2 textSize = font.GetStringSize(text, HorizontalAlignment.Center, -1, 14);
-                DrawString(font, labelPos - new Vector2(textSize.X * 0.5f, -textSize.Y * 0.25f), text, HorizontalAlignment.Left, -1, 14, Colors.White);
+                string text = unlocked
+                    ? GetShortLabel(items[i])
+                    : $"{GetShortLabel(items[i])} [E{ProgressionState.GetStructureEra(items[i])}]";
+                Vector2 textSize = font.GetStringSize(text, HorizontalAlignment.Center, -1, unlocked ? 14 : 11);
+                DrawString(font, labelPos - new Vector2(textSize.X * 0.5f, -textSize.Y * 0.25f), text, HorizontalAlignment.Left, -1, unlocked ? 14 : 11, unlocked ? Colors.White : new Color(0.55f, 0.55f, 0.58f));
             }
 
             GetCategoryPalette(_category, true, out _, out Color accentCol);

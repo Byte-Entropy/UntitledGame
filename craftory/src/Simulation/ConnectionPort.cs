@@ -81,6 +81,12 @@ public sealed class PortRegistry
 
     public ConnectionPort? GetPort(int portId) => _ports.GetValueOrDefault(portId);
 
+    public void ClearAll()
+    {
+        _ports.Clear();
+        _nextPortId = 1;
+    }
+
     public void UnregisterPortsForStructure(int ownerStructureId)
     {
         var remove = new List<int>();

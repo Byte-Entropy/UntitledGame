@@ -1,11 +1,22 @@
+using System;
 using System.Collections.Generic;
 using Craftory.Interaction;
+using Craftory.Simulation;
 using Godot;
 
 namespace Craftory.UI;
 
 public partial class PauseMenu : CanvasLayer
 {
+    [Export] public NodePath? SaveManagerPath { get; set; }
+    [Export] public NodePath? SimulationPath { get; set; }
+
+    private SaveManager? _saveManager;
+    private SimulationRunner? _simRunner;
+    private Action? _returnToTitleCallback;
+    private Label _saveFeedbackLabel = null!;
+    private CheckBox _sandboxCheck = null!;
+
     private Control _root = null!;
     private VBoxContainer _mainPanel = null!;
     private VBoxContainer _soundPanel = null!;
@@ -24,9 +35,23 @@ public partial class PauseMenu : CanvasLayer
         ProcessMode = ProcessModeEnum.Always;
         Layer = 10;
 
+        if (SaveManagerPath != null && !SaveManagerPath.IsEmpty)
+            _saveManager = GetNodeOrNull<SaveManager>(SaveManagerPath);
+        if (SimulationPath != null && !SimulationPath.IsEmpty)
+            _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
+
         GameSettings.ApplyAll(GetTree());
         BuildUi();
         SetMenuOpen(false);
+    }
+
+    public void OpenSettingsFromTitle(Action returnToTitle)
+    {
+        _returnToTitleCallback = returnToTitle;
+        _isOpen = true;
+        _root.Visible = true;
+        ShowPanel(_videoPanel);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -162,6 +187,22 @@ public partial class PauseMenu : CanvasLayer
         var resumeBtn = CreateButton("Resume");
         resumeBtn.Pressed += () => SetMenuOpen(false);
         _mainPanel.AddChild(resumeBtn);
+
+        var saveBtn = CreateButton("Save Game");
+        saveBtn.Pressed += () =>
+        {
+            bool ok = _saveManager != null && _saveManager.SaveGame();
+            _saveFeedbackLabel.Text = ok ? "Saved to craftory_save.json" : "Save unavailable";
+        };
+        _mainPanel.AddChild(saveBtn);
+
+        _saveFeedbackLabel = new Label
+        {
+            Text = "",
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        _saveFeedbackLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.94f, 0.64f));
+        _mainPanel.AddChild(_saveFeedbackLabel);
 
         var controlsBtn = CreateButton("Controls");
         controlsBtn.Pressed += () => ShowPanel(_controlsPanel);
@@ -362,8 +403,33 @@ public partial class PauseMenu : CanvasLayer
         };
         _videoPanel.AddChild(wheelToggleCheck);
 
+        _sandboxCheck = new CheckBox
+        {
+            Text = "Sandbox Unlock All (Disable Era Gating)",
+            ButtonPressed = _simRunner?.World.Progression.SandboxUnlockAll ?? true
+        };
+        _sandboxCheck.Toggled += on =>
+        {
+            if (_simRunner != null) _simRunner.World.Progression.SandboxUnlockAll = on;
+        };
+        _videoPanel.AddChild(_sandboxCheck);
+
         var backBtn = CreateButton("Back");
-        backBtn.Pressed += () => ShowPanel(_mainPanel);
+        backBtn.Pressed += () =>
+        {
+            if (_returnToTitleCallback != null)
+            {
+                Action cb = _returnToTitleCallback;
+                _returnToTitleCallback = null;
+                _isOpen = false;
+                _root.Visible = false;
+                cb();
+            }
+            else
+            {
+                ShowPanel(_mainPanel);
+            }
+        };
         _videoPanel.AddChild(backBtn);
     }
 

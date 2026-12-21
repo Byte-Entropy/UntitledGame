@@ -34,6 +34,18 @@ public sealed class SimulationWorld
 
     public void ClearHazards() => _hazards.Clear();
 
+    public void ClearAllFactoryState()
+    {
+        _machines.Clear();
+        _routers.Clear();
+        _splineBelts.Clear();
+        _splinePipes.Clear();
+        _machineList.Clear();
+        _beltList.Clear();
+        Ports.ClearAll();
+        Progression.Reset();
+    }
+
     public void RegisterMachine(FactoryMachine machine)
     {
         _machines[machine.StructureId] = machine;

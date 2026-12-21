@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text;
 using Craftory.Interaction;
 using Craftory.Simulation;
 using Godot;
@@ -12,6 +14,7 @@ public partial class MachineInspectorMenu : CanvasLayer
     private BuildController? _builder;
     private PlayerController? _player;
     private FactoryMachine? _machine;
+    private SplinePipe? _pipe;
 
     private Control _root = null!;
     private Label _titleLabel = null!;
@@ -23,10 +26,16 @@ public partial class MachineInspectorMenu : CanvasLayer
     private ProgressBar _fluidBar = null!;
     private Label _fluidCaption = null!;
 
+    private HBoxContainer _recipeRow = null!;
+    private OptionButton _recipeSelect = null!;
+    private List<RecipeDef> _availableRecipes = new();
+
     private Button _pumpBtn = null!;
     private Button _coalBtn = null!;
+    private Button _loadInputBtn = null!;
     private Button _slagBtn = null!;
     private Button _collectBtn = null!;
+    private Button _flushPipeBtn = null!;
     private bool _isOpen;
 
     public bool IsOpen => _isOpen;
@@ -37,7 +46,11 @@ public partial class MachineInspectorMenu : CanvasLayer
         if (BuildControllerPath != null && !BuildControllerPath.IsEmpty)
         {
             _builder = GetNodeOrNull<BuildController>(BuildControllerPath);
-            if (_builder != null) _builder.MachineInspectRequested += OpenForMachine;
+            if (_builder != null)
+            {
+                _builder.MachineInspectRequested += OpenForMachine;
+                _builder.PipeInspectRequested += OpenForPipe;
+            }
         }
         if (PlayerPath != null && !PlayerPath.IsEmpty)
         {
@@ -61,31 +74,102 @@ public partial class MachineInspectorMenu : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (_isOpen && _machine != null)
+        if (_isOpen)
         {
-            RefreshView();
+            if (_machine != null) RefreshMachineView();
+            else if (_pipe != null) RefreshPipeView();
         }
     }
 
     public void OpenForMachine(FactoryMachine machine)
     {
+        _pipe = null;
         _machine = machine;
+        PopulateRecipes();
         SetOpen(true);
-        RefreshView();
+        RefreshMachineView();
+    }
+
+    public void OpenForPipe(SplinePipe pipe)
+    {
+        _machine = null;
+        _pipe = pipe;
+        SetOpen(true);
+        RefreshPipeView();
     }
 
     public void SetOpen(bool open)
     {
         _isOpen = open;
         _root.Visible = open;
-        if (!open) _machine = null;
+        if (!open)
+        {
+            _machine = null;
+            _pipe = null;
+        }
         Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
 
-    private void RefreshView()
+    private void PopulateRecipes()
+    {
+        _recipeSelect.Clear();
+        _availableRecipes.Clear();
+        if (_machine == null || !_machine.SupportsRecipeSelection)
+        {
+            _recipeRow.Visible = false;
+            return;
+        }
+
+        _availableRecipes = RecipeCatalog.GetForMachine(_machine.Kind);
+        _recipeRow.Visible = _availableRecipes.Count > 0;
+        int activeIdx = 0;
+        for (int i = 0; i < _availableRecipes.Count; i++)
+        {
+            _recipeSelect.AddItem($"Era {_availableRecipes[i].Era}: {_availableRecipes[i].Title}", i);
+            if (_availableRecipes[i].Id == _machine.SelectedRecipeId) activeIdx = i;
+        }
+        if (_availableRecipes.Count > 0) _recipeSelect.Selected = activeIdx;
+    }
+
+    private void RefreshPipeView()
+    {
+        if (_pipe == null) return;
+        _titleLabel.Text = "SPLINE FLUID PIPE";
+        _stateLabel.Text = _pipe.FillRatio > 0.01f ? "[FLOWING]" : "[EMPTY]";
+        _stateLabel.AddThemeColorOverride("font_color", _pipe.FillRatio > 0.01f ? new Color(0.36f, 0.90f, 0.98f) : new Color(0.74f, 0.78f, 0.76f));
+        _noteLabel.Text = $"Fluid: {ItemCatalog.GetDisplayName(_pipe.Fluid)}";
+
+        _recipeRow.Visible = false;
+        _progressCaption.Visible = false;
+        _progressBar.Visible = false;
+        _fluidCaption.Visible = true;
+        _fluidBar.Visible = true;
+
+        _fluidBar.Value = _pipe.FillRatio * 100.0f;
+        _fluidCaption.Text = $"Pipe Fill: {Mathf.RoundToInt(_pipe.FillRatio * 100.0f)}%";
+        _detailsLabel.Text =
+            $"Flow Rate: {_pipe.FlowRatePerMin:F0} m^3/min\n" +
+            $"Head Lift: {_pipe.HeadLiftMeters:F1} m\n" +
+            $"Length: {_pipe.Spline.TotalLength:F1} m";
+
+        _pumpBtn.Visible = false;
+        _coalBtn.Visible = false;
+        _loadInputBtn.Visible = false;
+        _slagBtn.Visible = false;
+        _collectBtn.Visible = false;
+        _flushPipeBtn.Visible = true;
+    }
+
+    private void RefreshMachineView()
     {
         if (_machine == null) return;
         FactoryMachine m = _machine;
+
+        _progressCaption.Visible = true;
+        _progressBar.Visible = true;
+        _fluidCaption.Visible = true;
+        _fluidBar.Visible = true;
+        _flushPipeBtn.Visible = false;
 
         _titleLabel.Text = m.Kind.ToString().ToUpperInvariant();
         _stateLabel.Text = $"[{m.State.ToString().ToUpperInvariant()}]";
@@ -114,7 +198,14 @@ public partial class MachineInspectorMenu : CanvasLayer
             ? $"Reservoir ({ItemCatalog.GetDisplayName(fluidId)}): {Mathf.RoundToInt(m.FluidStorageLevel * 200.0f)} / 200 L"
             : $"Fluid Input ({ItemCatalog.GetDisplayName(fluidId)}): {Mathf.RoundToInt(fluidPct)}%";
 
-        string inStr = m.InputCount > 0 ? $"{m.InputCount}x {ItemCatalog.GetDisplayName(m.InputItem)}" : "Empty";
+        var inSb = new StringBuilder();
+        foreach (var kvp in m.InputBuffers)
+        {
+            if (kvp.Value <= 0) continue;
+            if (inSb.Length > 0) inSb.Append(", ");
+            inSb.Append($"{kvp.Value}x {ItemCatalog.GetDisplayName(kvp.Key)}");
+        }
+        string inStr = inSb.Length > 0 ? inSb.ToString() : "Empty";
         string outStr = m.OutputCount > 0 ? $"{m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem)}" : "Empty";
         string pwrStr = m.PowerGenerationMw > 0.0f
             ? $"+{m.PowerGenerationMw:F0} MW"
@@ -123,16 +214,57 @@ public partial class MachineInspectorMenu : CanvasLayer
                 : "Mechanical / Steam";
 
         _detailsLabel.Text =
-            $"Input Buffer: {inStr}\n" +
+            $"Input Buffers: {inStr}\n" +
             $"Output Buffer: {outStr}\n" +
             $"Fuel (Coal): {m.FuelCount}   |   Slag: {m.SlagCount}\n" +
             $"Power: {pwrStr}";
 
+        int playerCoal = _player?.GetItemCount(ItemId.Coal) ?? 0;
+
         _pumpBtn.Visible = m.Kind == MachineKind.WaterPump;
         _pumpBtn.Disabled = m.FluidOutput == ItemId.None;
+
         _coalBtn.Visible = m.Kind is MachineKind.WaterBoiler or MachineKind.ManualBloomery;
+        _coalBtn.Text = $"Stoke Coal (Have: {playerCoal})";
+        _coalBtn.Disabled = playerCoal <= 0;
+
+        _loadInputBtn.Visible = m.SupportsRecipeSelection;
+        _loadInputBtn.Disabled = !CanLoadAnyIngredientFromPlayer(m);
+
         _slagBtn.Visible = m.Kind == MachineKind.ManualBloomery && m.SlagCount > 0;
         _collectBtn.Visible = m.OutputCount > 0;
+    }
+
+    private bool CanLoadAnyIngredientFromPlayer(FactoryMachine m)
+    {
+        if (_player == null) return false;
+        RecipeDef? r = m.GetActiveRecipe();
+        if (r == null) return false;
+        for (int i = 0; i < r.Inputs.Length; i++)
+        {
+            ItemId id = r.Inputs[i].Item;
+            if (!ItemCatalog.IsFluid(id) && _player.GetItemCount(id) > 0) return true;
+        }
+        return false;
+    }
+
+    private void LoadIngredientsFromPlayer()
+    {
+        if (_machine == null || _player == null) return;
+        RecipeDef? r = _machine.GetActiveRecipe();
+        if (r == null) return;
+
+        for (int i = 0; i < r.Inputs.Length; i++)
+        {
+            ItemId id = r.Inputs[i].Item;
+            if (ItemCatalog.IsFluid(id)) continue;
+            int transfer = Mathf.Min(4, _player.GetItemCount(id));
+            for (int k = 0; k < transfer; k++)
+            {
+                if (_machine.TryInsertItem(id)) _player.TryConsumeItem(id, 1);
+                else break;
+            }
+        }
     }
 
     private void BuildUi()
@@ -149,7 +281,7 @@ public partial class MachineInspectorMenu : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(460, 0) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(500, 0) };
         panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = new Color(0.09f, 0.11f, 0.11f, 0.96f),
@@ -185,6 +317,20 @@ public partial class MachineInspectorMenu : CanvasLayer
         _noteLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.92f, 0.84f));
         vb.AddChild(_noteLabel);
 
+        _recipeRow = new HBoxContainer { Visible = false };
+        _recipeRow.AddChild(new Label { Text = "Recipe:", CustomMinimumSize = new Vector2(68, 0) });
+        _recipeSelect = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _recipeSelect.ItemSelected += idx =>
+        {
+            int i = (int)idx;
+            if (_machine != null && i >= 0 && i < _availableRecipes.Count)
+            {
+                _machine.SetRecipe(_availableRecipes[i].Id);
+            }
+        };
+        _recipeRow.AddChild(_recipeSelect);
+        vb.AddChild(_recipeRow);
+
         _progressCaption = new Label { Text = "Progress" };
         vb.AddChild(_progressCaption);
         _progressBar = new ProgressBar { MinValue = 0, MaxValue = 100, CustomMinimumSize = new Vector2(0, 20) };
@@ -195,7 +341,7 @@ public partial class MachineInspectorMenu : CanvasLayer
         _fluidBar = new ProgressBar { MinValue = 0, MaxValue = 100, CustomMinimumSize = new Vector2(0, 20) };
         vb.AddChild(_fluidBar);
 
-        _detailsLabel = new Label { Text = "" };
+        _detailsLabel = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _detailsLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.88f, 0.86f));
         vb.AddChild(_detailsLabel);
 
@@ -207,9 +353,21 @@ public partial class MachineInspectorMenu : CanvasLayer
         _pumpBtn.Pressed += () => _machine?.TriggerManualPump();
         actions.AddChild(_pumpBtn);
 
-        _coalBtn = new Button { Text = "Stoke Coal (+4)", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        _coalBtn.Pressed += () => _machine?.AddFuel(4);
+        _coalBtn = new Button { Text = "Stoke Coal", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _coalBtn.Pressed += () =>
+        {
+            if (_machine == null || _player == null) return;
+            int take = Mathf.Min(4, _player.GetItemCount(ItemId.Coal));
+            if (take > 0 && _player.TryConsumeItem(ItemId.Coal, take))
+            {
+                _machine.AddFuel(take);
+            }
+        };
         actions.AddChild(_coalBtn);
+
+        _loadInputBtn = new Button { Text = "Load Inputs", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _loadInputBtn.Pressed += LoadIngredientsFromPlayer;
+        actions.AddChild(_loadInputBtn);
 
         _slagBtn = new Button { Text = "Clear Slag", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _slagBtn.Pressed += () => _machine?.ClearSlag();
@@ -220,13 +378,13 @@ public partial class MachineInspectorMenu : CanvasLayer
         {
             if (_machine == null || _player == null) return;
             int taken = _machine.CollectAllOutputs(out ItemId item);
-            if (taken > 0)
-            {
-                OreType asOre = ItemCatalog.ToOre(item);
-                if (asOre != OreType.None) _player.AddOreToInventory(asOre, taken);
-            }
+            if (taken > 0) _player.AddItem(item, taken);
         };
         actions.AddChild(_collectBtn);
+
+        _flushPipeBtn = new Button { Text = "Flush Pipe", CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = false };
+        _flushPipeBtn.Pressed += () => _pipe?.Flush();
+        actions.AddChild(_flushPipeBtn);
 
         var closeBtn = new Button { Text = "Close [F / Esc]", CustomMinimumSize = new Vector2(0, 34) };
         closeBtn.Pressed += () => SetOpen(false);

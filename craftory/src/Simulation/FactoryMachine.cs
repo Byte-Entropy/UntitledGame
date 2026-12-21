@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Craftory.Simulation;
 
@@ -43,8 +44,33 @@ public sealed class FactoryMachine
 
     public MachineState State { get; private set; } = MachineState.Idle;
     public string StatusNote { get; private set; } = "Ready";
-    public ItemId InputItem { get; private set; } = ItemId.None;
-    public int InputCount { get; private set; }
+
+    private readonly Dictionary<ItemId, int> _inputBuffers = new();
+    public IReadOnlyDictionary<ItemId, int> InputBuffers => _inputBuffers;
+
+    public ItemId InputItem
+    {
+        get
+        {
+            foreach (var kvp in _inputBuffers)
+            {
+                if (kvp.Value > 0) return kvp.Key;
+            }
+            return ItemId.None;
+        }
+    }
+
+    public int InputCount
+    {
+        get
+        {
+            int sum = 0;
+            foreach (var kvp in _inputBuffers) sum += kvp.Value;
+            return sum;
+        }
+    }
+
+    public string? SelectedRecipeId { get; private set; }
     public int FuelCount { get; private set; }
     public int SlagCount { get; private set; }
     public ItemId OutputItem { get; private set; } = ItemId.None;
@@ -58,7 +84,7 @@ public sealed class FactoryMachine
     public int ManualPumpTicks { get; private set; }
 
     public int CraftProgressTicks { get; private set; }
-    public int CraftDurationTicks { get; }
+    public int CraftDurationTicks { get; private set; }
     public ItemId ExtractionSource { get; }
     public ItemId FluidOutput { get; }
     public float BoilerPressure { get; private set; }
@@ -75,6 +101,8 @@ public sealed class FactoryMachine
     public bool IsMiner => Kind is MachineKind.SteamMiner or MachineKind.ElectricMiner or MachineKind.LaserOpticMiner;
 
     public bool HasChimney => Kind is MachineKind.WaterBoiler or MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.SteamTurbine;
+
+    public bool SupportsRecipeSelection => Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor or MachineKind.PcbAssembler;
 
     public FactoryMachine(
         int structureId,
@@ -128,11 +156,48 @@ public sealed class FactoryMachine
             _ => 0.0f
         };
 
-        if (kind == MachineKind.ManualBloomery)
+        if (SupportsRecipeSelection)
         {
-            FuelCount = 4;
+            List<RecipeDef> recipes = RecipeCatalog.GetForMachine(kind);
+            if (recipes.Count > 0)
+            {
+                SelectedRecipeId = recipes[0].Id;
+                CraftDurationTicks = recipes[0].DurationTicks;
+            }
         }
     }
+
+    public RecipeDef? GetActiveRecipe()
+    {
+        if (!SupportsRecipeSelection) return null;
+        if (!string.IsNullOrEmpty(SelectedRecipeId))
+        {
+            for (int i = 0; i < RecipeCatalog.All.Count; i++)
+            {
+                if (RecipeCatalog.All[i].Id == SelectedRecipeId && RecipeCatalog.All[i].Machine == Kind)
+                {
+                    return RecipeCatalog.All[i];
+                }
+            }
+        }
+        List<RecipeDef> list = RecipeCatalog.GetForMachine(Kind);
+        return list.Count > 0 ? list[0] : null;
+    }
+
+    public void SetRecipe(string? recipeId)
+    {
+        if (!SupportsRecipeSelection) return;
+        SelectedRecipeId = recipeId;
+        RecipeDef? r = GetActiveRecipe();
+        if (r != null)
+        {
+            CraftDurationTicks = r.DurationTicks;
+            CraftProgressTicks = 0;
+            if (State == MachineState.Working) State = MachineState.Idle;
+        }
+    }
+
+    public int GetInputBufferCount(ItemId item) => _inputBuffers.GetValueOrDefault(item);
 
     public bool AcceptsFluidInput(ItemId fluid)
     {
@@ -190,7 +255,7 @@ public sealed class FactoryMachine
 
     public bool TryInsertItem(ItemId item)
     {
-        if (item == ItemId.None) return false;
+        if (item == ItemId.None || ItemCatalog.IsFluid(item)) return false;
 
         if (item == ItemId.Coal && (Kind == MachineKind.ManualBloomery || Kind == MachineKind.WaterBoiler) && FuelCount < MaxBuffer)
         {
@@ -200,27 +265,33 @@ public sealed class FactoryMachine
 
         if (Kind == MachineKind.PortalGate)
         {
-            if (InputCount >= MaxBuffer) return false;
-            if (InputItem != ItemId.None && InputItem != item && InputCount > 0) return false;
-            InputItem = item;
-            InputCount++;
+            if (GetInputBufferCount(item) >= MaxBuffer) return false;
+            _inputBuffers[item] = GetInputBufferCount(item) + 1;
             return true;
         }
 
-        if (IsMiner || Kind is MachineKind.WaterBoiler or MachineKind.SteamTurbine or MachineKind.PowerPylon or MachineKind.LaserRelay or MachineKind.WaterPump or MachineKind.WaterTower)
+        if (!SupportsRecipeSelection) return false;
+
+        RecipeDef? active = GetActiveRecipe();
+        if (active != null && RecipeNeedsSolid(active, item))
         {
-            return false;
+            int cur = GetInputBufferCount(item);
+            if (cur >= MaxBuffer) return false;
+            _inputBuffers[item] = cur + 1;
+            return true;
         }
 
-        if (InputCount >= MaxBuffer) return false;
-        if (InputItem != ItemId.None && InputItem != item && InputCount > 0) return false;
+        RecipeDef? matched = RecipeCatalog.FindMatchingSingleInput(Kind, item);
+        if (matched != null)
+        {
+            if (InputCount == 0) SetRecipe(matched.Id);
+            int cur = GetInputBufferCount(item);
+            if (cur >= MaxBuffer) return false;
+            _inputBuffers[item] = cur + 1;
+            return true;
+        }
 
-        ItemId result = ResolveRecipeOutput(item);
-        if (result == ItemId.None) return false;
-
-        InputItem = item;
-        InputCount++;
-        return true;
+        return false;
     }
 
     public bool TryReceivePortalItem(ItemId item)
@@ -260,6 +331,39 @@ public sealed class FactoryMachine
         int cleared = SlagCount;
         SlagCount = 0;
         return cleared;
+    }
+
+    public void RestoreState(
+        string? selectedRecipeId,
+        Dictionary<ItemId, int>? inputBuffers,
+        int fuelCount,
+        int slagCount,
+        ItemId outputItem,
+        int outputCount,
+        ItemId fluidInputItem,
+        float fluidInputLevel,
+        ItemId storedFluid,
+        float fluidStorageLevel,
+        float boilerPressure)
+    {
+        if (!string.IsNullOrEmpty(selectedRecipeId)) SetRecipe(selectedRecipeId);
+        _inputBuffers.Clear();
+        if (inputBuffers != null)
+        {
+            foreach (var kvp in inputBuffers)
+            {
+                if (kvp.Value > 0) _inputBuffers[kvp.Key] = kvp.Value;
+            }
+        }
+        FuelCount = Math.Clamp(fuelCount, 0, MaxBuffer);
+        SlagCount = Math.Max(0, slagCount);
+        OutputItem = outputItem;
+        OutputCount = Math.Clamp(outputCount, 0, MaxBuffer);
+        FluidInputItem = fluidInputItem;
+        FluidInputLevel = Math.Clamp(fluidInputLevel, 0.0f, 1.0f);
+        StoredFluid = storedFluid;
+        FluidStorageLevel = Math.Clamp(fluidStorageLevel, 0.0f, 1.0f);
+        BoilerPressure = Math.Clamp(boilerPressure, 0.0f, 1.0f);
     }
 
     public void StepTick()
@@ -460,7 +564,27 @@ public sealed class FactoryMachine
             return;
         }
 
-        if (OutputCount >= MaxBuffer)
+        RecipeDef? recipe = GetActiveRecipe();
+        if (recipe == null || recipe.Outputs.Length == 0)
+        {
+            State = MachineState.Idle;
+            StatusNote = "Select a Recipe [F]";
+            return;
+        }
+
+        ItemId primaryOut = recipe.Outputs[0].Item;
+        int outYield = recipe.Outputs[0].Count;
+        for (int i = 0; i < recipe.Outputs.Length; i++)
+        {
+            if (!ItemCatalog.IsFluid(recipe.Outputs[i].Item) && recipe.Outputs[i].Item != ItemId.Slag)
+            {
+                primaryOut = recipe.Outputs[i].Item;
+                outYield = recipe.Outputs[i].Count;
+                break;
+            }
+        }
+
+        if (OutputCount + outYield > MaxBuffer)
         {
             State = MachineState.Blocked;
             StatusNote = "Output Buffer Full";
@@ -469,84 +593,121 @@ public sealed class FactoryMachine
 
         if (State != MachineState.Working)
         {
-            if (InputCount <= 0 || InputItem == ItemId.None)
+            if (!HasAllIngredients(recipe, out string missing))
             {
                 State = MachineState.Idle;
-                StatusNote = "Waiting for Input Material";
+                StatusNote = missing;
                 return;
             }
 
-            ItemId targetOut = ResolveRecipeOutput(InputItem);
-            if (targetOut == ItemId.None)
-            {
-                State = MachineState.Idle;
-                StatusNote = "Unsupported Input";
-                return;
-            }
-
-            if (OutputItem != ItemId.None && OutputItem != targetOut && OutputCount > 0)
+            if (OutputItem != ItemId.None && OutputItem != primaryOut && OutputCount > 0)
             {
                 State = MachineState.Blocked;
                 StatusNote = "Output Slot Mismatch";
                 return;
             }
 
-            InputCount--;
+            ConsumeIngredients(recipe);
             if (Kind == MachineKind.ManualBloomery) FuelCount = Math.Max(0, FuelCount - 1);
-            OutputItem = targetOut;
+            CraftDurationTicks = recipe.DurationTicks;
             CraftProgressTicks = 0;
             State = MachineState.Working;
-            StatusNote = $"Processing → {ItemCatalog.GetDisplayName(targetOut)}";
+            StatusNote = $"Crafting {recipe.Title}";
         }
 
         CraftProgressTicks++;
         if (CraftProgressTicks >= CraftDurationTicks)
         {
             CraftProgressTicks = 0;
-            OutputCount++;
-            if (Kind == MachineKind.ManualBloomery) SlagCount++;
+            for (int i = 0; i < recipe.Outputs.Length; i++)
+            {
+                RecipeIngredient o = recipe.Outputs[i];
+                if (o.Item == ItemId.Slag)
+                {
+                    SlagCount += o.Count;
+                }
+                else if (ItemCatalog.IsFluid(o.Item))
+                {
+                    StoredFluid = o.Item;
+                    FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + 0.25f * o.Count);
+                }
+                else
+                {
+                    OutputItem = o.Item;
+                    OutputCount = Math.Min(MaxBuffer, OutputCount + o.Count);
+                }
+            }
             State = MachineState.Idle;
         }
     }
 
-    public ItemId ResolveRecipeOutput(ItemId input)
+    private bool HasAllIngredients(RecipeDef recipe, out string missing)
     {
-        if (Kind is MachineKind.ManualBloomery or MachineKind.Smelter)
+        for (int i = 0; i < recipe.Inputs.Length; i++)
         {
-            return ItemCatalog.GetSmeltOutput(input);
-        }
+            RecipeIngredient ing = recipe.Inputs[i];
+            if (Kind == MachineKind.ManualBloomery && ing.Item == ItemId.Coal) continue;
 
-        RecipeDef? recipe = RecipeCatalog.FindMatchingSingleInput(Kind, input);
-        if (recipe != null && recipe.Outputs.Length > 0)
-        {
-            return recipe.Outputs[0].Item;
+            if (ItemCatalog.IsFluid(ing.Item))
+            {
+                if (FluidInputItem != ing.Item || FluidInputLevel < 0.12f)
+                {
+                    missing = $"Needs {ItemCatalog.GetDisplayName(ing.Item)} (PipeIn)";
+                    return false;
+                }
+            }
+            else if (GetInputBufferCount(ing.Item) < ing.Count)
+            {
+                missing = $"Needs {ing.Count}x {ItemCatalog.GetDisplayName(ing.Item)}";
+                return false;
+            }
         }
+        missing = "";
+        return true;
+    }
 
-        return Kind switch
+    private void ConsumeIngredients(RecipeDef recipe)
+    {
+        for (int i = 0; i < recipe.Inputs.Length; i++)
         {
-            MachineKind.ChemicalReactor => input switch
+            RecipeIngredient ing = recipe.Inputs[i];
+            if (Kind == MachineKind.ManualBloomery && ing.Item == ItemId.Coal) continue;
+
+            if (ItemCatalog.IsFluid(ing.Item))
             {
-                ItemId.SpongeTitanium => ItemId.TitaniumIngot,
-                ItemId.Halite => ItemId.Chlorine,
-                _ => ItemId.None
-            },
-            MachineKind.PcbAssembler => input switch
+                FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.12f);
+            }
+            else
             {
-                ItemId.SiliconWafer => ItemId.ThroughHolePcb,
-                ItemId.ThroughHolePcb => ItemId.SmdPcb,
-                ItemId.SodaAsh => ItemId.FiberglassBoard,
-                _ => ItemId.None
-            },
-            _ => ItemId.None
-        };
+                int rem = Math.Max(0, GetInputBufferCount(ing.Item) - ing.Count);
+                if (rem == 0) _inputBuffers.Remove(ing.Item);
+                else _inputBuffers[ing.Item] = rem;
+            }
+        }
+    }
+
+    private static bool RecipeNeedsSolid(RecipeDef recipe, ItemId item)
+    {
+        for (int i = 0; i < recipe.Inputs.Length; i++)
+        {
+            if (recipe.Inputs[i].Item == item && !ItemCatalog.IsFluid(item)) return true;
+        }
+        return false;
     }
 
     public ItemId TryConsumePortalInput()
     {
-        if (InputCount <= 0 || InputItem == ItemId.None) return ItemId.None;
-        InputCount--;
-        ItemId item = InputItem;
-        if (InputCount == 0) InputItem = ItemId.None;
-        return item;
+        foreach (var kvp in _inputBuffers)
+        {
+            if (kvp.Value > 0)
+            {
+                ItemId item = kvp.Key;
+                int rem = kvp.Value - 1;
+                if (rem == 0) _inputBuffers.Remove(item);
+                else _inputBuffers[item] = rem;
+                return item;
+            }
+        }
+        return ItemId.None;
     }
 }

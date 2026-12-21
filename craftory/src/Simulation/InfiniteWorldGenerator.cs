@@ -22,7 +22,7 @@ public readonly struct BiomeSample
 public sealed class InfiniteWorldGenerator
 {
     public const float DefaultTileSize = 2.5f;
-    public const float DefaultWaterLevel = -1.5f;
+    public const float DefaultWaterLevel = 0.25f;
     public const float VertexJitterAmount = 0.24f;
     public const float SpawnLushRadius = 175.0f;
     public const float RiteRidgeInner = 172.0f;
@@ -231,31 +231,45 @@ public sealed class InfiniteWorldGenerator
 
     private float ComputePlainsHeight(float wx, float wz, float n1, float n2, float nLake, bool isOasis)
     {
-        float y = 1.8f + n1 * 1.45f + n2 * 0.28f;
+        float y = 1.65f + n1 * 1.45f + n2 * 0.28f;
 
-        if (nLake < -0.32f)
+        if (nLake < -0.14f)
         {
-            float t = SmoothStep(-0.32f, -0.66f, nLake);
-            y -= t * 5.2f;
+            float t = SmoothStep(-0.14f, -0.52f, nLake);
+            y -= t * 4.8f;
         }
 
-        float d1 = MathF.Sqrt((wx - 58f) * (wx - 58f) + (wz - 42f) * (wz - 42f));
-        if (d1 < 34f)
+        float d1 = MathF.Sqrt((wx - 48f) * (wx - 48f) + (wz - 34f) * (wz - 34f));
+        if (d1 < 36f)
         {
-            float t = 1.0f - SmoothStep(0f, 34f, d1);
-            y -= t * t * 4.6f;
+            float t = 1.0f - SmoothStep(0f, 36f, d1);
+            y -= t * t * 4.8f;
         }
 
-        float d2 = MathF.Sqrt((wx + 66f) * (wx + 66f) + (wz + 38f) * (wz + 38f));
-        if (d2 < 28f)
+        float d2 = MathF.Sqrt((wx + 56f) * (wx + 56f) + (wz + 32f) * (wz + 32f));
+        if (d2 < 32f)
         {
-            float t = 1.0f - SmoothStep(0f, 28f, d2);
-            y -= t * t * 4.2f;
+            float t = 1.0f - SmoothStep(0f, 32f, d2);
+            y -= t * t * 4.4f;
         }
 
-        if (isOasis && nLake < -0.10f)
+        float d3 = MathF.Sqrt((wx + 36f) * (wx + 36f) + (wz - 48f) * (wz - 48f));
+        if (d3 < 26f)
         {
-            y -= SmoothStep(-0.10f, -0.45f, nLake) * 3.8f;
+            float t = 1.0f - SmoothStep(0f, 26f, d3);
+            y -= t * t * 4.0f;
+        }
+
+        if (isOasis && nLake < -0.05f)
+        {
+            y -= SmoothStep(-0.05f, -0.40f, nLake) * 4.0f;
+        }
+
+        float spawnDist = MathF.Sqrt(wx * wx + wz * wz);
+        if (spawnDist < 22f)
+        {
+            float safe = 1.0f - SmoothStep(10f, 22f, spawnDist);
+            y = MathF.Max(y, 1.55f * safe + y * (1.0f - safe));
         }
 
         return y;
@@ -269,10 +283,10 @@ public sealed class InfiniteWorldGenerator
 
     private static float ComputeSaltFlatsHeight(float n1, float n2, float nLake)
     {
-        float y = -0.65f + n2 * 0.12f;
-        if (nLake < -0.22f)
+        float y = 0.85f + n2 * 0.14f;
+        if (nLake < -0.10f)
         {
-            y -= SmoothStep(-0.22f, -0.55f, nLake) * 2.6f;
+            y -= SmoothStep(-0.10f, -0.48f, nLake) * 2.8f;
         }
         else if (n1 > 0.42f)
         {

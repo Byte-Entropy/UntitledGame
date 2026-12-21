@@ -73,6 +73,7 @@ public partial class WorldTerrainView : Node3D
 
     public InfiniteWorldGenerator? Generator { get; private set; }
     public int LoadedChunkCount => _activeChunks.Count;
+    public OreType ActiveHighlightedOre { get; private set; } = OreType.None;
 
     private Node3D? _playerNode;
     private Node3D? _chunksRoot;
@@ -345,6 +346,7 @@ public partial class WorldTerrainView : Node3D
 
     public void HighlightMineral(OreType ore)
     {
+        ActiveHighlightedOre = ore;
         if (_beaconsRoot == null) return;
 
         foreach (Node child in _beaconsRoot.GetChildren())
