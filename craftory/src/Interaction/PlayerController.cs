@@ -89,6 +89,9 @@ public partial class PlayerController : CharacterBody3D
     private Vector3 _lastBeltPush;
     private PlayerFsm _fsm = null!;
     private int _oceanDamageTickCounter;
+    private float _biomeHazardExposure;
+    private float _biomeHazardDamageTimer;
+    private bool _hasInitialSpawned;
     private float _shakeTimer;
     private float _shakeDuration = 0.24f;
     private float _shakeMagnitude = 0.14f;
@@ -104,6 +107,7 @@ public partial class PlayerController : CharacterBody3D
     public event Action<int>? BeltLeverPulled;
     public event Action<float>? PlayerDamaged;
     public event Action? AttackDodged;
+    public event Action? PlayerRespawned;
 
     public float Health => _fsm.Health;
     public float Stamina { get; private set; } = 100.0f;
@@ -126,6 +130,8 @@ public partial class PlayerController : CharacterBody3D
     public bool IsInvulnerable => _fsm.IsInvulnerable;
     public bool IsInWater { get; private set; }
     public float OceanFogIntensity { get; private set; }
+    public float BiomeHazardExposure => _biomeHazardExposure;
+    public TerrainBiome ActiveBiomeHazard { get; private set; } = TerrainBiome.Plains;
     public PlayerState FsmState => _fsm.State;
     public Camera3D ActiveCamera => _camera;
 
@@ -171,16 +177,29 @@ public partial class PlayerController : CharacterBody3D
         float cy = _terrain.SampleHeightAtWorld(0.0f, 0.0f);
         _spawnPosition = new Vector3(0.0f, cy + 1.8f, 0.0f);
         Respawn();
+        _hasInitialSpawned = true;
     }
 
     private void Respawn()
     {
+        if (_hasInitialSpawned)
+        {
+            Craftory.UI.UiMenuStack.CloseAll();
+        }
         GlobalPosition = _spawnPosition;
         Velocity = Vector3.Zero;
+        Stamina = MaxStamina;
+        _biomeHazardExposure = 0.0f;
+        _biomeHazardDamageTimer = 0.0f;
+        ActiveBiomeHazard = TerrainBiome.Plains;
         _isSliding = false;
         _isCrouching = false;
         _fsm.Reset();
         _jumpsRemaining = MaxJumps;
+        if (_hasInitialSpawned)
+        {
+            PlayerRespawned?.Invoke();
+        }
     }
 
     public bool TakeDamage(float amount)
@@ -494,6 +513,7 @@ public partial class PlayerController : CharacterBody3D
 
         UpdateFootsteps(dt, sprinting);
         UpdateOceanFogHazard();
+        UpdateBiomeHazard(dt);
         UpdateTelemetry(dt);
 
         if (GlobalPosition.Y < FallRespawnY)
@@ -661,6 +681,46 @@ public partial class PlayerController : CharacterBody3D
     private void UpdateOceanFogHazard()
     {
         OceanFogIntensity = 0.0f;
+    }
+
+    private void UpdateBiomeHazard(float dt)
+    {
+        if (_terrain?.Generator == null) return;
+
+        BiomeSample sample = _terrain.Generator.SampleBiome(GlobalPosition.X, GlobalPosition.Z);
+        bool harsh = sample.Biome != TerrainBiome.Plains && sample.Harshness > 0.15f;
+
+        if (harsh)
+        {
+            ActiveBiomeHazard = sample.Biome;
+            int era = _simRunner?.World.Progression.CurrentEra ?? 0;
+            float mitigation = era switch
+            {
+                0 => 1.0f,
+                1 => 0.78f,
+                2 => 0.56f,
+                3 => 0.34f,
+                _ => 0.18f
+            };
+            float rate = (0.045f + sample.Harshness * 0.075f) * mitigation;
+            _biomeHazardExposure = Mathf.Min(1.0f, _biomeHazardExposure + rate * dt);
+
+            if (_biomeHazardExposure >= 0.999f)
+            {
+                _biomeHazardDamageTimer += dt;
+                if (_biomeHazardDamageTimer >= 1.5f)
+                {
+                    _biomeHazardDamageTimer = 0.0f;
+                    TakeDamage(6.0f);
+                }
+            }
+        }
+        else
+        {
+            _biomeHazardExposure = Mathf.Max(0.0f, _biomeHazardExposure - 0.24f * dt);
+            _biomeHazardDamageTimer = 0.0f;
+            if (_biomeHazardExposure <= 0.001f) ActiveBiomeHazard = TerrainBiome.Plains;
+        }
     }
 
     private void ProcessNoclip(float dt)

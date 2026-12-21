@@ -19,6 +19,10 @@ public partial class InteractionHud : CanvasLayer
     private Label _toastLabel = null!;
     private AnalogBarGauge _healthGauge = null!;
     private AnalogBarGauge _staminaGauge = null!;
+    private CutCornerPanel _hazardPlate = null!;
+    private TextureRect _hazardIcon = null!;
+    private AnalogBarGauge _hazardGauge = null!;
+    private Label _hazardPctLabel = null!;
 
     private CenterContainer _bottomStripHost = null!;
     private CutCornerPanel _instrumentPlate = null!;
@@ -58,6 +62,7 @@ public partial class InteractionHud : CanvasLayer
                 _player.EquipmentChanged += OnEquipmentChanged;
                 _player.PlayerDamaged += OnPlayerDamaged;
                 _player.AttackDodged += OnAttackDodged;
+                _player.PlayerRespawned += () => ShowToast("RESPAWNED AT SPAWN BASIN");
                 RefreshHotbar();
             }
         }
@@ -87,6 +92,8 @@ public partial class InteractionHud : CanvasLayer
             _oceanFogOverlay.Visible = fog > 0.01f;
             _oceanFogOverlay.Color = new Color(0.36f, 0.43f, 0.42f, fog * 0.78f);
             _oceanWarningLabel.Visible = fog > 0.35f;
+
+            UpdateBiomeHazardHud();
         }
 
         if (_damageFlashTimer > 0.0f)
@@ -544,6 +551,80 @@ public partial class InteractionHud : CanvasLayer
         stRow.AddChild(stLbl);
         stRow.AddChild(_staminaGauge);
         box.AddChild(stRow);
+
+        _hazardPlate = new CutCornerPanel
+        {
+            Name = "BiomeHazardPlate",
+            Chamfer = 6.0f,
+            FillColor = new Color(IndustrialTheme.GunmetalBase, 0.92f),
+            BorderColor = IndustrialTheme.SignalWarn,
+            ShowRivets = false,
+            ShowBrushedLines = false,
+            PaddingH = 8,
+            PaddingV = 5,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _hazardPlate.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _hazardPlate.OffsetLeft = 152;
+        _hazardPlate.OffsetRight = 320;
+        _hazardPlate.OffsetTop = 10;
+        _hazardPlate.OffsetBottom = 56;
+        root.AddChild(_hazardPlate);
+
+        var hzRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        hzRow.AddThemeConstantOverride("separation", 6);
+        _hazardPlate.AddContent(hzRow);
+
+        _hazardIcon = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(20, 20),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        hzRow.AddChild(_hazardIcon);
+
+        _hazardGauge = new AnalogBarGauge
+        {
+            Value01 = 0.0f,
+            FillColor = IndustrialTheme.SignalWarn,
+            Segments = 6,
+            CustomMinimumSize = new Vector2(86, 12),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+        };
+        hzRow.AddChild(_hazardGauge);
+
+        _hazardPctLabel = IndustrialTheme.CreateMonoLabel("0%", 11, IndustrialTheme.SteelText);
+        _hazardPctLabel.CustomMinimumSize = new Vector2(32, 0);
+        _hazardPctLabel.HorizontalAlignment = HorizontalAlignment.Right;
+        _hazardPctLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+        hzRow.AddChild(_hazardPctLabel);
+    }
+
+    private void UpdateBiomeHazardHud()
+    {
+        if (_player == null) return;
+
+        float exp = _player.BiomeHazardExposure;
+        TerrainBiome b = _player.ActiveBiomeHazard;
+        bool show = exp > 0.01f && b != TerrainBiome.Plains;
+        _hazardPlate.Visible = show;
+        if (!show) return;
+
+        (string iconId, Color col) = b switch
+        {
+            TerrainBiome.Volcanic => ("hazard_heat", IndustrialTheme.SignalWarn),
+            TerrainBiome.Mountains => ("hazard_cold", IndustrialTheme.SignalFluid),
+            TerrainBiome.SaltFlats => ("hazard_glare", IndustrialTheme.Brass),
+            _ => ("hazard_heat", IndustrialTheme.SignalWarn)
+        };
+
+        _hazardPlate.BorderColor = exp >= 0.85f ? IndustrialTheme.SignalWarn : col;
+        _hazardIcon.Texture = IndustrialTheme.GetSvgIcon(iconId, col);
+        _hazardGauge.SetValue(exp, exp >= 0.85f ? IndustrialTheme.SignalWarn : col);
+        _hazardPctLabel.Text = $"{Mathf.RoundToInt(exp * 100.0f)}%";
     }
 
     private void BuildHotbar(Control root)

@@ -41,6 +41,17 @@ public static class UiMenuStack
         return true;
     }
 
+    public static void CloseAll()
+    {
+        while (Stack.Count > 0)
+        {
+            var top = Stack[^1];
+            Stack.RemoveAt(Stack.Count - 1);
+            top.closeAction();
+        }
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
     public static void Clear()
     {
         Stack.Clear();
