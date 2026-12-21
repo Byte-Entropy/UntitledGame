@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using Craftory.Rendering.Items;
+using Craftory.Rendering.Structures;
+using Craftory.Simulation;
+using Godot;
+
+namespace Craftory.Rendering;
+
+public static class PrefabRegistry
+{
+    private static readonly Dictionary<ItemSilhouette, ArrayMesh> _itemMeshes = new();
+    private static readonly Dictionary<StructureType, ArrayMesh> _structureMeshes = new();
+    private static readonly Dictionary<StructureType, PackedScene> _prefabScenes = new();
+
+    public static ArrayMesh GetItemMesh(ItemSilhouette silhouette)
+    {
+        if (_itemMeshes.TryGetValue(silhouette, out ArrayMesh? cached)) return cached;
+
+        string path = $"res://assets/baked/items/{silhouette}.res";
+        ArrayMesh mesh = ResourceLoader.Exists(path)
+            ? GD.Load<ArrayMesh>(path)
+            : ItemMeshFactory.BuildItemMesh(silhouette);
+
+        _itemMeshes[silhouette] = mesh;
+        return mesh;
+    }
+
+    public static ArrayMesh GetStructureMesh(StructureType type)
+    {
+        if (_structureMeshes.TryGetValue(type, out ArrayMesh? cached)) return cached;
+
+        string path = $"res://assets/baked/structures/{type}.res";
+        ArrayMesh mesh = ResourceLoader.Exists(path)
+            ? GD.Load<ArrayMesh>(path)
+            : StructureMeshFactory.BuildStructureMesh(type);
+
+        _structureMeshes[type] = mesh;
+        return mesh;
+    }
+
+    public static Node3D InstantiatePrefab(StructureType type, Material? metalMat, Material? worldMat)
+    {
+        string path = $"res://assets/baked/machines/{type}.scn";
+        if (!_prefabScenes.TryGetValue(type, out PackedScene? packed) && ResourceLoader.Exists(path))
+        {
+            packed = GD.Load<PackedScene>(path);
+            if (packed != null) _prefabScenes[type] = packed;
+        }
+
+        if (packed != null)
+        {
+            return packed.Instantiate<Node3D>();
+        }
+
+        return BuildPrefabInstance(type, metalMat, worldMat);
+    }
+
+    public static Node3D BuildPrefabInstance(StructureType type, Material? metalMat, Material? worldMat)
+    {
+        Node3D visual = type switch
+        {
+            StructureType.Splitter => RoutingStructuresFactory.CreateSplitter(metalMat),
+            StructureType.Merger => RoutingStructuresFactory.CreateMerger(metalMat),
+            StructureType.PipeJunction => RoutingStructuresFactory.CreatePipeJunction(metalMat),
+            StructureType.SupportPole => RoutingStructuresFactory.CreateSupportPole(1.15f, metalMat),
+            StructureType.ManualBloomery => ManualBloomeryFactory.CreateManualBloomery(worldMat),
+            StructureType.WaterBoiler => WaterBoilerFactory.CreateWaterBoiler(metalMat),
+            StructureType.SteamMiner => MinerMeshFactory.CreateSteamMiner(metalMat),
+            StructureType.ElectricMiner => MinerMeshFactory.CreateElectricMiner(metalMat),
+            StructureType.LaserOpticMiner => MinerMeshFactory.CreateLaserOpticMiner(metalMat),
+            StructureType.Smelter => ProcessingMachineFactory.CreateSmelter(metalMat),
+            StructureType.ChemicalReactor => ProcessingMachineFactory.CreateChemicalReactor(metalMat),
+            StructureType.PcbAssembler => ProcessingMachineFactory.CreatePcbAssembler(metalMat),
+            _ => RoutingStructuresFactory.CreateSupportPole(1.15f, metalMat)
+        };
+
+        visual.Name = "MachineVisual";
+        AttachPortMarkers(visual, type);
+        return visual;
+    }
+
+    private static void AttachPortMarkers(Node3D root, StructureType type)
+    {
+        switch (type)
+        {
+            case StructureType.Splitter:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.34f, 1.05f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.34f, -1.05f), 0.0f);
+                AddPort(root, "Port_BeltOut_1", new Vector3(-1.05f, 0.34f, 0.0f), Mathf.Pi * 0.5f);
+                AddPort(root, "Port_BeltOut_2", new Vector3(1.05f, 0.34f, 0.0f), -Mathf.Pi * 0.5f);
+                break;
+
+            case StructureType.Merger:
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.34f, -1.05f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.34f, 1.05f), 0.0f);
+                AddPort(root, "Port_BeltIn_1", new Vector3(-1.05f, 0.34f, 0.0f), -Mathf.Pi * 0.5f);
+                AddPort(root, "Port_BeltIn_2", new Vector3(1.05f, 0.34f, 0.0f), Mathf.Pi * 0.5f);
+                break;
+
+            case StructureType.PipeJunction:
+                AddPort(root, "Port_PipeBi_0", new Vector3(0.0f, 0.72f, -0.76f), 0.0f);
+                AddPort(root, "Port_PipeBi_1", new Vector3(0.0f, 0.72f, 0.76f), Mathf.Pi);
+                AddPort(root, "Port_PipeBi_2", new Vector3(-0.76f, 0.72f, 0.0f), Mathf.Pi * 0.5f);
+                AddPort(root, "Port_PipeBi_3", new Vector3(0.76f, 0.72f, 0.0f), -Mathf.Pi * 0.5f);
+                break;
+
+            case StructureType.SupportPole:
+                AddPort(root, "Port_Pole_0", new Vector3(0.0f, 1.24f, 0.0f), 0.0f);
+                break;
+
+            case StructureType.SteamMiner:
+            case StructureType.ElectricMiner:
+            case StructureType.LaserOpticMiner:
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -1.55f), 0.0f);
+                break;
+
+            case StructureType.WaterBoiler:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.45f, 1.65f), 0.0f);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.95f, 0.62f, -1.45f), 0.0f);
+                break;
+
+            case StructureType.ManualBloomery:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.45f, 1.25f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.45f, -1.25f), 0.0f);
+                break;
+
+            case StructureType.Smelter:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.65f, 2.45f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.65f, -2.45f), 0.0f);
+                break;
+
+            case StructureType.ChemicalReactor:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.65f, 3.65f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.65f, -3.65f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(2.42f, 0.72f, 1.65f), -Mathf.Pi * 0.5f);
+                AddPort(root, "Port_PipeOut_0", new Vector3(-2.42f, 0.72f, -1.65f), Mathf.Pi * 0.5f);
+                break;
+
+            case StructureType.PcbAssembler:
+                AddPort(root, "Port_BeltIn_0", new Vector3(-0.85f, 0.65f, 3.65f), 0.0f);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.85f, 0.65f, 3.65f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.65f, -3.65f), 0.0f);
+                break;
+        }
+    }
+
+    private static void AddPort(Node3D root, string name, Vector3 pos, float yawRad)
+    {
+        root.AddChild(new Marker3D
+        {
+            Name = name,
+            Position = pos,
+            Rotation = new Vector3(0.0f, yawRad, 0.0f)
+        });
+    }
+}

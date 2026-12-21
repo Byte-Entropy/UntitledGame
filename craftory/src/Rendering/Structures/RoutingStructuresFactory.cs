@@ -1,0 +1,95 @@
+using Godot;
+
+namespace Craftory.Rendering.Structures;
+
+public static class RoutingStructuresFactory
+{
+    public static Node3D CreateSplitter(Material? metalMat = null)
+    {
+        var root = new Node3D { Name = "BeltSplitter" };
+        Material mat = metalMat ?? MeshBuilderUtil.LoadMetalMaterial();
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color body = new(0.46f, 0.50f, 0.54f);
+        Color trim = new(0.28f, 0.31f, 0.34f);
+        Color outAccent = new(0.78f, 0.54f, 0.18f);
+        Color inAccent = new(0.24f, 0.66f, 0.42f);
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.55f, 0.0f), new Vector3(1.90f, 1.10f, 1.90f), body);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 1.14f, 0.0f), new Vector3(1.55f, 0.12f, 1.55f), trim);
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.32f, 0.98f), new Vector3(1.18f, 0.42f, 0.18f), inAccent);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.32f, -0.98f), new Vector3(1.18f, 0.42f, 0.18f), outAccent);
+        MeshBuilderUtil.AddBox(st, new Vector3(-0.98f, 0.32f, 0.0f), new Vector3(0.18f, 0.42f, 1.18f), outAccent);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.98f, 0.32f, 0.0f), new Vector3(0.18f, 0.42f, 1.18f), outAccent);
+
+        root.AddChild(new MeshInstance3D { Name = "BodyMesh", Mesh = st.Commit(), MaterialOverride = mat });
+        return root;
+    }
+
+    public static Node3D CreateMerger(Material? metalMat = null)
+    {
+        var root = new Node3D { Name = "BeltMerger" };
+        Material mat = metalMat ?? MeshBuilderUtil.LoadMetalMaterial();
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color body = new(0.44f, 0.48f, 0.54f);
+        Color trim = new(0.26f, 0.30f, 0.35f);
+        Color outAccent = new(0.78f, 0.54f, 0.18f);
+        Color inAccent = new(0.22f, 0.62f, 0.72f);
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.55f, 0.0f), new Vector3(1.90f, 1.10f, 1.90f), body);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 1.14f, 0.0f), new Vector3(1.55f, 0.12f, 1.55f), trim);
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.32f, -0.98f), new Vector3(1.18f, 0.42f, 0.18f), outAccent);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.32f, 0.98f), new Vector3(1.18f, 0.42f, 0.18f), inAccent);
+        MeshBuilderUtil.AddBox(st, new Vector3(-0.98f, 0.32f, 0.0f), new Vector3(0.18f, 0.42f, 1.18f), inAccent);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.98f, 0.32f, 0.0f), new Vector3(0.18f, 0.42f, 1.18f), inAccent);
+
+        root.AddChild(new MeshInstance3D { Name = "BodyMesh", Mesh = st.Commit(), MaterialOverride = mat });
+        return root;
+    }
+
+    public static Node3D CreatePipeJunction(Material? metalMat = null)
+    {
+        var root = new Node3D { Name = "PipeJunction" };
+        Material mat = metalMat ?? MeshBuilderUtil.LoadMetalMaterial();
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color hub = new(0.46f, 0.51f, 0.54f);
+        Color flange = new(0.34f, 0.38f, 0.41f);
+        Color brass = new(0.72f, 0.58f, 0.26f);
+
+        Vector3 center = new(0.0f, 0.72f, 0.0f);
+        MeshBuilderUtil.AddBox(st, center, new Vector3(1.05f, 1.05f, 1.05f), hub);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.18f, 0.0f), new Vector3(0.86f, 0.36f, 0.86f), flange);
+
+        MeshBuilderUtil.AddBox(st, center + new Vector3(0.0f, 0.0f, -0.64f), new Vector3(0.86f, 0.86f, 0.22f), brass);
+        MeshBuilderUtil.AddBox(st, center + new Vector3(0.0f, 0.0f, 0.64f), new Vector3(0.86f, 0.86f, 0.22f), brass);
+        MeshBuilderUtil.AddBox(st, center + new Vector3(-0.64f, 0.0f, 0.0f), new Vector3(0.22f, 0.86f, 0.86f), brass);
+        MeshBuilderUtil.AddBox(st, center + new Vector3(0.64f, 0.0f, 0.0f), new Vector3(0.22f, 0.86f, 0.86f), brass);
+
+        root.AddChild(new MeshInstance3D { Name = "BodyMesh", Mesh = st.Commit(), MaterialOverride = mat });
+        return root;
+    }
+
+    public static Node3D CreateSupportPole(float height = 1.15f, Material? metalMat = null)
+    {
+        var root = new Node3D { Name = "SupportPole" };
+        Material mat = metalMat ?? MeshBuilderUtil.LoadMetalMaterial();
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color post = new(0.40f, 0.43f, 0.47f);
+        Color foot = new(0.28f, 0.31f, 0.34f);
+        Color cradle = new(0.64f, 0.67f, 0.70f);
+
+        float h = Mathf.Max(0.45f, height);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.08f, 0.0f), new Vector3(1.24f, 0.16f, 0.56f), foot);
+        MeshBuilderUtil.AddBox(st, new Vector3(-0.46f, h * 0.5f, 0.0f), new Vector3(0.16f, h, 0.18f), post);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.46f, h * 0.5f, 0.0f), new Vector3(0.16f, h, 0.18f), post);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, h, 0.0f), new Vector3(1.26f, 0.16f, 0.34f), cradle);
+
+        root.AddChild(new MeshInstance3D { Name = "BodyMesh", Mesh = st.Commit(), MaterialOverride = mat });
+        return root;
+    }
+}

@@ -75,6 +75,19 @@ public static class StructureMeshFactory
                 size = new Vector3(0.90f, 0.90f, CellSize);
                 offset = new Vector3(0.0f, 0.48f, 0.0f);
                 break;
+            case StructureType.Splitter:
+            case StructureType.Merger:
+                size = new Vector3(2.0f, 1.25f, 2.0f);
+                offset = new Vector3(0.0f, 0.625f, 0.0f);
+                break;
+            case StructureType.PipeJunction:
+                size = new Vector3(1.5f, 1.3f, 1.5f);
+                offset = new Vector3(0.0f, 0.65f, 0.0f);
+                break;
+            case StructureType.SupportPole:
+                size = new Vector3(1.3f, 1.35f, 0.6f);
+                offset = new Vector3(0.0f, 0.675f, 0.0f);
+                break;
             case StructureType.ManualBloomery:
                 size = new Vector3(2.3f, 2.8f, 2.3f);
                 offset = new Vector3(0.0f, 1.4f, 0.0f);

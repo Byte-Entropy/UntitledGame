@@ -8,14 +8,18 @@ public enum StructureType : byte
     Roof = 3,
     Stairs = 4,
     FluidPipe = 5,
-    ManualBloomery = 6,
-    WaterBoiler = 7,
-    SteamMiner = 8,
-    ElectricMiner = 9,
-    LaserOpticMiner = 10,
-    Smelter = 11,
-    ChemicalReactor = 12,
-    PcbAssembler = 13
+    Splitter = 6,
+    Merger = 7,
+    PipeJunction = 8,
+    SupportPole = 9,
+    ManualBloomery = 10,
+    WaterBoiler = 11,
+    SteamMiner = 12,
+    ElectricMiner = 13,
+    LaserOpticMiner = 14,
+    Smelter = 15,
+    ChemicalReactor = 16,
+    PcbAssembler = 17
 }
 
 public enum BuildMode : byte
@@ -60,6 +64,12 @@ public sealed class PlacedStructure
 
     public static bool IsMachine(StructureType type) => type >= StructureType.ManualBloomery;
 
+    public static bool IsRoutingBlock(StructureType type) =>
+        type is StructureType.Splitter or StructureType.Merger or StructureType.PipeJunction or StructureType.SupportPole;
+
+    public static bool IsSplineType(StructureType type) =>
+        type is StructureType.Belt or StructureType.FluidPipe;
+
     public static MachineKind ToMachineKind(StructureType type) => type switch
     {
         StructureType.ManualBloomery => MachineKind.ManualBloomery,
@@ -76,11 +86,15 @@ public sealed class PlacedStructure
     public static string GetDisplayName(StructureType type) => type switch
     {
         StructureType.Floor => "Titanium Floor",
-        StructureType.Belt => "Conveyor Belt",
+        StructureType.Belt => "Spline Conveyor Belt",
         StructureType.Wall => "Titanium Wall",
         StructureType.Roof => "Titanium Roof",
         StructureType.Stairs => "Titanium Stairs",
-        StructureType.FluidPipe => "Fluid Pipe",
+        StructureType.FluidPipe => "Spline Fluid Pipe",
+        StructureType.Splitter => "Belt Splitter",
+        StructureType.Merger => "Belt Merger",
+        StructureType.PipeJunction => "Pipe Junction",
+        StructureType.SupportPole => "Support Pole",
         StructureType.ManualBloomery => "Manual Bloomery",
         StructureType.WaterBoiler => "Water Boiler",
         StructureType.SteamMiner => "Steam Miner (50)",
@@ -95,7 +109,7 @@ public sealed class PlacedStructure
     public static string GetModeName(BuildMode mode) => mode switch
     {
         BuildMode.Single => "Single",
-        BuildMode.AutoConnect => "Auto Connect",
+        BuildMode.AutoConnect => "Spline Connect",
         BuildMode.Vertical => "Vertical",
         BuildMode.Horizontal => "Horizontal",
         BuildMode.Grid => "Grid",
