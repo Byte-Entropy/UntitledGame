@@ -71,6 +71,10 @@ public static class PrefabRegistry
             StructureType.Smelter => ProcessingMachineFactory.CreateSmelter(metalMat),
             StructureType.ChemicalReactor => ProcessingMachineFactory.CreateChemicalReactor(metalMat),
             StructureType.PcbAssembler => ProcessingMachineFactory.CreatePcbAssembler(metalMat),
+            StructureType.SteamTurbine => PowerStructuresFactory.CreateSteamTurbine(metalMat),
+            StructureType.PowerPylon => PowerStructuresFactory.CreatePowerPylon(metalMat),
+            StructureType.LaserRelay => PowerStructuresFactory.CreateLaserRelay(metalMat),
+            StructureType.PortalGate => PowerStructuresFactory.CreatePortalGate(metalMat),
             _ => RoutingStructuresFactory.CreateSupportPole(1.15f, metalMat)
         };
 
@@ -109,6 +113,10 @@ public static class PrefabRegistry
                 break;
 
             case StructureType.SteamMiner:
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -1.55f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.72f, 1.55f), Mathf.Pi);
+                break;
+
             case StructureType.ElectricMiner:
             case StructureType.LaserOpticMiner:
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -1.55f), 0.0f);
@@ -117,6 +125,15 @@ public static class PrefabRegistry
             case StructureType.WaterBoiler:
                 AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.45f, 1.65f), 0.0f);
                 AddPort(root, "Port_PipeOut_0", new Vector3(0.95f, 0.62f, -1.45f), 0.0f);
+                break;
+
+            case StructureType.SteamTurbine:
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.68f, 1.82f), Mathf.Pi);
+                break;
+
+            case StructureType.PortalGate:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.45f, 1.15f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.45f, -1.15f), 0.0f);
                 break;
 
             case StructureType.ManualBloomery:

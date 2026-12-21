@@ -19,6 +19,8 @@ public sealed class SimulationWorld
     private readonly List<SplineBelt> _beltList = new();
 
     public PortRegistry Ports { get; } = new();
+    public PowerNetwork Power { get; } = new();
+    public ProgressionState Progression { get; } = new();
     public long CurrentTick { get; private set; }
     public IReadOnlyList<HazardNode> Hazards => _hazards;
     public IReadOnlyDictionary<int, FactoryMachine> Machines => _machines;
@@ -157,6 +159,13 @@ public sealed class SimulationWorld
             _hazards[i].StepTick();
         }
 
+        Power.Step(this);
+        for (int i = 0; i < _machineList.Count; i++)
+        {
+            FactoryMachine m = _machineList[i];
+            m.IsPowered = Power.IsMachinePowered(m.StructureId) && Power.SatisfactionRatio > 0.25f;
+        }
+
         if (_machineList.Count >= 16)
         {
             Parallel.For(0, _machineList.Count, i => _machineList[i].StepTick());
@@ -169,6 +178,7 @@ public sealed class SimulationWorld
             }
         }
 
+        StepPortalGates();
         PushMachineOutputsToConnectedBelts();
 
         for (int i = _beltList.Count - 1; i >= 0; i--)
@@ -179,6 +189,40 @@ public sealed class SimulationWorld
         SplinePipe.StepAll(this);
 
         TickCompleted?.Invoke(CurrentTick);
+    }
+
+    private void StepPortalGates()
+    {
+        for (int i = 0; i < _machineList.Count; i++)
+        {
+            FactoryMachine src = _machineList[i];
+            if (src.Kind != MachineKind.PortalGate || !src.IsPowered || src.InputCount <= 0) continue;
+
+            FactoryMachine? target = src.LinkedPortalId > 0 ? _machines.GetValueOrDefault(src.LinkedPortalId) : null;
+            if (target == null || target.Kind != MachineKind.PortalGate)
+            {
+                for (int j = 0; j < _machineList.Count; j++)
+                {
+                    FactoryMachine cand = _machineList[j];
+                    if (cand.StructureId != src.StructureId && cand.Kind == MachineKind.PortalGate)
+                    {
+                        src.LinkedPortalId = cand.StructureId;
+                        cand.LinkedPortalId = src.StructureId;
+                        target = cand;
+                        break;
+                    }
+                }
+            }
+
+            if (target != null && target.IsPowered && target.OutputCount < FactoryMachine.MaxBuffer)
+            {
+                ItemId item = src.TryConsumePortalInput();
+                if (item != ItemId.None)
+                {
+                    target.TryReceivePortalItem(item);
+                }
+            }
+        }
     }
 
     private void PushMachineOutputsToConnectedBelts()

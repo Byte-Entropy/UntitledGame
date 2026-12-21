@@ -32,6 +32,10 @@ public enum ItemId : byte
     ThroughHolePcb = 30,
     SmdPcb = 31,
     Slag = 32,
+    MolybdenumLube = 33,
+    TantalumPowder = 34,
+    LiCoCell = 35,
+    SodiumHydroxide = 36,
 
     FreshWater = 40,
     Brine = 41,
@@ -86,13 +90,15 @@ public static class ItemCatalog
         _ => OreType.None
     };
 
+    public static bool IsFluid(ItemId item) => item >= ItemId.FreshWater;
+
     public static ItemMeshKind GetMeshKind(ItemId item) => item switch
     {
         >= ItemId.Ilmenite and <= ItemId.Tantalite => ItemMeshKind.RawOreChunk,
         ItemId.TitaniumIngot or ItemId.CopperIngot or ItemId.TinIngot or ItemId.LeadIngot or ItemId.BrassIngot or ItemId.CobaltIngot => ItemMeshKind.Ingot,
-        ItemId.SpongeTitanium or ItemId.SodaAsh or ItemId.Slag => ItemMeshKind.Powder,
+        ItemId.SpongeTitanium or ItemId.SodaAsh or ItemId.Slag or ItemId.TantalumPowder or ItemId.SodiumHydroxide => ItemMeshKind.Powder,
         ItemId.SiliconWafer or ItemId.FiberglassBoard or ItemId.ThroughHolePcb or ItemId.SmdPcb => ItemMeshKind.PlatePcb,
-        >= ItemId.FreshWater => ItemMeshKind.Canister,
+        ItemId.MolybdenumLube or ItemId.LiCoCell or >= ItemId.FreshWater => ItemMeshKind.Canister,
         _ => ItemMeshKind.RawOreChunk
     };
 
@@ -124,6 +130,10 @@ public static class ItemCatalog
         ItemId.ThroughHolePcb => (0.20f, 0.52f, 0.26f),
         ItemId.SmdPcb => (0.14f, 0.44f, 0.32f),
         ItemId.Slag => (0.24f, 0.22f, 0.20f),
+        ItemId.MolybdenumLube => (0.36f, 0.42f, 0.56f),
+        ItemId.TantalumPowder => (0.44f, 0.30f, 0.58f),
+        ItemId.LiCoCell => (0.24f, 0.72f, 0.92f),
+        ItemId.SodiumHydroxide => (0.94f, 0.92f, 0.86f),
         ItemId.FreshWater => (0.22f, 0.68f, 0.78f),
         ItemId.Brine => (0.18f, 0.74f, 0.52f),
         ItemId.Steam => (0.84f, 0.88f, 0.90f),
@@ -160,6 +170,10 @@ public static class ItemCatalog
         ItemId.ThroughHolePcb => "Through-Hole PCB",
         ItemId.SmdPcb => "SMD PCB",
         ItemId.Slag => "Slag",
+        ItemId.MolybdenumLube => "Mo-Lube",
+        ItemId.TantalumPowder => "Tantalum Powder",
+        ItemId.LiCoCell => "Li-Co Cell",
+        ItemId.SodiumHydroxide => "NaOH",
         ItemId.FreshWater => "Fresh Water",
         ItemId.Brine => "Brine",
         ItemId.Steam => "Steam",
@@ -177,6 +191,8 @@ public static class ItemCatalog
         ItemId.Cobalt => ItemId.CobaltIngot,
         ItemId.Silicon => ItemId.SiliconWafer,
         ItemId.Trona => ItemId.SodaAsh,
+        ItemId.Molybdenite => ItemId.MolybdenumLube,
+        ItemId.Tantalite => ItemId.TantalumPowder,
         _ => ItemId.None
     };
 }

@@ -274,7 +274,29 @@ public partial class FactoryVisualManager : Node3D
             case MachineKind.Smelter:
                 if (visual.GetNodeOrNull<MeshInstance3D>("FireboxEmissive") is MeshInstance3D glow)
                 {
-                    glow.Visible = working || m.FuelCount > 0;
+                    glow.Visible = working;
+                }
+                break;
+
+            case MachineKind.SteamTurbine:
+                if (working && visual.GetNodeOrNull<Node3D>("TurbineRotor") is Node3D rotor)
+                {
+                    rotor.RotateZ(8.5f * dt);
+                }
+                break;
+
+            case MachineKind.PowerPylon:
+            case MachineKind.LaserRelay:
+                if (visual.GetNodeOrNull<MeshInstance3D>("PowerIndicator") is MeshInstance3D ind)
+                {
+                    ind.Visible = working;
+                }
+                break;
+
+            case MachineKind.PortalGate:
+                if (visual.GetNodeOrNull<MeshInstance3D>("PortalField") is MeshInstance3D field)
+                {
+                    field.Visible = working;
                 }
                 break;
         }

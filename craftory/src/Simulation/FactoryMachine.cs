@@ -19,7 +19,11 @@ public enum MachineKind : byte
     LaserOpticMiner = 4,
     Smelter = 5,
     ChemicalReactor = 6,
-    PcbAssembler = 7
+    PcbAssembler = 7,
+    SteamTurbine = 8,
+    PowerPylon = 9,
+    LaserRelay = 10,
+    PortalGate = 11
 }
 
 public sealed class FactoryMachine
@@ -43,11 +47,19 @@ public sealed class FactoryMachine
     public ItemId OutputItem { get; private set; } = ItemId.None;
     public int OutputCount { get; private set; }
 
+    public ItemId FluidInputItem { get; private set; } = ItemId.None;
+    public float FluidInputLevel { get; private set; }
+
     public int CraftProgressTicks { get; private set; }
     public int CraftDurationTicks { get; }
     public ItemId ExtractionSource { get; }
     public ItemId FluidOutput { get; }
     public float BoilerPressure { get; private set; }
+
+    public float PowerDrawMw { get; }
+    public float PowerGenerationMw { get; }
+    public bool IsPowered { get; set; }
+    public int LinkedPortalId { get; set; } = -1;
 
     public float CraftProgressRatio => CraftDurationTicks > 0
         ? Math.Clamp(CraftProgressTicks / (float)CraftDurationTicks, 0.0f, 1.0f)
@@ -88,12 +100,39 @@ public sealed class FactoryMachine
             MachineKind.ChemicalReactor => 30,
             MachineKind.PcbAssembler => 36,
             MachineKind.WaterBoiler => 10,
+            MachineKind.SteamTurbine => 10,
+            MachineKind.PortalGate => 4,
             _ => 20
+        };
+
+        PowerGenerationMw = kind == MachineKind.SteamTurbine ? 40.0f : 0.0f;
+        PowerDrawMw = kind switch
+        {
+            MachineKind.ElectricMiner => 8.0f,
+            MachineKind.LaserOpticMiner => 24.0f,
+            MachineKind.Smelter => 5.0f,
+            MachineKind.ChemicalReactor => 16.0f,
+            MachineKind.PcbAssembler => 14.0f,
+            MachineKind.PortalGate => 50.0f,
+            _ => 0.0f
         };
 
         if (kind == MachineKind.ManualBloomery || kind == MachineKind.WaterBoiler)
         {
             FuelCount = 6;
+        }
+    }
+
+    public void SupplyFluid(ItemId fluid, float amount)
+    {
+        if (fluid == ItemId.None || amount <= 0.0f) return;
+        if (FluidInputItem == ItemId.None || FluidInputLevel <= 0.01f)
+        {
+            FluidInputItem = fluid;
+        }
+        if (FluidInputItem == fluid)
+        {
+            FluidInputLevel = Math.Min(1.0f, FluidInputLevel + amount);
         }
     }
 
@@ -107,7 +146,19 @@ public sealed class FactoryMachine
             return true;
         }
 
-        if (IsMiner || Kind == MachineKind.WaterBoiler) return false;
+        if (Kind == MachineKind.PortalGate)
+        {
+            if (InputCount >= MaxBuffer) return false;
+            if (InputItem != ItemId.None && InputItem != item && InputCount > 0) return false;
+            InputItem = item;
+            InputCount++;
+            return true;
+        }
+
+        if (IsMiner || Kind is MachineKind.WaterBoiler or MachineKind.SteamTurbine or MachineKind.PowerPylon or MachineKind.LaserRelay)
+        {
+            return false;
+        }
 
         if (InputCount >= MaxBuffer) return false;
         if (InputItem != ItemId.None && InputItem != item && InputCount > 0) return false;
@@ -117,6 +168,15 @@ public sealed class FactoryMachine
 
         InputItem = item;
         InputCount++;
+        return true;
+    }
+
+    public bool TryReceivePortalItem(ItemId item)
+    {
+        if (OutputCount >= MaxBuffer) return false;
+        if (OutputItem != ItemId.None && OutputItem != item && OutputCount > 0) return false;
+        OutputItem = item;
+        OutputCount++;
         return true;
     }
 
@@ -152,10 +212,21 @@ public sealed class FactoryMachine
 
     public void StepTick()
     {
-        if (Kind == MachineKind.WaterBoiler)
+        switch (Kind)
         {
-            StepBoiler();
-            return;
+            case MachineKind.WaterBoiler:
+                StepBoiler();
+                return;
+            case MachineKind.SteamTurbine:
+                StepTurbine();
+                return;
+            case MachineKind.PowerPylon:
+            case MachineKind.LaserRelay:
+                State = IsPowered ? MachineState.Working : MachineState.Idle;
+                return;
+            case MachineKind.PortalGate:
+                State = IsPowered ? MachineState.Working : MachineState.Starved;
+                return;
         }
 
         if (IsMiner)
@@ -193,11 +264,41 @@ public sealed class FactoryMachine
         }
     }
 
+    private void StepTurbine()
+    {
+        if (FluidInputItem == ItemId.Steam && FluidInputLevel >= 0.08f)
+        {
+            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.06f);
+            BoilerPressure = Math.Min(1.0f, BoilerPressure + 0.08f);
+            State = MachineState.Working;
+        }
+        else
+        {
+            BoilerPressure = Math.Max(0.0f, BoilerPressure - 0.05f);
+            State = MachineState.Starved;
+        }
+    }
+
     private void StepMiner()
     {
         if (ExtractionSource == ItemId.None)
         {
             State = MachineState.Idle;
+            return;
+        }
+
+        if (Kind == MachineKind.SteamMiner)
+        {
+            if (FluidInputItem != ItemId.Steam || FluidInputLevel < 0.05f)
+            {
+                State = MachineState.Starved;
+                return;
+            }
+            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.035f);
+        }
+        else if (PowerDrawMw > 0.0f && !IsPowered)
+        {
+            State = MachineState.Starved;
             return;
         }
 
@@ -226,6 +327,12 @@ public sealed class FactoryMachine
         }
 
         if (Kind == MachineKind.ManualBloomery && FuelCount <= 0)
+        {
+            State = MachineState.Starved;
+            return;
+        }
+
+        if (PowerDrawMw > 0.0f && !IsPowered)
         {
             State = MachineState.Starved;
             return;
@@ -271,26 +378,48 @@ public sealed class FactoryMachine
             CraftProgressTicks = 0;
             OutputCount++;
             if (Kind == MachineKind.ManualBloomery) SlagCount++;
-            State = InputCount > 0 ? MachineState.Idle : MachineState.Idle;
+            State = MachineState.Idle;
         }
     }
 
-    private ItemId ResolveRecipeOutput(ItemId input) => Kind switch
+    public ItemId ResolveRecipeOutput(ItemId input)
     {
-        MachineKind.ManualBloomery or MachineKind.Smelter => ItemCatalog.GetSmeltOutput(input),
-        MachineKind.ChemicalReactor => input switch
+        if (Kind is MachineKind.ManualBloomery or MachineKind.Smelter)
         {
-            ItemId.SpongeTitanium => ItemId.TitaniumIngot,
-            ItemId.Halite => ItemId.Chlorine,
-            _ => ItemId.None
-        },
-        MachineKind.PcbAssembler => input switch
+            return ItemCatalog.GetSmeltOutput(input);
+        }
+
+        RecipeDef? recipe = RecipeCatalog.FindMatchingSingleInput(Kind, input);
+        if (recipe != null && recipe.Outputs.Length > 0)
         {
-            ItemId.SiliconWafer => ItemId.ThroughHolePcb,
-            ItemId.ThroughHolePcb => ItemId.SmdPcb,
-            ItemId.SodaAsh => ItemId.FiberglassBoard,
+            return recipe.Outputs[0].Item;
+        }
+
+        return Kind switch
+        {
+            MachineKind.ChemicalReactor => input switch
+            {
+                ItemId.SpongeTitanium => ItemId.TitaniumIngot,
+                ItemId.Halite => ItemId.Chlorine,
+                _ => ItemId.None
+            },
+            MachineKind.PcbAssembler => input switch
+            {
+                ItemId.SiliconWafer => ItemId.ThroughHolePcb,
+                ItemId.ThroughHolePcb => ItemId.SmdPcb,
+                ItemId.SodaAsh => ItemId.FiberglassBoard,
+                _ => ItemId.None
+            },
             _ => ItemId.None
-        },
-        _ => ItemId.None
-    };
+        };
+    }
+
+    public ItemId TryConsumePortalInput()
+    {
+        if (InputCount <= 0 || InputItem == ItemId.None) return ItemId.None;
+        InputCount--;
+        ItemId item = InputItem;
+        if (InputCount == 0) InputItem = ItemId.None;
+        return item;
+    }
 }

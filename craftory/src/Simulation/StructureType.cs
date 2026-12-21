@@ -19,7 +19,11 @@ public enum StructureType : byte
     LaserOpticMiner = 14,
     Smelter = 15,
     ChemicalReactor = 16,
-    PcbAssembler = 17
+    PcbAssembler = 17,
+    SteamTurbine = 18,
+    PowerPylon = 19,
+    LaserRelay = 20,
+    PortalGate = 21
 }
 
 public enum BuildMode : byte
@@ -80,6 +84,10 @@ public sealed class PlacedStructure
         StructureType.Smelter => MachineKind.Smelter,
         StructureType.ChemicalReactor => MachineKind.ChemicalReactor,
         StructureType.PcbAssembler => MachineKind.PcbAssembler,
+        StructureType.SteamTurbine => MachineKind.SteamTurbine,
+        StructureType.PowerPylon => MachineKind.PowerPylon,
+        StructureType.LaserRelay => MachineKind.LaserRelay,
+        StructureType.PortalGate => MachineKind.PortalGate,
         _ => MachineKind.ManualBloomery
     };
 
@@ -103,6 +111,10 @@ public sealed class PlacedStructure
         StructureType.Smelter => "Smelter",
         StructureType.ChemicalReactor => "Chemical Reactor",
         StructureType.PcbAssembler => "PCB Assembler",
+        StructureType.SteamTurbine => "Steam Turbine (+40 MW)",
+        StructureType.PowerPylon => "Power Pylon (35m)",
+        StructureType.LaserRelay => "Optical Laser Relay (250m)",
+        StructureType.PortalGate => "Spatial Portal Gate (50 MW)",
         _ => "Structure"
     };
 

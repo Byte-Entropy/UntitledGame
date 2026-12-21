@@ -1,0 +1,197 @@
+using System.Collections.Generic;
+
+namespace Craftory.Simulation;
+
+public readonly struct RecipeIngredient
+{
+    public readonly ItemId Item;
+    public readonly int Count;
+
+    public RecipeIngredient(ItemId item, int count = 1)
+    {
+        Item = item;
+        Count = count;
+    }
+}
+
+public sealed class RecipeDef
+{
+    public string Id { get; }
+    public string Title { get; }
+    public int Era { get; }
+    public MachineKind Machine { get; }
+    public RecipeIngredient[] Inputs { get; }
+    public RecipeIngredient[] Outputs { get; }
+    public int DurationTicks { get; }
+    public float PowerMw { get; }
+
+    public RecipeDef(
+        string id,
+        string title,
+        int era,
+        MachineKind machine,
+        RecipeIngredient[] inputs,
+        RecipeIngredient[] outputs,
+        int durationTicks,
+        float powerMw = 0.0f)
+    {
+        Id = id;
+        Title = title;
+        Era = era;
+        Machine = machine;
+        Inputs = inputs;
+        Outputs = outputs;
+        DurationTicks = durationTicks;
+        PowerMw = powerMw;
+    }
+}
+
+public static class RecipeCatalog
+{
+    public static readonly IReadOnlyList<RecipeDef> All = new[]
+    {
+        new RecipeDef(
+            "steam_boil", "Pressurized Steam", 0, MachineKind.WaterBoiler,
+            new[] { new RecipeIngredient(ItemId.FreshWater, 1), new RecipeIngredient(ItemId.Coal, 1) },
+            new[] { new RecipeIngredient(ItemId.Steam, 1) },
+            20, 0.0f),
+
+        new RecipeDef(
+            "steam_mine", "Steam Ore Extraction", 0, MachineKind.SteamMiner,
+            new[] { new RecipeIngredient(ItemId.Steam, 1) },
+            new[] { new RecipeIngredient(ItemId.Ilmenite, 1) },
+            24, 0.0f),
+
+        new RecipeDef(
+            "bloom_sponge_ti", "Impure Titanium Sponge", 0, MachineKind.ManualBloomery,
+            new[] { new RecipeIngredient(ItemId.Ilmenite, 2), new RecipeIngredient(ItemId.Coal, 1) },
+            new[] { new RecipeIngredient(ItemId.SpongeTitanium, 1), new RecipeIngredient(ItemId.Slag, 1) },
+            40, 0.0f),
+
+        new RecipeDef(
+            "turbine_power", "Steam Turbine Generation", 1, MachineKind.SteamTurbine,
+            new[] { new RecipeIngredient(ItemId.Steam, 1) },
+            System.Array.Empty<RecipeIngredient>(),
+            20, -40.0f),
+
+        new RecipeDef(
+            "smelt_copper", "Copper Smelting", 1, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Copper, 1) },
+            new[] { new RecipeIngredient(ItemId.CopperIngot, 1) },
+            20, 4.0f),
+
+        new RecipeDef(
+            "smelt_brass", "Brass Alloying", 1, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Sphalerite, 1), new RecipeIngredient(ItemId.Copper, 1) },
+            new[] { new RecipeIngredient(ItemId.BrassIngot, 2) },
+            26, 5.0f),
+
+        new RecipeDef(
+            "smelt_lead", "Lead Smelting", 1, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Galena, 1) },
+            new[] { new RecipeIngredient(ItemId.LeadIngot, 1) },
+            22, 4.0f),
+
+        new RecipeDef(
+            "smelt_wafer", "Silicon Wafer", 1, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Silicon, 1), new RecipeIngredient(ItemId.Coal, 1) },
+            new[] { new RecipeIngredient(ItemId.SiliconWafer, 1) },
+            28, 6.0f),
+
+        new RecipeDef(
+            "smelt_molube", "Molybdenum Lubricant", 1, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Molybdenite, 1) },
+            new[] { new RecipeIngredient(ItemId.MolybdenumLube, 1) },
+            24, 5.0f),
+
+        new RecipeDef(
+            "pcb_through_hole", "Through-Hole PCB", 1, MachineKind.PcbAssembler,
+            new[] { new RecipeIngredient(ItemId.CopperIngot, 2), new RecipeIngredient(ItemId.LeadIngot, 1), new RecipeIngredient(ItemId.SiliconWafer, 1) },
+            new[] { new RecipeIngredient(ItemId.ThroughHolePcb, 1) },
+            36, 10.0f),
+
+        new RecipeDef(
+            "chem_brine_elec", "Chlor-Alkali Electrolysis", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Brine, 1) },
+            new[] { new RecipeIngredient(ItemId.Chlorine, 1), new RecipeIngredient(ItemId.SodiumHydroxide, 1) },
+            30, 14.0f),
+
+        new RecipeDef(
+            "chem_kroll_ti", "Kroll Pure Titanium", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Ilmenite, 2), new RecipeIngredient(ItemId.Chlorine, 1), new RecipeIngredient(ItemId.Coal, 1) },
+            new[] { new RecipeIngredient(ItemId.TitaniumIngot, 2) },
+            36, 18.0f),
+
+        new RecipeDef(
+            "chem_fiberglass", "Fiberglass Substrate", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Silicon, 2), new RecipeIngredient(ItemId.Trona, 1) },
+            new[] { new RecipeIngredient(ItemId.FiberglassBoard, 2) },
+            30, 12.0f),
+
+        new RecipeDef(
+            "smelt_tin", "Tin Smelting (RoHS)", 3, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Cassiterite, 1) },
+            new[] { new RecipeIngredient(ItemId.TinIngot, 1) },
+            22, 5.0f),
+
+        new RecipeDef(
+            "smelt_cobalt", "Cobalt Refining", 3, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Cobalt, 1) },
+            new[] { new RecipeIngredient(ItemId.CobaltIngot, 1) },
+            26, 8.0f),
+
+        new RecipeDef(
+            "smelt_tantalum", "Tantalum Refining", 3, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Tantalite, 1) },
+            new[] { new RecipeIngredient(ItemId.TantalumPowder, 1) },
+            28, 8.0f),
+
+        new RecipeDef(
+            "chem_lico_cell", "Li-Co Power Cell", 3, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Lithium, 1), new RecipeIngredient(ItemId.CobaltIngot, 1), new RecipeIngredient(ItemId.CopperIngot, 1) },
+            new[] { new RecipeIngredient(ItemId.LiCoCell, 1) },
+            40, 22.0f),
+
+        new RecipeDef(
+            "pcb_smd", "Acid-Etched SMD PCB", 3, MachineKind.PcbAssembler,
+            new[]
+            {
+                new RecipeIngredient(ItemId.FiberglassBoard, 1),
+                new RecipeIngredient(ItemId.TinIngot, 1),
+                new RecipeIngredient(ItemId.TantalumPowder, 1),
+                new RecipeIngredient(ItemId.Chlorine, 1)
+            },
+            new[] { new RecipeIngredient(ItemId.SmdPcb, 1) },
+            44, 24.0f),
+
+        new RecipeDef(
+            "portal_transfer", "Spatial Portal Transfer", 4, MachineKind.PortalGate,
+            new[] { new RecipeIngredient(ItemId.SmdPcb, 1) },
+            new[] { new RecipeIngredient(ItemId.SmdPcb, 1) },
+            4, 50.0f)
+    };
+
+    public static List<RecipeDef> GetForMachine(MachineKind kind)
+    {
+        var list = new List<RecipeDef>();
+        for (int i = 0; i < All.Count; i++)
+        {
+            if (All[i].Machine == kind) list.Add(All[i]);
+        }
+        return list;
+    }
+
+    public static RecipeDef? FindMatchingSingleInput(MachineKind kind, ItemId item)
+    {
+        for (int i = 0; i < All.Count; i++)
+        {
+            RecipeDef r = All[i];
+            if (r.Machine != kind) continue;
+            for (int k = 0; k < r.Inputs.Length; k++)
+            {
+                if (r.Inputs[k].Item == item) return r;
+            }
+        }
+        return null;
+    }
+}

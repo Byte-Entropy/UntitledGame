@@ -50,7 +50,8 @@ public sealed class SplinePipe
                 if (port.OwnerStructureId != m.StructureId || port.Type != PortType.PipeOut) continue;
                 if (port.ConnectedSplineId > 0 && world.SplinePipes.TryGetValue(port.ConnectedSplineId, out SplinePipe? pipe))
                 {
-                    pipe.Fluid = m.FluidOutput;
+                    ItemId outFluid = m.FluidOutput == ItemId.FreshWater ? ItemId.Steam : m.FluidOutput;
+                    pipe.Fluid = outFluid;
                     pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.14f);
                     pipe.HeadLiftMeters = MaxHeadLiftMeters * Math.Max(0.3f, m.BoilerPressure);
                     pipe.FlowRatePerMin = MaxFlowRatePerMin * Math.Max(0.3f, m.BoilerPressure);
@@ -97,6 +98,19 @@ public sealed class SplinePipe
                         b.FlowRatePerMin = Math.Min(MaxFlowRatePerMin, Math.Max(b.FlowRatePerMin, flow));
                     }
                 }
+            }
+        }
+        foreach (ConnectionPort port in world.Ports.AllPorts.Values)
+        {
+            if (port.Type != PortType.PipeIn || port.ConnectedSplineId <= 0) continue;
+            if (!world.SplinePipes.TryGetValue(port.ConnectedSplineId, out SplinePipe? pipe)) continue;
+            if (pipe.Fluid == ItemId.None || pipe.FillRatio <= 0.04f) continue;
+
+            if (world.Machines.TryGetValue(port.OwnerStructureId, out FactoryMachine? consumer))
+            {
+                float take = Math.Min(pipe.FillRatio, 0.12f);
+                consumer.SupplyFluid(pipe.Fluid, take);
+                pipe.FillRatio = Math.Max(0.0f, pipe.FillRatio - take * 0.55f);
             }
         }
     }

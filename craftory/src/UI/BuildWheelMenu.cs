@@ -90,7 +90,8 @@ public partial class BuildWheelMenu : CanvasLayer
         Conveyors = 1,
         Pipes = 2,
         Extractors = 3,
-        Processing = 4
+        Processing = 4,
+        Power = 5
     }
 
     private partial class WheelCanvas : Control
@@ -103,7 +104,8 @@ public partial class BuildWheelMenu : CanvasLayer
             new[] { StructureType.Belt, StructureType.Splitter, StructureType.Merger, StructureType.SupportPole },
             new[] { StructureType.FluidPipe, StructureType.PipeJunction, StructureType.WaterBoiler, StructureType.SupportPole },
             new[] { StructureType.SteamMiner, StructureType.ElectricMiner, StructureType.LaserOpticMiner },
-            new[] { StructureType.ManualBloomery, StructureType.Smelter, StructureType.ChemicalReactor, StructureType.PcbAssembler }
+            new[] { StructureType.ManualBloomery, StructureType.Smelter, StructureType.ChemicalReactor, StructureType.PcbAssembler },
+            new[] { StructureType.SteamTurbine, StructureType.PowerPylon, StructureType.LaserRelay, StructureType.PortalGate }
         };
 
         private static readonly string[] CategoryNames =
@@ -112,10 +114,11 @@ public partial class BuildWheelMenu : CanvasLayer
             "CONVEYORS",
             "PIPES",
             "EXTRACTORS",
-            "PROCESSING"
+            "PROCESSING",
+            "POWER"
         };
 
-        private readonly Rect2[] _pillRects = new Rect2[5];
+        private readonly Rect2[] _pillRects = new Rect2[6];
         private WheelCategory _category = WheelCategory.Structures;
         public StructureType HoveredType { get; set; } = StructureType.Floor;
 
@@ -129,6 +132,7 @@ public partial class BuildWheelMenu : CanvasLayer
                 StructureType.Belt or StructureType.Splitter or StructureType.Merger or StructureType.SupportPole => WheelCategory.Conveyors,
                 StructureType.FluidPipe or StructureType.PipeJunction or StructureType.WaterBoiler => WheelCategory.Pipes,
                 StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner => WheelCategory.Extractors,
+                StructureType.SteamTurbine or StructureType.PowerPylon or StructureType.LaserRelay or StructureType.PortalGate => WheelCategory.Power,
                 _ => WheelCategory.Processing
             };
             HoveredType = type;
@@ -305,6 +309,7 @@ public partial class BuildWheelMenu : CanvasLayer
                     WheelCategory.Conveyors => (new Color(0.50f, 0.40f, 0.14f, 0.94f), new Color(0.98f, 0.82f, 0.32f, 1.0f)),
                     WheelCategory.Pipes => (new Color(0.14f, 0.46f, 0.50f, 0.94f), new Color(0.38f, 0.94f, 0.98f, 1.0f)),
                     WheelCategory.Extractors => (new Color(0.20f, 0.48f, 0.28f, 0.94f), new Color(0.52f, 0.96f, 0.60f, 1.0f)),
+                    WheelCategory.Power => (new Color(0.38f, 0.24f, 0.56f, 0.94f), new Color(0.76f, 0.56f, 1.0f, 1.0f)),
                     _ => (new Color(0.54f, 0.30f, 0.18f, 0.94f), new Color(1.0f, 0.66f, 0.36f, 1.0f))
                 };
                 return;
@@ -316,6 +321,7 @@ public partial class BuildWheelMenu : CanvasLayer
                 WheelCategory.Conveyors => (new Color(0.20f, 0.17f, 0.10f, 0.88f), new Color(0.56f, 0.46f, 0.20f, 0.85f)),
                 WheelCategory.Pipes => (new Color(0.09f, 0.17f, 0.19f, 0.88f), new Color(0.24f, 0.50f, 0.54f, 0.85f)),
                 WheelCategory.Extractors => (new Color(0.11f, 0.19f, 0.13f, 0.88f), new Color(0.30f, 0.54f, 0.34f, 0.85f)),
+                WheelCategory.Power => (new Color(0.16f, 0.12f, 0.22f, 0.88f), new Color(0.46f, 0.34f, 0.62f, 0.85f)),
                 _ => (new Color(0.20f, 0.13f, 0.10f, 0.88f), new Color(0.56f, 0.34f, 0.22f, 0.85f))
             };
         }
@@ -332,6 +338,10 @@ public partial class BuildWheelMenu : CanvasLayer
             StructureType.LaserOpticMiner => "Laser Miner",
             StructureType.ChemicalReactor => "Reactor",
             StructureType.PcbAssembler => "PCB Maker",
+            StructureType.SteamTurbine => "Turbine",
+            StructureType.PowerPylon => "Pylon",
+            StructureType.LaserRelay => "Laser Relay",
+            StructureType.PortalGate => "Portal Gate",
             _ => t.ToString()
         };
 
