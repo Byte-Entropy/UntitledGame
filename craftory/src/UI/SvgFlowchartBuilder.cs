@@ -171,6 +171,18 @@ public static class SvgFlowchartBuilder
                 sb.Append($"<circle cx='{cx - 12}' cy='{cy + 3}' r='5' fill='#e6e0c8' stroke='#c49b46' stroke-width='1.5'/>");
                 break;
 
+            case MachineKind.WaterPump:
+                sb.Append($"<rect x='{cx - 10}' y='{cy - 6}' width='20' height='26' rx='3' fill='#667078' stroke='#c49b46' stroke-width='1.5'/>");
+                sb.Append($"<line x1='{cx - 16}' y1='{cy - 14}' x2='{cx + 16}' y2='{cy - 14}' stroke='#d8b048' stroke-width='3'/>");
+                sb.Append($"<line x1='{cx}' y1='{cy - 14}' x2='{cx}' y2='{cy - 6}' stroke='#a2aeb5' stroke-width='2.5'/>");
+                break;
+
+            case MachineKind.WaterTower:
+                sb.Append($"<line x1='{cx - 12}' y1='{cy + 2}' x2='{cx - 16}' y2='{cy + 24}' stroke='#78828a' stroke-width='2.5'/>");
+                sb.Append($"<line x1='{cx + 12}' y1='{cy + 2}' x2='{cx + 16}' y2='{cy + 24}' stroke='#78828a' stroke-width='2.5'/>");
+                sb.Append($"<rect x='{cx - 16}' y='{cy - 18}' width='32' height='22' rx='4' fill='#2d8ca8' stroke='#b89242' stroke-width='1.8'/>");
+                break;
+
             case MachineKind.SteamMiner:
             case MachineKind.ElectricMiner:
             case MachineKind.LaserOpticMiner:
@@ -241,6 +253,8 @@ public static class SvgFlowchartBuilder
     private static string GetMachineShortName(MachineKind k) => k switch
     {
         MachineKind.WaterBoiler => "Water Boiler",
+        MachineKind.WaterPump => "Water Pump",
+        MachineKind.WaterTower => "Water Tower",
         MachineKind.SteamMiner => "Steam Miner",
         MachineKind.ElectricMiner => "Electric Miner",
         MachineKind.LaserOpticMiner => "Laser Miner",

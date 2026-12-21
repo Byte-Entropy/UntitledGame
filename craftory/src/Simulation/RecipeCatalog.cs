@@ -51,7 +51,19 @@ public static class RecipeCatalog
     public static readonly IReadOnlyList<RecipeDef> All = new[]
     {
         new RecipeDef(
-            "steam_boil", "Pressurized Steam", 0, MachineKind.WaterBoiler,
+            "water_pump", "Water Extraction (Manual / Steam)", 0, MachineKind.WaterPump,
+            new[] { new RecipeIngredient(ItemId.Steam, 1) },
+            new[] { new RecipeIngredient(ItemId.FreshWater, 1) },
+            16, 0.0f),
+
+        new RecipeDef(
+            "water_tower", "Elevated Water Storage", 0, MachineKind.WaterTower,
+            new[] { new RecipeIngredient(ItemId.FreshWater, 1) },
+            new[] { new RecipeIngredient(ItemId.FreshWater, 1) },
+            10, 0.0f),
+
+        new RecipeDef(
+            "steam_boil", "Pressurized Steam (Chimney)", 0, MachineKind.WaterBoiler,
             new[] { new RecipeIngredient(ItemId.FreshWater, 1), new RecipeIngredient(ItemId.Coal, 1) },
             new[] { new RecipeIngredient(ItemId.Steam, 1) },
             20, 0.0f),

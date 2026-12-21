@@ -74,6 +74,7 @@ public partial class BuildController : Node3D
     public event Action<StructureType>? StructureChanged;
     public event Action<BuildMode>? BuildModeChanged;
     public event Action<string>? ActionToast;
+    public event Action<FactoryMachine>? MachineInspectRequested;
 
     public StructureType SelectedType => _selectedType;
     public BuildMode CurrentBuildMode => _buildMode;
@@ -726,37 +727,7 @@ public partial class BuildController : Node3D
         if (_player == null) return;
         FactoryMachine? m = GetHoveredMachine();
         if (m == null) return;
-
-        if (m.SlagCount > 0)
-        {
-            int slag = m.ClearSlag();
-            ActionToast?.Invoke($"Cleared {slag} Slag from {m.Kind}");
-            return;
-        }
-
-        if (m.OutputCount > 0)
-        {
-            int taken = m.CollectAllOutputs(out ItemId item);
-            if (taken > 0)
-            {
-                OreType asOre = ItemCatalog.ToOre(item);
-                if (asOre != OreType.None) _player.AddOreToInventory(asOre, taken);
-                ActionToast?.Invoke($"Collected {taken}x {ItemCatalog.GetDisplayName(item)}");
-                return;
-            }
-        }
-
-        if (m.Kind == MachineKind.ManualBloomery || m.Kind == MachineKind.WaterBoiler)
-        {
-            m.AddFuel(4);
-            ActionToast?.Invoke($"Stoked {m.Kind} (+4 Fuel, Total: {m.FuelCount})");
-            return;
-        }
-
-        if (m.TryInsertItem(ItemId.Ilmenite))
-        {
-            ActionToast?.Invoke($"Loaded Ilmenite into {m.Kind}");
-        }
+        MachineInspectRequested?.Invoke(m);
     }
 
     private void UpdateInspectRaycast()
@@ -1121,12 +1092,14 @@ public partial class BuildController : Node3D
             {
                 MachineKind kind = PlacedStructure.ToMachineKind(data.Type);
                 ItemId extractOre = FindNearbyOreForMiner(c.WorldPos);
-                ItemId waterSource = FindNearbyWaterForBoiler(c.WorldPos);
+                ItemId fluidOut = kind == MachineKind.WaterPump
+                    ? FindNearbyWaterForPump(c.WorldPos)
+                    : kind == MachineKind.WaterBoiler ? ItemId.Steam : ItemId.None;
 
                 var machine = new FactoryMachine(
                     data.Id, kind, data.GridX, data.GridZ,
                     c.WorldPos.X, c.WorldPos.Y, c.WorldPos.Z,
-                    data.YawSteps, extractOre, waterSource);
+                    data.YawSteps, extractOre, fluidOut);
                 _simRunner.World.RegisterMachine(machine);
                 _factoryVisuals?.TrackMachineVisual(data.Id, root);
             }
@@ -1180,9 +1153,9 @@ public partial class BuildController : Node3D
         return ItemId.None;
     }
 
-    private ItemId FindNearbyWaterForBoiler(Vector3 worldPos)
+    private ItemId FindNearbyWaterForPump(Vector3 worldPos)
     {
-        if (_terrain == null) return ItemId.FreshWater;
+        if (_terrain == null) return ItemId.None;
         for (int dz = -3; dz <= 3; dz++)
         {
             for (int dx = -3; dx <= 3; dx++)
@@ -1192,7 +1165,7 @@ public partial class BuildController : Node3D
                 if (wr == WaterResource.FreshWater) return ItemId.FreshWater;
             }
         }
-        return ItemId.FreshWater;
+        return ItemId.None;
     }
 
     private void ExitDismantleMode()

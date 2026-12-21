@@ -23,7 +23,9 @@ public enum StructureType : byte
     SteamTurbine = 18,
     PowerPylon = 19,
     LaserRelay = 20,
-    PortalGate = 21
+    PortalGate = 21,
+    WaterPump = 22,
+    WaterTower = 23
 }
 
 public enum BuildMode : byte
@@ -88,6 +90,8 @@ public sealed class PlacedStructure
         StructureType.PowerPylon => MachineKind.PowerPylon,
         StructureType.LaserRelay => MachineKind.LaserRelay,
         StructureType.PortalGate => MachineKind.PortalGate,
+        StructureType.WaterPump => MachineKind.WaterPump,
+        StructureType.WaterTower => MachineKind.WaterTower,
         _ => MachineKind.ManualBloomery
     };
 
@@ -115,6 +119,8 @@ public sealed class PlacedStructure
         StructureType.PowerPylon => "Power Pylon (35m)",
         StructureType.LaserRelay => "Optical Laser Relay (250m)",
         StructureType.PortalGate => "Spatial Portal Gate (50 MW)",
+        StructureType.WaterPump => "Water Pump (Manual / Steam)",
+        StructureType.WaterTower => "Water Tower Reservoir",
         _ => "Structure"
     };
 

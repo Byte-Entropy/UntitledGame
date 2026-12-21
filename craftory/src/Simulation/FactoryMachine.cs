@@ -23,7 +23,9 @@ public enum MachineKind : byte
     SteamTurbine = 8,
     PowerPylon = 9,
     LaserRelay = 10,
-    PortalGate = 11
+    PortalGate = 11,
+    WaterPump = 12,
+    WaterTower = 13
 }
 
 public sealed class FactoryMachine
@@ -40,6 +42,7 @@ public sealed class FactoryMachine
     public int YawSteps { get; }
 
     public MachineState State { get; private set; } = MachineState.Idle;
+    public string StatusNote { get; private set; } = "Ready";
     public ItemId InputItem { get; private set; } = ItemId.None;
     public int InputCount { get; private set; }
     public int FuelCount { get; private set; }
@@ -49,6 +52,10 @@ public sealed class FactoryMachine
 
     public ItemId FluidInputItem { get; private set; } = ItemId.None;
     public float FluidInputLevel { get; private set; }
+
+    public ItemId StoredFluid { get; private set; } = ItemId.None;
+    public float FluidStorageLevel { get; private set; }
+    public int ManualPumpTicks { get; private set; }
 
     public int CraftProgressTicks { get; private set; }
     public int CraftDurationTicks { get; }
@@ -66,6 +73,8 @@ public sealed class FactoryMachine
         : 0.0f;
 
     public bool IsMiner => Kind is MachineKind.SteamMiner or MachineKind.ElectricMiner or MachineKind.LaserOpticMiner;
+
+    public bool HasChimney => Kind is MachineKind.WaterBoiler or MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.SteamTurbine;
 
     public FactoryMachine(
         int structureId,
@@ -101,6 +110,8 @@ public sealed class FactoryMachine
             MachineKind.PcbAssembler => 36,
             MachineKind.WaterBoiler => 10,
             MachineKind.SteamTurbine => 10,
+            MachineKind.WaterPump => 16,
+            MachineKind.WaterTower => 10,
             MachineKind.PortalGate => 4,
             _ => 20
         };
@@ -117,23 +128,64 @@ public sealed class FactoryMachine
             _ => 0.0f
         };
 
-        if (kind == MachineKind.ManualBloomery || kind == MachineKind.WaterBoiler)
+        if (kind == MachineKind.ManualBloomery)
         {
-            FuelCount = 6;
+            FuelCount = 4;
         }
     }
 
-    public void SupplyFluid(ItemId fluid, float amount)
+    public bool AcceptsFluidInput(ItemId fluid)
     {
-        if (fluid == ItemId.None || amount <= 0.0f) return;
+        if (fluid == ItemId.None) return false;
+        return Kind switch
+        {
+            MachineKind.WaterBoiler => fluid == ItemId.FreshWater,
+            MachineKind.WaterTower => fluid is ItemId.FreshWater or ItemId.Brine,
+            MachineKind.WaterPump or MachineKind.SteamMiner or MachineKind.SteamTurbine => fluid == ItemId.Steam,
+            MachineKind.ChemicalReactor => fluid is ItemId.Brine or ItemId.FreshWater or ItemId.Chlorine,
+            MachineKind.PcbAssembler => fluid == ItemId.Chlorine,
+            _ => false
+        };
+    }
+
+    public bool SupplyFluid(ItemId fluid, float amount)
+    {
+        if (!AcceptsFluidInput(fluid) || amount <= 0.0f) return false;
+
+        if (Kind == MachineKind.WaterTower)
+        {
+            if (StoredFluid != ItemId.None && StoredFluid != fluid && FluidStorageLevel > 0.01f) return false;
+            StoredFluid = fluid;
+            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + amount * 0.25f);
+            return true;
+        }
+
         if (FluidInputItem == ItemId.None || FluidInputLevel <= 0.01f)
         {
             FluidInputItem = fluid;
         }
-        if (FluidInputItem == fluid)
-        {
-            FluidInputLevel = Math.Min(1.0f, FluidInputLevel + amount);
-        }
+        if (FluidInputItem != fluid) return false;
+
+        FluidInputLevel = Math.Min(1.0f, FluidInputLevel + amount);
+        return true;
+    }
+
+    public bool TryDrawStoredFluid(float amount, out ItemId fluid)
+    {
+        fluid = StoredFluid;
+        if (fluid == ItemId.None || FluidStorageLevel <= 0.005f) return false;
+        FluidStorageLevel = Math.Max(0.0f, FluidStorageLevel - amount);
+        if (FluidStorageLevel <= 0.001f) StoredFluid = ItemId.None;
+        return true;
+    }
+
+    public bool TriggerManualPump()
+    {
+        if (Kind != MachineKind.WaterPump || FluidOutput == ItemId.None) return false;
+        ManualPumpTicks = Math.Min(60, ManualPumpTicks + 24);
+        StoredFluid = FluidOutput;
+        FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + 0.18f);
+        return true;
     }
 
     public bool TryInsertItem(ItemId item)
@@ -155,7 +207,7 @@ public sealed class FactoryMachine
             return true;
         }
 
-        if (IsMiner || Kind is MachineKind.WaterBoiler or MachineKind.SteamTurbine or MachineKind.PowerPylon or MachineKind.LaserRelay)
+        if (IsMiner || Kind is MachineKind.WaterBoiler or MachineKind.SteamTurbine or MachineKind.PowerPylon or MachineKind.LaserRelay or MachineKind.WaterPump or MachineKind.WaterTower)
         {
             return false;
         }
@@ -214,6 +266,12 @@ public sealed class FactoryMachine
     {
         switch (Kind)
         {
+            case MachineKind.WaterPump:
+                StepWaterPump();
+                return;
+            case MachineKind.WaterTower:
+                StepWaterTower();
+                return;
             case MachineKind.WaterBoiler:
                 StepBoiler();
                 return;
@@ -223,9 +281,11 @@ public sealed class FactoryMachine
             case MachineKind.PowerPylon:
             case MachineKind.LaserRelay:
                 State = IsPowered ? MachineState.Working : MachineState.Idle;
+                StatusNote = IsPowered ? "Grid Energized" : "No Power Source";
                 return;
             case MachineKind.PortalGate:
                 State = IsPowered ? MachineState.Working : MachineState.Starved;
+                StatusNote = IsPowered ? "Rift Linked (50 MW)" : "Needs 50 MW Power";
                 return;
         }
 
@@ -238,12 +298,61 @@ public sealed class FactoryMachine
         StepProcessor();
     }
 
-    private void StepBoiler()
+    private void StepWaterPump()
     {
         if (FluidOutput == ItemId.None)
         {
             State = MachineState.Starved;
+            StatusNote = "Place on Water Shoreline";
+            return;
+        }
+
+        bool steamDriven = FluidInputItem == ItemId.Steam && FluidInputLevel >= 0.04f;
+        if (steamDriven)
+        {
+            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.025f);
+            StoredFluid = FluidOutput;
+            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + 0.08f);
+            State = MachineState.Working;
+            StatusNote = "Steam-Driven Pumping (+14m Lift)";
+            return;
+        }
+
+        if (ManualPumpTicks > 0)
+        {
+            ManualPumpTicks--;
+            StoredFluid = FluidOutput;
+            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + 0.03f);
+            State = MachineState.Working;
+            StatusNote = "Manual Hand-Crank Pumping";
+            return;
+        }
+
+        State = MachineState.Starved;
+        StatusNote = "Pump Manually [F] or Pipe Steam";
+    }
+
+    private void StepWaterTower()
+    {
+        if (FluidStorageLevel > 0.01f && StoredFluid != ItemId.None)
+        {
+            State = MachineState.Working;
+            StatusNote = $"Gravity Reservoir ({Math.Round(FluidStorageLevel * 200.0f)}/200 L)";
+        }
+        else
+        {
+            State = MachineState.Idle;
+            StatusNote = "Empty — Pump Water into PipeIn";
+        }
+    }
+
+    private void StepBoiler()
+    {
+        if (FluidInputItem != ItemId.FreshWater || FluidInputLevel < 0.03f)
+        {
+            State = MachineState.Starved;
             BoilerPressure = Math.Max(0.0f, BoilerPressure - 0.04f);
+            StatusNote = "Needs Fresh Water (PipeIn)";
             return;
         }
 
@@ -251,11 +360,14 @@ public sealed class FactoryMachine
         {
             State = MachineState.Starved;
             BoilerPressure = Math.Max(0.0f, BoilerPressure - 0.03f);
+            StatusNote = "Needs Coal (BeltIn or Manual)";
             return;
         }
 
+        FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.022f);
         State = MachineState.Working;
         BoilerPressure = Math.Min(1.0f, BoilerPressure + 0.05f);
+        StatusNote = "Boiling — Steam Exhaust at Chimney";
         CraftProgressTicks++;
         if (CraftProgressTicks >= CraftDurationTicks * 8)
         {
@@ -271,11 +383,13 @@ public sealed class FactoryMachine
             FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.06f);
             BoilerPressure = Math.Min(1.0f, BoilerPressure + 0.08f);
             State = MachineState.Working;
+            StatusNote = "Generating +40 MW";
         }
         else
         {
             BoilerPressure = Math.Max(0.0f, BoilerPressure - 0.05f);
             State = MachineState.Starved;
+            StatusNote = "Needs Chimney Steam (PipeIn)";
         }
     }
 
@@ -284,6 +398,7 @@ public sealed class FactoryMachine
         if (ExtractionSource == ItemId.None)
         {
             State = MachineState.Idle;
+            StatusNote = "Place on Mineral Deposit";
             return;
         }
 
@@ -292,23 +407,27 @@ public sealed class FactoryMachine
             if (FluidInputItem != ItemId.Steam || FluidInputLevel < 0.05f)
             {
                 State = MachineState.Starved;
+                StatusNote = "Needs Chimney Steam (PipeIn)";
                 return;
             }
-            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.035f);
+            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.032f);
         }
         else if (PowerDrawMw > 0.0f && !IsPowered)
         {
             State = MachineState.Starved;
+            StatusNote = $"Needs {PowerDrawMw:F0} MW Power";
             return;
         }
 
         if (OutputCount >= MaxBuffer)
         {
             State = MachineState.Blocked;
+            StatusNote = "Output Buffer Full";
             return;
         }
 
         State = MachineState.Working;
+        StatusNote = $"Extracting {ItemCatalog.GetDisplayName(ExtractionSource)}";
         CraftProgressTicks++;
         if (CraftProgressTicks >= CraftDurationTicks)
         {
@@ -323,24 +442,28 @@ public sealed class FactoryMachine
         if (Kind == MachineKind.ManualBloomery && SlagCount >= 6)
         {
             State = MachineState.Blocked;
+            StatusNote = "Slag Full — Clear via [F]";
             return;
         }
 
         if (Kind == MachineKind.ManualBloomery && FuelCount <= 0)
         {
             State = MachineState.Starved;
+            StatusNote = "Needs Coal (BeltIn or Manual)";
             return;
         }
 
         if (PowerDrawMw > 0.0f && !IsPowered)
         {
             State = MachineState.Starved;
+            StatusNote = $"Needs {PowerDrawMw:F0} MW Power";
             return;
         }
 
         if (OutputCount >= MaxBuffer)
         {
             State = MachineState.Blocked;
+            StatusNote = "Output Buffer Full";
             return;
         }
 
@@ -349,6 +472,7 @@ public sealed class FactoryMachine
             if (InputCount <= 0 || InputItem == ItemId.None)
             {
                 State = MachineState.Idle;
+                StatusNote = "Waiting for Input Material";
                 return;
             }
 
@@ -356,12 +480,14 @@ public sealed class FactoryMachine
             if (targetOut == ItemId.None)
             {
                 State = MachineState.Idle;
+                StatusNote = "Unsupported Input";
                 return;
             }
 
             if (OutputItem != ItemId.None && OutputItem != targetOut && OutputCount > 0)
             {
                 State = MachineState.Blocked;
+                StatusNote = "Output Slot Mismatch";
                 return;
             }
 
@@ -370,6 +496,7 @@ public sealed class FactoryMachine
             OutputItem = targetOut;
             CraftProgressTicks = 0;
             State = MachineState.Working;
+            StatusNote = $"Processing → {ItemCatalog.GetDisplayName(targetOut)}";
         }
 
         CraftProgressTicks++;

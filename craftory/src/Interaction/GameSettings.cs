@@ -61,12 +61,15 @@ public static class GameSettings
             {
                 camAttr = new CameraAttributesPractical
                 {
-                    DofBlurFarDistance = 42.0f,
-                    DofBlurFarTransition = 52.0f,
-                    DofBlurAmount = 0.085f
+                    DofBlurFarDistance = 76.0f,
+                    DofBlurFarTransition = 85.0f,
+                    DofBlurAmount = 0.032f
                 };
                 worldEnv.CameraAttributes = camAttr;
             }
+            camAttr.DofBlurFarDistance = 76.0f;
+            camAttr.DofBlurFarTransition = 85.0f;
+            camAttr.DofBlurAmount = 0.032f;
             camAttr.DofBlurFarEnabled = DistanceBlurEnabled;
         }
     }

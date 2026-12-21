@@ -254,11 +254,32 @@ public partial class FactoryVisualManager : Node3D
                 }
                 if (visual.GetNodeOrNull<Node3D>("BoilerFluidCore") is Node3D fluidCore)
                 {
-                    float fill = m.FluidOutput != ItemId.None ? Mathf.Clamp(m.BoilerPressure, 0.0f, 1.0f) : 0.0f;
+                    float fill = m.FluidInputItem == ItemId.FreshWater ? Mathf.Clamp(m.FluidInputLevel, 0.0f, 1.0f) : 0.0f;
                     fluidCore.Visible = fill > 0.02f;
                     if (fluidCore.Visible)
                     {
                         fluidCore.Scale = new Vector3(1.0f, Mathf.Lerp(0.18f, 1.0f, fill), 1.0f);
+                    }
+                }
+                break;
+
+            case MachineKind.WaterPump:
+                if (working && visual.GetNodeOrNull<Node3D>("PumpPlunger") is Node3D plunger)
+                {
+                    Vector3 pp = plunger.Position;
+                    pp.Y = 2.05f + Mathf.Sin(_animTime * 8.0f) * 0.22f;
+                    plunger.Position = pp;
+                }
+                break;
+
+            case MachineKind.WaterTower:
+                if (visual.GetNodeOrNull<Node3D>("TowerFluidCore") is Node3D towerCore)
+                {
+                    float fill = Mathf.Clamp(m.FluidStorageLevel, 0.0f, 1.0f);
+                    towerCore.Visible = fill > 0.01f;
+                    if (towerCore.Visible)
+                    {
+                        towerCore.Scale = new Vector3(1.0f, Mathf.Lerp(0.05f, 1.0f, fill), 1.0f);
                     }
                 }
                 break;
@@ -299,6 +320,24 @@ public partial class FactoryVisualManager : Node3D
                     field.Visible = working;
                 }
                 break;
+        }
+
+        if (visual.GetNodeOrNull<Node3D>("ChimneySteamPuffs") is Node3D puffs)
+        {
+            puffs.Visible = working;
+            if (working)
+            {
+                for (int i = 0; i < puffs.GetChildCount(); i++)
+                {
+                    if (puffs.GetChild(i) is Node3D puff)
+                    {
+                        float phase = ((_animTime * 0.75f + i * 0.333f) % 1.0f);
+                        puff.Position = new Vector3(Mathf.Sin(_animTime * 2.0f + i) * 0.16f, phase * 2.4f, Mathf.Cos(_animTime * 1.7f + i) * 0.14f);
+                        float sc = Mathf.Lerp(0.65f, 1.45f, phase);
+                        puff.Scale = new Vector3(sc, sc, sc);
+                    }
+                }
+            }
         }
     }
 

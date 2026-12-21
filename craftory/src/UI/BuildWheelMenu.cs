@@ -102,7 +102,7 @@ public partial class BuildWheelMenu : CanvasLayer
         {
             new[] { StructureType.Floor, StructureType.Wall, StructureType.Roof, StructureType.Stairs },
             new[] { StructureType.Belt, StructureType.Splitter, StructureType.Merger, StructureType.SupportPole },
-            new[] { StructureType.FluidPipe, StructureType.PipeJunction, StructureType.WaterBoiler, StructureType.SupportPole },
+            new[] { StructureType.FluidPipe, StructureType.PipeJunction, StructureType.WaterPump, StructureType.WaterTower, StructureType.WaterBoiler },
             new[] { StructureType.SteamMiner, StructureType.ElectricMiner, StructureType.LaserOpticMiner },
             new[] { StructureType.ManualBloomery, StructureType.Smelter, StructureType.ChemicalReactor, StructureType.PcbAssembler },
             new[] { StructureType.SteamTurbine, StructureType.PowerPylon, StructureType.LaserRelay, StructureType.PortalGate }
@@ -130,7 +130,7 @@ public partial class BuildWheelMenu : CanvasLayer
             {
                 StructureType.Floor or StructureType.Wall or StructureType.Roof or StructureType.Stairs => WheelCategory.Structures,
                 StructureType.Belt or StructureType.Splitter or StructureType.Merger or StructureType.SupportPole => WheelCategory.Conveyors,
-                StructureType.FluidPipe or StructureType.PipeJunction or StructureType.WaterBoiler => WheelCategory.Pipes,
+                StructureType.FluidPipe or StructureType.PipeJunction or StructureType.WaterBoiler or StructureType.WaterPump or StructureType.WaterTower => WheelCategory.Pipes,
                 StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner => WheelCategory.Extractors,
                 StructureType.SteamTurbine or StructureType.PowerPylon or StructureType.LaserRelay or StructureType.PortalGate => WheelCategory.Power,
                 _ => WheelCategory.Processing
@@ -333,6 +333,8 @@ public partial class BuildWheelMenu : CanvasLayer
             StructureType.SupportPole => "Pole",
             StructureType.ManualBloomery => "Bloomery",
             StructureType.WaterBoiler => "Boiler",
+            StructureType.WaterPump => "Water Pump",
+            StructureType.WaterTower => "Water Tower",
             StructureType.SteamMiner => "Steam Miner",
             StructureType.ElectricMiner => "Elec Miner",
             StructureType.LaserOpticMiner => "Laser Miner",

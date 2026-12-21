@@ -15,6 +15,7 @@
 [ext_resource type="Script" uid="uid://o2gcwv2ewq5k" path="res://src/Rendering/FactoryVisualManager.cs" id="13_factory_vis"]
 [ext_resource type="Script" path="res://src/UI/EncyclopediaMenu.cs" id="14_encyclopedia"]
 [ext_resource type="Script" path="res://src/Tools/AssetBaker.cs" id="15_baker"]
+[ext_resource type="Script" path="res://src/UI/MachineInspectorMenu.cs" id="16_inspector"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.36, 0.43, 0.45, 1)
@@ -118,6 +119,11 @@ BuildControllerPath = NodePath("../BuildController")
 
 [node name="EncyclopediaMenu" type="CanvasLayer" parent="."]
 script = ExtResource("14_encyclopedia")
+
+[node name="MachineInspectorMenu" type="CanvasLayer" parent="."]
+script = ExtResource("16_inspector")
+BuildControllerPath = NodePath("../BuildController")
+PlayerPath = NodePath("../Player")
 
 [node name="AssetBaker" type="Node" parent="."]
 script = ExtResource("15_baker")

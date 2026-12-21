@@ -17,6 +17,7 @@ Root `Main (Node3D)`:
 - `InventoryMenu (InventoryMenu.cs)` — `Tab` 3D character preview + inventory list.
 - `BuildWheelMenu (BuildWheelMenu.cs)` — `Q` hold-by-default (optionally toggle) 6-category radial menu: `STRUCTURES`, `CONVEYORS`, `PIPES`, `EXTRACTORS`, `PROCESSING`, `POWER`.
 - `EncyclopediaMenu (EncyclopediaMenu.cs)` — `H` Field Guide with ordered Era 0–4 SVG process flowcharts (`SvgFlowchartBuilder`), Power tab, and Suit/Biomes tab.
+- `MachineInspectorMenu (MachineInspectorMenu.cs)` — `F` live machine UI (state, pressure/fluid bars, manual Water Pump crank, stoke Coal, clear Slag, collect outputs).
 - `AssetBaker (AssetBaker.cs)` — `[Tool]` offline `.res`/`.scn` asset baker.
 
 ## 2. Source Tree (`craftory/src/`)
