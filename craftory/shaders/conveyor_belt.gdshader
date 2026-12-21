@@ -8,9 +8,9 @@ uniform vec3 stripe_color : source_color = vec3(0.24, 0.26, 0.28);
 uniform vec3 chevron_color : source_color = vec3(0.84, 0.68, 0.18);
 
 uniform bool fog_enabled = true;
-uniform vec3 fog_color : source_color = vec3(0.43, 0.48, 0.44);
-uniform float fog_start = 38.0;
-uniform float fog_end = 135.0;
+uniform vec3 fog_color : source_color = vec3(0.45, 0.50, 0.47);
+uniform float fog_start = 26.0;
+uniform float fog_end = 108.0;
 
 varying vec2 v_uv;
 varying float v_view_dist;
@@ -44,7 +44,7 @@ void fragment() {
 
 	if (fog_enabled) {
 		float fog_t = clamp((v_view_dist - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
-		fog_t = pow(fog_t, 1.35);
+		fog_t = pow(fog_t, 1.2);
 		col = mix(col, fog_color, fog_t);
 	}
 

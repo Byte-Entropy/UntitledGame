@@ -96,38 +96,53 @@ public static class SplineLogisticsMeshBuilder
 
     public static void AttachSplineColliders(Node3D root, CubicHermiteSpline spline, int structureId, bool isBelt)
     {
-        int segs = Mathf.Clamp(Mathf.CeilToInt(spline.TotalLength / 2.2f), 2, 24);
-        float segLen = spline.TotalLength / segs;
-
-        for (int i = 0; i < segs; i++)
+        if (isBelt)
         {
-            float dMid = ((i + 0.5f) / segs) * spline.TotalLength;
+            var colSt = MeshBuilderUtil.BeginFlatMesh();
+            int segs = Mathf.Clamp(Mathf.CeilToInt(spline.TotalLength / 0.85f), 4, 64);
+
+            for (int i = 0; i < segs; i++)
+            {
+                float d0 = (i / (float)segs) * spline.TotalLength;
+                float d1 = ((i + 1) / (float)segs) * spline.TotalLength;
+
+                ComputeFrame(spline.SampleAtDistance(d0), out Vector3 p0, out Vector3 r0, out Vector3 u0);
+                ComputeFrame(spline.SampleAtDistance(d1), out Vector3 p1, out Vector3 r1, out Vector3 u1);
+
+                Vector3 l0 = p0 - r0 * 0.62f + u0 * 0.16f;
+                Vector3 rr0 = p0 + r0 * 0.62f + u0 * 0.16f;
+                Vector3 l1 = p1 - r1 * 0.62f + u1 * 0.16f;
+                Vector3 rr1 = p1 + r1 * 0.62f + u1 * 0.16f;
+
+                AddFlatQuad(colSt, l0, l1, rr1, rr0, Vector2.Zero, Colors.White);
+            }
+
+            ArrayMesh colMesh = colSt.Commit();
+            var body = new StaticBody3D { Name = "SplineBeltCollider" };
+            body.SetMeta("structure_id", structureId);
+            body.SetMeta("belt_spline_id", structureId);
+            body.AddChild(new CollisionShape3D { Shape = colMesh.CreateTrimeshShape() });
+            root.AddChild(body);
+            return;
+        }
+
+        int pSegs = Mathf.Clamp(Mathf.CeilToInt(spline.TotalLength / 2.2f), 2, 24);
+        float pSegLen = spline.TotalLength / pSegs;
+
+        for (int i = 0; i < pSegs; i++)
+        {
+            float dMid = ((i + 0.5f) / pSegs) * spline.TotalLength;
             SplineSample s = spline.SampleAtDistance(dMid);
             ComputeFrame(s, out Vector3 pos, out Vector3 right, out Vector3 up);
             Vector3 forward = new(s.Tx, s.Ty, s.Tz);
 
             var body = new StaticBody3D { Name = $"SplineCol_{i}" };
             body.SetMeta("structure_id", structureId);
-            if (isBelt)
-            {
-                Vector3 horizPush = new Vector3(forward.X, 0.0f, forward.Z).Normalized();
-                body.SetMeta("belt_dir", horizPush);
-            }
-
-            var basis = new Basis(right, up, -forward);
-            body.Transform = new Transform3D(basis, pos);
-
+            body.Transform = new Transform3D(new Basis(right, up, -forward), pos);
             body.AddChild(new CollisionShape3D
             {
-                Position = new Vector3(0.0f, isBelt ? 0.06f : 0.0f, 0.0f),
-                Shape = new BoxShape3D
-                {
-                    Size = isBelt
-                        ? new Vector3(1.24f, 0.24f, segLen + 0.15f)
-                        : new Vector3(0.82f, 0.82f, segLen + 0.15f)
-                }
+                Shape = new BoxShape3D { Size = new Vector3(0.82f, 0.82f, pSegLen + 0.15f) }
             });
-
             root.AddChild(body);
         }
     }

@@ -9,9 +9,9 @@ public partial class FactoryVisualManager : Node3D
 {
     [Export] public NodePath? SimulationPath { get; set; }
     [Export] public NodePath? PlayerPath { get; set; }
-    [Export] public float AnimateLodDistance { get; set; } = 55.0f;
-    [Export] public float VisualCullDistance { get; set; } = 155.0f;
-    [Export] public float BeltItemRenderDistance { get; set; } = 115.0f;
+    [Export] public float AnimateLodDistance { get; set; } = 42.0f;
+    [Export] public float VisualCullDistance { get; set; } = 122.0f;
+    [Export] public float BeltItemRenderDistance { get; set; } = 98.0f;
 
     private const int MaxInstancesPerSilhouette = 2048;
 

@@ -58,6 +58,7 @@ public partial class BuildController : Node3D
     private Vector3 _splineStartPos;
     private Vector3 _splineStartDir;
     private int _splineStartPortId = -1;
+    private int _autoStartPoleId = -1;
     private CubicHermiteSpline? _previewSpline;
     private int _previewEndPortId = -1;
     private Vector3 _previewEndPos;
@@ -245,6 +246,7 @@ public partial class BuildController : Node3D
         _anchorActive = false;
         _splineStartActive = false;
         _splineStartPortId = -1;
+        _autoStartPoleId = -1;
         _previewSpline = null;
         _splineGhost.Visible = false;
     }
@@ -520,10 +522,12 @@ public partial class BuildController : Node3D
             int startPort = _previewEndPortId;
             Vector3 startPos = _previewEndPos;
             Vector3 startDir = _previewEndDir;
+            _autoStartPoleId = -1;
 
             if (startPort < 0)
             {
-                startPort = SpawnAutoSupportPole(startPos, startDir);
+                startPort = SpawnAutoSupportPole(startPos, startDir, out int poleStructId);
+                _autoStartPoleId = poleStructId;
                 ConnectionPort? created = _simRunner.World.Ports.GetPort(startPort);
                 if (created != null) startPos = new Vector3(created.X, created.Y, created.Z);
             }
@@ -537,25 +541,43 @@ public partial class BuildController : Node3D
 
         if (_previewSpline == null || !_previewSplineValid) return;
 
+        if (_autoStartPoleId > 0 && _placed.TryGetValue(_autoStartPoleId, out var startPoleEntry))
+        {
+            SplineSample s0 = _previewSpline.EvaluateAtT(0.0f);
+            float startYaw = Mathf.Atan2(-s0.Tx, -s0.Tz);
+            startPoleEntry.node.Rotation = new Vector3(0.0f, startYaw, 0.0f);
+        }
+
         int endPort = _previewEndPortId;
         if (endPort < 0)
         {
-            endPort = SpawnAutoSupportPole(_previewEndPos, _previewEndDir);
+            SplineSample s1 = _previewSpline.EvaluateAtT(1.0f);
+            Vector3 endTan = new Vector3(s1.Tx, 0.0f, s1.Tz);
+            endPort = SpawnAutoSupportPole(_previewEndPos, endTan.LengthSquared() > 0.001f ? endTan.Normalized() : _previewEndDir, out _);
         }
 
         SpawnSplineStructure(_selectedType, _previewSpline, _splineStartPortId, endPort);
         CancelAnchor();
     }
 
-    private int SpawnAutoSupportPole(Vector3 topWorldPos, Vector3 dir)
+    private int SpawnAutoSupportPole(Vector3 topWorldPos, Vector3 dir, out int poleStructureId)
     {
         Vector3 basePos = new(topWorldPos.X, topWorldPos.Y - PoleHeightOffset, topWorldPos.Z);
         var (gx, gz) = _terrain!.WorldToGrid(basePos.X, basePos.Z);
-        int yaw = DirToYawSteps(dir);
-        var data = new PlacedStructure(_nextId++, StructureType.SupportPole, gx, gz, basePos.Y, yaw);
+        int yawSteps = DirToYawSteps(dir);
+        var data = new PlacedStructure(_nextId++, StructureType.SupportPole, gx, gz, basePos.Y, yawSteps);
         Node3D root = BuildStructureNode(data, basePos);
+
+        Vector3 flatDir = new(dir.X, 0.0f, dir.Z);
+        if (flatDir.LengthSquared() > 0.001f)
+        {
+            float exactYaw = Mathf.Atan2(-flatDir.X, -flatDir.Z);
+            root.Rotation = new Vector3(0.0f, exactYaw, 0.0f);
+        }
+
         _structuresRoot.AddChild(root);
         _placed[data.Id] = (data, root);
+        poleStructureId = data.Id;
         return RegisterPortsFromPrefab(data.Id, root);
     }
 
@@ -993,7 +1015,20 @@ public partial class BuildController : Node3D
             int stepX = 0;
             int stepZ = 0;
 
-            if (Mathf.Abs(dx) >= Mathf.Abs(dz))
+            if (_selectedType == StructureType.Wall)
+            {
+                if (start.YawSteps % 2 == 0)
+                {
+                    steps = Mathf.Min(Mathf.Abs(dx), maxSpan);
+                    stepX = dx >= 0 ? 1 : -1;
+                }
+                else
+                {
+                    steps = Mathf.Min(Mathf.Abs(dz), maxSpan);
+                    stepZ = dz >= 0 ? 1 : -1;
+                }
+            }
+            else if (Mathf.Abs(dx) >= Mathf.Abs(dz))
             {
                 steps = Mathf.Min(Mathf.Abs(dx), maxSpan);
                 stepX = dx >= 0 ? 1 : -1;

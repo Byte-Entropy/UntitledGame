@@ -1,45 +1,60 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
-uniform vec3 base_color : source_color = vec3(0.22, 0.32, 0.16);
-uniform vec3 tip_color : source_color = vec3(0.38, 0.49, 0.24);
-uniform float wind_speed = 2.1;
-uniform float wind_strength = 0.22;
-uniform float wind_scale = 0.14;
+uniform vec3 root_color : source_color = vec3(0.13, 0.24, 0.10);
+uniform vec3 mid_color : source_color = vec3(0.28, 0.43, 0.16);
+uniform vec3 tip_color : source_color = vec3(0.49, 0.62, 0.22);
+
+uniform vec2 wind_dir = vec2(0.82, 0.57);
+uniform float wind_speed = 2.4;
+uniform float wind_strength = 0.46;
+uniform float wind_wave_scale = 0.095;
 
 uniform bool fog_enabled = true;
-uniform vec3 fog_color : source_color = vec3(0.43, 0.48, 0.44);
-uniform float fog_start = 38.0;
-uniform float fog_end = 135.0;
+uniform vec3 fog_color : source_color = vec3(0.45, 0.50, 0.47);
+uniform float fog_start = 26.0;
+uniform float fog_end = 108.0;
 
 varying float v_height;
+varying float v_gust;
 varying float v_view_dist;
 
 void vertex() {
 	v_height = clamp(UV.y, 0.0, 1.0);
 	vec3 world_origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	float phase = world_origin.x * wind_scale + world_origin.z * wind_scale * 0.75 + TIME * wind_speed;
-	float gust = sin(phase) + cos(phase * 0.57 + world_origin.z * 0.08) * 0.45;
+	vec2 dir = normalize(wind_dir);
 
-	float bend = v_height * v_height * wind_strength;
-	VERTEX.x += gust * bend;
-	VERTEX.z += gust * bend * 0.45;
-	VERTEX.y -= abs(gust) * bend * 0.18;
+	float wave_coord = dot(world_origin.xz, dir) * wind_wave_scale - TIME * wind_speed;
+	float cross_coord = dot(world_origin.xz, vec2(-dir.y, dir.x)) * (wind_wave_scale * 0.65) + TIME * (wind_speed * 0.4);
+	float rolling_gust = sin(wave_coord) * 0.65 + sin(wave_coord * 1.9 + cross_coord) * 0.35;
+	float flutter = sin(TIME * 5.2 + world_origin.x * 1.3 + world_origin.z * 1.1) * 0.14;
+
+	float sway = (0.35 + rolling_gust * 0.65 + flutter);
+	float flex = pow(v_height, 1.75) * wind_strength;
+
+	vec3 local_wind = (inverse(MODEL_MATRIX) * vec4(dir.x, 0.0, dir.y, 0.0)).xyz;
+	VERTEX.x += local_wind.x * sway * flex;
+	VERTEX.z += local_wind.z * sway * flex;
+	VERTEX.y -= abs(sway) * flex * 0.28;
+
+	v_gust = clamp(rolling_gust * 0.5 + 0.5, 0.0, 1.0);
 
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	v_view_dist = -view_pos.z;
 }
 
 void fragment() {
-	vec3 col = mix(base_color, tip_color, v_height) * COLOR.rgb;
+	vec3 grad = mix(root_color, mid_color, smoothstep(0.0, 0.55, v_height));
+	grad = mix(grad, tip_color, smoothstep(0.45, 1.0, v_height));
+	vec3 col = grad * COLOR.rgb * mix(0.88, 1.16, v_gust * v_height);
 
 	if (fog_enabled) {
 		float fog_t = clamp((v_view_dist - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
-		fog_t = pow(fog_t, 1.35);
+		fog_t = pow(fog_t, 1.2);
 		col = mix(col, fog_color, fog_t);
 	}
 
 	ALBEDO = clamp(col, 0.0, 1.0);
-	ROUGHNESS = 0.92;
+	ROUGHNESS = 0.88;
 	METALLIC = 0.0;
 }

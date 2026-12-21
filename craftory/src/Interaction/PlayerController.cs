@@ -56,6 +56,7 @@ public partial class PlayerController : CharacterBody3D
     [Export] public float MaxThirdPersonDistance { get; set; } = 10.0f;
 
     [Export] public NodePath? TerrainPath { get; set; }
+    [Export] public NodePath? SimulationPath { get; set; }
     [Export] public ShaderMaterial? CharacterMaterial { get; set; }
 
     private Node3D _headPivot = null!;
@@ -65,6 +66,7 @@ public partial class PlayerController : CharacterBody3D
     private CollisionShape3D _collider = null!;
     private FootstepPlayer _footsteps = null!;
     private WorldTerrainView? _terrain;
+    private SimulationRunner? _simRunner;
 
     private bool _isThirdPerson;
     private float _pitch;
@@ -157,6 +159,10 @@ public partial class PlayerController : CharacterBody3D
         if (TerrainPath == null || TerrainPath.IsEmpty) return;
 
         _terrain = GetNodeOrNull<WorldTerrainView>(TerrainPath);
+        if (SimulationPath != null && !SimulationPath.IsEmpty)
+        {
+            _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
+        }
         if (_terrain?.Generator == null) return;
 
         float cy = _terrain.SampleHeightAtWorld(0.0f, 0.0f);
@@ -493,7 +499,8 @@ public partial class PlayerController : CharacterBody3D
     private void MoveWithStepUp(float dt, bool wasOnFloor)
     {
         Vector3 horizMotion = new(Velocity.X * dt, 0.0f, Velocity.Z * dt);
-        bool tryStep = wasOnFloor && Velocity.Y <= 0.1f && horizMotion.LengthSquared() > 0.00001f;
+        bool onBelt = _lastBeltPush.LengthSquared() > 0.01f;
+        bool tryStep = !onBelt && wasOnFloor && Velocity.Y <= 0.1f && horizMotion.LengthSquared() > 0.00001f;
 
         if (!tryStep)
         {
@@ -527,18 +534,52 @@ public partial class PlayerController : CharacterBody3D
     private Vector3 GetFloorBeltPush()
     {
         Vector3 origin = GlobalPosition + Vector3.Up * 0.25f;
-        Vector3 end = GlobalPosition + Vector3.Down * 0.45f;
+        Vector3 end = GlobalPosition + Vector3.Down * 0.55f;
         var query = PhysicsRayQueryParameters3D.Create(origin, end);
         query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
 
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node node && node.HasMeta("belt_dir"))
+        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node node)
         {
-            Vector3 dir = node.GetMeta("belt_dir").AsVector3();
-            return dir * BeltCarrySpeed;
+            if (node.HasMeta("belt_spline_id") && _simRunner != null)
+            {
+                int beltId = node.GetMeta("belt_spline_id").AsInt32();
+                if (_simRunner.World.SplineBelts.TryGetValue(beltId, out SplineBelt? belt))
+                {
+                    Vector3 tan = SampleNearestSplineTangent(belt.Spline, GlobalPosition);
+                    return tan * BeltCarrySpeed;
+                }
+            }
+            if (node.HasMeta("belt_dir"))
+            {
+                return node.GetMeta("belt_dir").AsVector3() * BeltCarrySpeed;
+            }
         }
 
         return Vector3.Zero;
+    }
+
+    private static Vector3 SampleNearestSplineTangent(CubicHermiteSpline spline, Vector3 worldPos)
+    {
+        const int checks = 20;
+        float bestDistSq = float.MaxValue;
+        SplineSample best = spline.EvaluateAtT(0.5f);
+
+        for (int i = 0; i <= checks; i++)
+        {
+            SplineSample s = spline.EvaluateAtT(i / (float)checks);
+            float dx = s.X - worldPos.X;
+            float dz = s.Z - worldPos.Z;
+            float dSq = dx * dx + dz * dz;
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                best = s;
+            }
+        }
+
+        Vector3 dir = new(best.Tx, 0.0f, best.Tz);
+        return dir.LengthSquared() > 0.001f ? dir.Normalized() : Vector3.Forward;
     }
 
     private Vector3 GetWishDirection()
@@ -742,7 +783,8 @@ public partial class PlayerController : CharacterBody3D
         }
         else if (onFloor && !_isSliding && !_fsm.IsRolling)
         {
-            float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+            bool ridingPassive = _lastBeltPush.LengthSquared() > 0.01f && GetWishDirection().LengthSquared() < 0.01f;
+            float horizSpeed = ridingPassive ? 0.0f : new Vector2(Velocity.X - _lastBeltPush.X, Velocity.Z - _lastBeltPush.Z).Length();
             if (horizSpeed > 0.4f)
             {
                 _stepDistanceAccum += horizSpeed * dt;

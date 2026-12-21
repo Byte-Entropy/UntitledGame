@@ -23,12 +23,13 @@ public sealed class InfiniteWorldGenerator
 {
     public const float DefaultTileSize = 2.5f;
     public const float DefaultWaterLevel = -1.5f;
-    public const float VertexJitterAmount = 0.25f;
+    public const float VertexJitterAmount = 0.24f;
     public const float SpawnLushRadius = 175.0f;
     public const float RiteRidgeInner = 172.0f;
-    public const float RiteRidgePeak = 205.0f;
-    public const float RiteRidgeOuter = 245.0f;
+    public const float RiteRidgePeak = 212.0f;
+    public const float RiteRidgeOuter = 262.0f;
     public const float VoronoiCellSize = 310.0f;
+    public const float BiomeBlendSharpness = 0.022f;
 
     public int Seed { get; }
     public float TileSize { get; }
@@ -60,25 +61,77 @@ public sealed class InfiniteWorldGenerator
 
     public BiomeSample SampleBiome(float wx, float wz)
     {
-        float dist = MathF.Sqrt(wx * wx + wz * wz);
+        EvaluateBlendedBiomes(wx, wz, out _, out _, out _, out _, out BiomeSample dominant);
+        return dominant;
+    }
 
-        float ridge = ComputeRiteOfPassageRidge(wx, wz, dist);
-        if (dist < SpawnLushRadius)
+    public float SampleHeight(float wx, float wz)
+    {
+        EvaluateBlendedBiomes(
+            wx, wz,
+            out float wPlains,
+            out float wMountains,
+            out float wSalt,
+            out float wVolcanic,
+            out BiomeSample dominant);
+
+        float nPrimary = Fbm(wx * 0.0055f, wz * 0.0055f, Seed + 11, 3);
+        float nDetail = Fbm(wx * 0.022f, wz * 0.022f, Seed + 37, 2);
+        float nLake = Fbm(wx * 0.0065f, wz * 0.0065f, Seed + 73, 2);
+
+        float hPlains = ComputePlainsHeight(wx, wz, nPrimary, nDetail, nLake, dominant.IsOasis);
+        float hMountains = ComputeMountainsHeight(nPrimary, nDetail);
+        float hSalt = ComputeSaltFlatsHeight(nPrimary, nDetail, nLake);
+        float hVolcanic = ComputeVolcanicHeight(nPrimary, nDetail);
+
+        float y =
+            wPlains * hPlains +
+            wMountains * hMountains +
+            wSalt * hSalt +
+            wVolcanic * hVolcanic;
+
+        if (dominant.RidgeFactor > 0.001f)
         {
-            return new BiomeSample(TerrainBiome.Plains, 0.0f, ridge, false);
+            float crag = (1.0f - MathF.Abs(nDetail)) * 3.5f;
+            y += dominant.RidgeFactor * (13.5f + crag);
         }
 
-        float warpX = wx + Fbm(wx * 0.0045f, wz * 0.0045f, Seed + 101, 2) * 78.0f;
-        float warpZ = wz + Fbm(wx * 0.0045f + 41.0f, wz * 0.0045f - 29.0f, Seed + 202, 2) * 78.0f;
+        return y;
+    }
+
+    private void EvaluateBlendedBiomes(
+        float wx,
+        float wz,
+        out float wPlains,
+        out float wMountains,
+        out float wSalt,
+        out float wVolcanic,
+        out BiomeSample dominant)
+    {
+        float dist = MathF.Sqrt(wx * wx + wz * wz);
+        float ridge = ComputeRiteOfPassageRidge(wx, wz, dist);
+
+        float spawnBlend = 1.0f - SmoothStep(SpawnLushRadius - 30.0f, SpawnLushRadius + 45.0f, dist);
+        if (spawnBlend >= 0.999f)
+        {
+            wPlains = 1.0f;
+            wMountains = 0.0f;
+            wSalt = 0.0f;
+            wVolcanic = 0.0f;
+            dominant = new BiomeSample(TerrainBiome.Plains, 0.0f, ridge, false);
+            return;
+        }
+
+        float warpX = wx + Fbm(wx * 0.0042f, wz * 0.0042f, Seed + 101, 2) * 72.0f;
+        float warpZ = wz + Fbm(wx * 0.0042f + 41.0f, wz * 0.0042f - 29.0f, Seed + 202, 2) * 72.0f;
 
         int cellX = (int)MathF.Floor(warpX / VoronoiCellSize);
         int cellZ = (int)MathF.Floor(warpZ / VoronoiCellSize);
 
-        float bestDistSq = float.MaxValue;
-        int bestCx = cellX;
-        int bestCz = cellZ;
-        float bestSiteX = 0f;
-        float bestSiteZ = 0f;
+        float accP = 0f, accM = 0f, accS = 0f, accV = 0f;
+        float totalW = 0f;
+        float bestDist = float.MaxValue;
+        BiomeSample bestCell = new(TerrainBiome.Plains, 0f, ridge, false);
 
         for (int dz = -1; dz <= 1; dz++)
         {
@@ -94,26 +147,65 @@ public sealed class InfiniteWorldGenerator
 
                 float ddx = warpX - sx;
                 float ddz = warpZ - sz;
-                float dSq = ddx * ddx + ddz * ddz;
-                if (dSq < bestDistSq)
+                float d = MathF.Sqrt(ddx * ddx + ddz * ddz);
+
+                BiomeSample cellSample = ClassifyVoronoiCell(cx, cz, sx, sz, ridge);
+                if (d < bestDist)
                 {
-                    bestDistSq = dSq;
-                    bestCx = cx;
-                    bestCz = cz;
-                    bestSiteX = sx;
-                    bestSiteZ = sz;
+                    bestDist = d;
+                    bestCell = cellSample;
+                }
+
+                float w = MathF.Exp(-d * BiomeBlendSharpness);
+                totalW += w;
+
+                switch (cellSample.Biome)
+                {
+                    case TerrainBiome.Plains: accP += w; break;
+                    case TerrainBiome.Mountains: accM += w; break;
+                    case TerrainBiome.SaltFlats: accS += w; break;
+                    case TerrainBiome.Volcanic: accV += w; break;
                 }
             }
         }
 
-        float siteDist = MathF.Sqrt(bestSiteX * bestSiteX + bestSiteZ * bestSiteZ);
+        if (totalW > 0.00001f)
+        {
+            accP /= totalW;
+            accM /= totalW;
+            accS /= totalW;
+            accV /= totalW;
+        }
+        else
+        {
+            accP = 1.0f;
+        }
+
+        float outer = 1.0f - spawnBlend;
+        wPlains = spawnBlend + outer * accP;
+        wMountains = outer * accM;
+        wSalt = outer * accS;
+        wVolcanic = outer * accV;
+
+        TerrainBiome domBiome = TerrainBiome.Plains;
+        float maxW = wPlains;
+        if (wMountains > maxW) { maxW = wMountains; domBiome = TerrainBiome.Mountains; }
+        if (wSalt > maxW) { maxW = wSalt; domBiome = TerrainBiome.SaltFlats; }
+        if (wVolcanic > maxW) { domBiome = TerrainBiome.Volcanic; }
+
+        dominant = new BiomeSample(domBiome, bestCell.Harshness * outer, ridge, bestCell.IsOasis && domBiome == TerrainBiome.Plains);
+    }
+
+    private BiomeSample ClassifyVoronoiCell(int cx, int cz, float sx, float sz, float ridge)
+    {
+        float siteDist = MathF.Sqrt(sx * sx + sz * sz);
         if (siteDist < SpawnLushRadius * 1.15f)
         {
             return new BiomeSample(TerrainBiome.Plains, 0.0f, ridge, false);
         }
 
         float radialTier = Math.Clamp((siteDist - 180.0f) / 900.0f, 0.0f, 1.0f);
-        float roll = Hash01(bestCx, bestCz, Seed ^ 4409);
+        float roll = Hash01(cx, cz, Seed ^ 4409);
 
         if (roll < 0.075f)
         {
@@ -126,47 +218,15 @@ public sealed class InfiniteWorldGenerator
 
         float rem = roll - 0.075f;
         if (rem < volcanicChance)
-        {
             return new BiomeSample(TerrainBiome.Volcanic, 0.75f + radialTier * 0.25f, ridge, false);
-        }
         rem -= volcanicChance;
         if (rem < mountainChance)
-        {
             return new BiomeSample(TerrainBiome.Mountains, 0.45f + radialTier * 0.25f, ridge, false);
-        }
         rem -= mountainChance;
         if (rem < saltChance)
-        {
             return new BiomeSample(TerrainBiome.SaltFlats, 0.40f + radialTier * 0.20f, ridge, false);
-        }
 
         return new BiomeSample(TerrainBiome.Plains, 0.20f * radialTier, ridge, false);
-    }
-
-    public float SampleHeight(float wx, float wz)
-    {
-        BiomeSample bs = SampleBiome(wx, wz);
-
-        float nPrimary = Fbm(wx * 0.0055f, wz * 0.0055f, Seed + 11, 3);
-        float nDetail = Fbm(wx * 0.022f, wz * 0.022f, Seed + 37, 2);
-        float nLake = Fbm(wx * 0.0065f, wz * 0.0065f, Seed + 73, 2);
-
-        float y = bs.Biome switch
-        {
-            TerrainBiome.Plains => ComputePlainsHeight(wx, wz, nPrimary, nDetail, nLake, bs.IsOasis),
-            TerrainBiome.Mountains => ComputeMountainsHeight(nPrimary, nDetail),
-            TerrainBiome.SaltFlats => ComputeSaltFlatsHeight(nPrimary, nDetail, nLake),
-            TerrainBiome.Volcanic => ComputeVolcanicHeight(nPrimary, nDetail),
-            _ => 1.5f
-        };
-
-        if (bs.RidgeFactor > 0.001f)
-        {
-            float crag = (1.0f - MathF.Abs(nDetail)) * 5.0f;
-            y += bs.RidgeFactor * (16.5f + crag);
-        }
-
-        return y;
     }
 
     private float ComputePlainsHeight(float wx, float wz, float n1, float n2, float nLake, bool isOasis)
@@ -204,28 +264,28 @@ public sealed class InfiniteWorldGenerator
     private static float ComputeMountainsHeight(float n1, float n2)
     {
         float ridge = 1.0f - MathF.Abs(n1);
-        return 6.0f + MathF.Pow(ridge, 1.55f) * 36.0f + MathF.Max(0f, n2) * 5.2f;
+        return 4.5f + MathF.Pow(ridge, 1.75f) * 30.0f + MathF.Max(0f, n2) * 3.8f;
     }
 
     private static float ComputeSaltFlatsHeight(float n1, float n2, float nLake)
     {
-        float y = -0.75f + n2 * 0.12f;
+        float y = -0.65f + n2 * 0.12f;
         if (nLake < -0.22f)
         {
-            y -= SmoothStep(-0.22f, -0.55f, nLake) * 2.8f;
+            y -= SmoothStep(-0.22f, -0.55f, nLake) * 2.6f;
         }
         else if (n1 > 0.42f)
         {
-            y += SmoothStep(0.42f, 0.72f, n1) * 7.5f;
+            y += SmoothStep(0.42f, 0.72f, n1) * 6.0f;
         }
         return y;
     }
 
     private static float ComputeVolcanicHeight(float n1, float n2)
     {
-        float stepped = MathF.Floor(MathF.Abs(n1) * 4.5f) * 3.1f;
-        float caldera = n1 < -0.24f ? (n1 + 0.24f) * 12.0f : 0.0f;
-        return 3.5f + stepped + n2 * 1.8f + caldera;
+        float terraces = MathF.Abs(n1) * 11.5f + MathF.Sin(MathF.Abs(n1) * 12.0f) * 0.6f;
+        float caldera = n1 < -0.24f ? (n1 + 0.24f) * 9.5f : 0.0f;
+        return 3.0f + terraces + n2 * 1.4f + caldera;
     }
 
     private float ComputeRiteOfPassageRidge(float wx, float wz, float dist)
@@ -243,9 +303,9 @@ public sealed class InfiniteWorldGenerator
         for (int i = 0; i < passAngles.Length; i++)
         {
             float diff = MathF.Abs(WrapAngle(angle - passAngles[i]));
-            if (diff < 0.26f)
+            if (diff < 0.28f)
             {
-                float cut = SmoothStep(0.05f, 0.26f, diff);
+                float cut = SmoothStep(0.06f, 0.28f, diff);
                 if (cut < passCut) passCut = cut;
             }
         }

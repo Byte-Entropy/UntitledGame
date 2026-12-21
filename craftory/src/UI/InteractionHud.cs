@@ -238,14 +238,16 @@ public partial class InteractionHud : CanvasLayer
             Name = "OceanWarningLabel",
             Text = "DENSE OCEAN FOG — TURN BACK!",
             HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _oceanWarningLabel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _oceanWarningLabel.AnchorLeft = 0.05f;
+        _oceanWarningLabel.AnchorRight = 0.95f;
+        _oceanWarningLabel.AnchorTop = 0.0f;
+        _oceanWarningLabel.AnchorBottom = 0.0f;
         _oceanWarningLabel.OffsetTop = 64;
-        _oceanWarningLabel.OffsetBottom = 92;
-        _oceanWarningLabel.OffsetLeft = -220;
-        _oceanWarningLabel.OffsetRight = 220;
+        _oceanWarningLabel.OffsetBottom = 94;
         _oceanWarningLabel.AddThemeColorOverride("font_color", new Color(0.98f, 0.38f, 0.24f));
         root.AddChild(_oceanWarningLabel);
 
@@ -280,14 +282,16 @@ public partial class InteractionHud : CanvasLayer
         {
             Name = "PromptLabel",
             HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _promptLabel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        _promptLabel.OffsetTop = -124;
-        _promptLabel.OffsetBottom = -94;
-        _promptLabel.OffsetLeft = -240;
-        _promptLabel.OffsetRight = 240;
+        _promptLabel.AnchorLeft = 0.03f;
+        _promptLabel.AnchorRight = 0.97f;
+        _promptLabel.AnchorTop = 1.0f;
+        _promptLabel.AnchorBottom = 1.0f;
+        _promptLabel.OffsetTop = -132;
+        _promptLabel.OffsetBottom = -82;
         _promptLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.96f, 0.88f));
         root.AddChild(_promptLabel);
 
@@ -295,14 +299,16 @@ public partial class InteractionHud : CanvasLayer
         {
             Name = "ToastLabel",
             HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _toastLabel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        _toastLabel.OffsetTop = -156;
-        _toastLabel.OffsetBottom = -126;
-        _toastLabel.OffsetLeft = -260;
-        _toastLabel.OffsetRight = 260;
+        _toastLabel.AnchorLeft = 0.05f;
+        _toastLabel.AnchorRight = 0.95f;
+        _toastLabel.AnchorTop = 1.0f;
+        _toastLabel.AnchorBottom = 1.0f;
+        _toastLabel.OffsetTop = -168;
+        _toastLabel.OffsetBottom = -136;
         _toastLabel.AddThemeColorOverride("font_color", new Color(0.75f, 0.96f, 0.72f));
         root.AddChild(_toastLabel);
     }

@@ -11,26 +11,57 @@ public static class PlainsGrassRenderer
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        st.SetSmoothGroup(uint.MaxValue);
 
-        for (int i = 0; i < 3; i++)
+        const int bladeCount = 5;
+        for (int i = 0; i < bladeCount; i++)
         {
-            float angle = i * (Mathf.Pi / 3.0f);
-            float dx = Mathf.Cos(angle) * 0.16f;
-            float dz = Mathf.Sin(angle) * 0.16f;
-            float h = 0.54f + (i % 2) * 0.12f;
-            float leanX = -Mathf.Sin(angle) * 0.06f;
-            float leanZ = Mathf.Cos(angle) * 0.06f;
+            float angle = (i / (float)bladeCount) * Mathf.Tau + 0.35f;
+            float offsetR = i == 0 ? 0.0f : 0.14f + (i % 2) * 0.08f;
+            float ox = Mathf.Cos(angle) * offsetR;
+            float oz = Mathf.Sin(angle) * offsetR;
 
-            Vector3 bL = new(-dx, 0.0f, -dz);
-            Vector3 bR = new(dx, 0.0f, dz);
-            Vector3 mL = new(-dx * 0.55f + leanX * 0.4f, h * 0.52f, -dz * 0.55f + leanZ * 0.4f);
-            Vector3 mR = new(dx * 0.55f + leanX * 0.4f, h * 0.52f, dz * 0.55f + leanZ * 0.4f);
-            Vector3 tip = new(leanX, h, leanZ);
+            float bladeYaw = angle + 0.6f;
+            float rx = Mathf.Cos(bladeYaw);
+            float rz = Mathf.Sin(bladeYaw);
+            float leanX = -rz;
+            float leanZ = rx;
 
-            AddBladeTri(st, bL, bR, mR, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0.52f));
-            AddBladeTri(st, bL, mR, mL, new Vector2(0f, 0f), new Vector2(1f, 0.52f), new Vector2(0f, 0.52f));
-            AddBladeTri(st, mL, mR, tip, new Vector2(0f, 0.52f), new Vector2(1f, 0.52f), new Vector2(0.5f, 1.0f));
+            float h = 0.62f + (i % 3) * 0.14f;
+            float baseHalfW = 0.038f;
+            float arch = 0.16f + (i % 2) * 0.07f;
+
+            const int segs = 3;
+            for (int s = 0; s < segs; s++)
+            {
+                float t0 = s / (float)segs;
+                float t1 = (s + 1) / (float)segs;
+
+                float w0 = baseHalfW * (1.0f - t0 * 0.82f);
+                float w1 = baseHalfW * (1.0f - t1 * 0.95f);
+
+                float y0 = h * t0;
+                float y1 = h * t1;
+                float bend0 = t0 * t0 * arch;
+                float bend1 = t1 * t1 * arch;
+
+                Vector3 c0 = new(ox + leanX * bend0, y0, oz + leanZ * bend0);
+                Vector3 c1 = new(ox + leanX * bend1, y1, oz + leanZ * bend1);
+
+                Vector3 l0 = c0 - new Vector3(rx * w0, 0f, rz * w0);
+                Vector3 r0 = c0 + new Vector3(rx * w0, 0f, rz * w0);
+
+                if (s == segs - 1)
+                {
+                    AddBladeTri(st, l0, r0, c1, new Vector2(0f, t0), new Vector2(1f, t0), new Vector2(0.5f, 1.0f));
+                }
+                else
+                {
+                    Vector3 l1 = c1 - new Vector3(rx * w1, 0f, rz * w1);
+                    Vector3 r1 = c1 + new Vector3(rx * w1, 0f, rz * w1);
+                    AddBladeTri(st, l0, r0, r1, new Vector2(0f, t0), new Vector2(1f, t0), new Vector2(1f, t1));
+                    AddBladeTri(st, l0, r1, l1, new Vector2(0f, t0), new Vector2(1f, t1), new Vector2(0f, t1));
+                }
+            }
         }
 
         return st.Commit();
