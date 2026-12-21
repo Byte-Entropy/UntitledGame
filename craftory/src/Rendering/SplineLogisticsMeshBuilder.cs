@@ -1,0 +1,200 @@
+using Craftory.Rendering.Structures;
+using Craftory.Simulation;
+using Godot;
+
+namespace Craftory.Rendering;
+
+public static class SplineLogisticsMeshBuilder
+{
+    public static ArrayMesh BuildBeltSplineMesh(CubicHermiteSpline spline)
+    {
+        var st = MeshBuilderUtil.BeginFlatMesh();
+
+        int segs = Mathf.Clamp(Mathf.CeilToInt(spline.TotalLength / 0.85f), 4, 64);
+        Color chassisCol = new(0.46f, 0.50f, 0.54f);
+        Color railCol = new(0.60f, 0.64f, 0.68f);
+        Vector2 noUv = new(-1.0f, -1.0f);
+
+        for (int i = 0; i < segs; i++)
+        {
+            float d0 = (i / (float)segs) * spline.TotalLength;
+            float d1 = ((i + 1) / (float)segs) * spline.TotalLength;
+
+            SplineSample s0 = spline.SampleAtDistance(d0);
+            SplineSample s1 = spline.SampleAtDistance(d1);
+
+            ComputeFrame(s0, out Vector3 p0, out Vector3 r0, out Vector3 u0);
+            ComputeFrame(s1, out Vector3 p1, out Vector3 r1, out Vector3 u1);
+
+            float v0 = d0 / 2.5f;
+            float v1 = d1 / 2.5f;
+
+            Vector3 tL0 = p0 - r0 * 0.52f + u0 * 0.14f;
+            Vector3 tR0 = p0 + r0 * 0.52f + u0 * 0.14f;
+            Vector3 tL1 = p1 - r1 * 0.52f + u1 * 0.14f;
+            Vector3 tR1 = p1 + r1 * 0.52f + u1 * 0.14f;
+
+            AddUvQuad(st, tL0, tL1, tR1, tR0, new Vector2(0f, v0), new Vector2(0f, v1), new Vector2(1f, v1), new Vector2(1f, v0), Colors.White);
+
+            Vector3 bL0 = p0 - r0 * 0.58f - u0 * 0.06f;
+            Vector3 bR0 = p0 + r0 * 0.58f - u0 * 0.06f;
+            Vector3 bL1 = p1 - r1 * 0.58f - u1 * 0.06f;
+            Vector3 bR1 = p1 + r1 * 0.58f - u1 * 0.06f;
+
+            AddFlatQuad(st, bR0, bR1, bL1, bL0, noUv, chassisCol * 0.85f);
+
+            AddRailStrip(st, p0, r0, u0, p1, r1, u1, -1.0f, noUv, railCol);
+            AddRailStrip(st, p0, r0, u0, p1, r1, u1, 1.0f, noUv, railCol);
+        }
+
+        return st.Commit();
+    }
+
+    public static ArrayMesh BuildPipeSplineMesh(CubicHermiteSpline spline, bool includeIndicator = true)
+    {
+        var st = MeshBuilderUtil.BeginFlatMesh();
+
+        int segs = Mathf.Clamp(Mathf.CeilToInt(spline.TotalLength / 1.0f), 4, 56);
+        const int sides = 6;
+        const float radius = 0.34f;
+        Color pipeCol = new(0.50f, 0.55f, 0.58f);
+        Color flangeCol = new(0.36f, 0.40f, 0.43f);
+        Color indicatorCol = new(0.24f, 0.72f, 0.82f);
+        Vector2 noUv = new(-1.0f, -1.0f);
+
+        for (int i = 0; i < segs; i++)
+        {
+            float d0 = (i / (float)segs) * spline.TotalLength;
+            float d1 = ((i + 1) / (float)segs) * spline.TotalLength;
+
+            ComputeFrame(spline.SampleAtDistance(d0), out Vector3 p0, out Vector3 r0, out Vector3 u0);
+            ComputeFrame(spline.SampleAtDistance(d1), out Vector3 p1, out Vector3 r1, out Vector3 u1);
+
+            bool isFlange = (i == 0 || i == segs - 1 || i % 5 == 0);
+            float rad = isFlange ? radius + 0.08f : radius;
+            Color ringCol = isFlange ? flangeCol : pipeCol;
+
+            for (int k = 0; k < sides; k++)
+            {
+                float a0 = (k / (float)sides) * Mathf.Tau;
+                float a1 = ((k + 1) / (float)sides) * Mathf.Tau;
+
+                Vector3 o0a = (r0 * Mathf.Cos(a0) + u0 * Mathf.Sin(a0)) * rad;
+                Vector3 o0b = (r0 * Mathf.Cos(a1) + u0 * Mathf.Sin(a1)) * rad;
+                Vector3 o1a = (r1 * Mathf.Cos(a0) + u1 * Mathf.Sin(a0)) * rad;
+                Vector3 o1b = (r1 * Mathf.Cos(a1) + u1 * Mathf.Sin(a1)) * rad;
+
+                Color c = (k & 1) == 0 ? ringCol : ringCol * 0.94f;
+                if (includeIndicator && !isFlange && k == 1) c = indicatorCol;
+
+                AddFlatQuad(st, p0 + o0a, p1 + o1a, p1 + o1b, p0 + o0b, noUv, c);
+            }
+        }
+
+        return st.Commit();
+    }
+
+    public static void AttachSplineColliders(Node3D root, CubicHermiteSpline spline, int structureId, bool isBelt)
+    {
+        int segs = Mathf.Clamp(Mathf.CeilToInt(spline.TotalLength / 2.2f), 2, 24);
+        float segLen = spline.TotalLength / segs;
+
+        for (int i = 0; i < segs; i++)
+        {
+            float dMid = ((i + 0.5f) / segs) * spline.TotalLength;
+            SplineSample s = spline.SampleAtDistance(dMid);
+            ComputeFrame(s, out Vector3 pos, out Vector3 right, out Vector3 up);
+            Vector3 forward = new(s.Tx, s.Ty, s.Tz);
+
+            var body = new StaticBody3D { Name = $"SplineCol_{i}" };
+            body.SetMeta("structure_id", structureId);
+            if (isBelt)
+            {
+                Vector3 horizPush = new Vector3(forward.X, 0.0f, forward.Z).Normalized();
+                body.SetMeta("belt_dir", horizPush);
+            }
+
+            var basis = new Basis(right, up, -forward);
+            body.Transform = new Transform3D(basis, pos);
+
+            body.AddChild(new CollisionShape3D
+            {
+                Position = new Vector3(0.0f, isBelt ? 0.06f : 0.0f, 0.0f),
+                Shape = new BoxShape3D
+                {
+                    Size = isBelt
+                        ? new Vector3(1.24f, 0.24f, segLen + 0.15f)
+                        : new Vector3(0.82f, 0.82f, segLen + 0.15f)
+                }
+            });
+
+            root.AddChild(body);
+        }
+    }
+
+    private static void AddRailStrip(
+        SurfaceTool st,
+        Vector3 p0, Vector3 r0, Vector3 u0,
+        Vector3 p1, Vector3 r1, Vector3 u1,
+        float side,
+        Vector2 noUv,
+        Color color)
+    {
+        Vector3 in0 = p0 + r0 * (side * 0.52f) + u0 * 0.22f;
+        Vector3 out0 = p0 + r0 * (side * 0.62f) + u0 * 0.22f;
+        Vector3 bot0 = p0 + r0 * (side * 0.62f) - u0 * 0.05f;
+
+        Vector3 in1 = p1 + r1 * (side * 0.52f) + u1 * 0.22f;
+        Vector3 out1 = p1 + r1 * (side * 0.62f) + u1 * 0.22f;
+        Vector3 bot1 = p1 + r1 * (side * 0.62f) - u1 * 0.05f;
+
+        if (side > 0)
+        {
+            AddFlatQuad(st, in0, in1, out1, out0, noUv, color * 1.05f);
+            AddFlatQuad(st, out0, out1, bot1, bot0, noUv, color * 0.90f);
+        }
+        else
+        {
+            AddFlatQuad(st, out0, out1, in1, in0, noUv, color * 1.05f);
+            AddFlatQuad(st, bot0, bot1, out1, out0, noUv, color * 0.90f);
+        }
+    }
+
+    private static void ComputeFrame(SplineSample s, out Vector3 pos, out Vector3 right, out Vector3 up)
+    {
+        pos = new Vector3(s.X, s.Y, s.Z);
+        Vector3 forward = new Vector3(s.Tx, s.Ty, s.Tz).Normalized();
+        right = forward.Cross(Vector3.Up).Normalized();
+        if (right.LengthSquared() < 0.001f) right = Vector3.Right;
+        up = right.Cross(forward).Normalized();
+    }
+
+    private static void AddUvQuad(
+        SurfaceTool st,
+        Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+        Vector2 uvA, Vector2 uvB, Vector2 uvC, Vector2 uvD,
+        Color color)
+    {
+        AddUvTri(st, a, b, c, uvA, uvB, uvC, color);
+        AddUvTri(st, a, c, d, uvA, uvC, uvD, color);
+    }
+
+    private static void AddFlatQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 uv, Color color)
+    {
+        AddUvTri(st, a, b, c, uv, uv, uv, color);
+        AddUvTri(st, a, c, d, uv, uv, uv, color);
+    }
+
+    private static void AddUvTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector2 uvA, Vector2 uvB, Vector2 uvC, Color color)
+    {
+        Vector3 n = (c - a).Cross(b - a).Normalized();
+        st.SetNormal(n);
+        st.SetColor(color);
+        st.SetUV(uvA);
+        st.AddVertex(a);
+        st.SetUV(uvB);
+        st.AddVertex(b);
+        st.SetUV(uvC);
+        st.AddVertex(c);
+    }
+}
