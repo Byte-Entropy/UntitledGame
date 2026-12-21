@@ -32,6 +32,14 @@ public sealed class SimulationWorld
 
     public void AddHazard(HazardNode hazard) => _hazards.Add(hazard);
 
+    public void RemoveHazard(int id)
+    {
+        for (int i = _hazards.Count - 1; i >= 0; i--)
+        {
+            if (_hazards[i].Id == id) _hazards.RemoveAt(i);
+        }
+    }
+
     public void ClearHazards() => _hazards.Clear();
 
     public void ClearAllFactoryState()

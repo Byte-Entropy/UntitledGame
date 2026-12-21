@@ -220,11 +220,13 @@ public sealed class FactoryMachine
         if (Kind == MachineKind.WaterTower)
         {
             if (StoredFluid != ItemId.None && StoredFluid != fluid && FluidStorageLevel > 0.01f) return false;
+            if (FluidStorageLevel >= 0.999f) return false;
             StoredFluid = fluid;
-            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + amount * 0.25f);
+            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + amount * 0.08f);
             return true;
         }
 
+        if (FluidInputLevel >= 0.92f) return false;
         if (FluidInputItem == ItemId.None || FluidInputLevel <= 0.01f)
         {
             FluidInputItem = fluid;
@@ -438,10 +440,10 @@ public sealed class FactoryMachine
 
     private void StepWaterTower()
     {
-        if (FluidStorageLevel > 0.01f && StoredFluid != ItemId.None)
+        if (FluidStorageLevel > 0.005f && StoredFluid != ItemId.None)
         {
             State = MachineState.Working;
-            StatusNote = $"Gravity Reservoir ({Math.Round(FluidStorageLevel * 200.0f)}/200 L)";
+            StatusNote = $"Gravity Reservoir ({Math.Round(FluidStorageLevel * 1000.0f)}/1000 L)";
         }
         else
         {
@@ -452,7 +454,7 @@ public sealed class FactoryMachine
 
     private void StepBoiler()
     {
-        if (FluidInputItem != ItemId.FreshWater || FluidInputLevel < 0.03f)
+        if (FluidInputItem != ItemId.FreshWater || FluidInputLevel < 0.02f)
         {
             State = MachineState.Starved;
             BoilerPressure = Math.Max(0.0f, BoilerPressure - 0.04f);
@@ -468,12 +470,12 @@ public sealed class FactoryMachine
             return;
         }
 
-        FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.022f);
+        FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.005f);
         State = MachineState.Working;
-        BoilerPressure = Math.Min(1.0f, BoilerPressure + 0.05f);
+        BoilerPressure = Math.Min(1.0f, BoilerPressure + 0.04f);
         StatusNote = "Boiling — Steam Exhaust at Chimney";
         CraftProgressTicks++;
-        if (CraftProgressTicks >= CraftDurationTicks * 8)
+        if (CraftProgressTicks >= CraftDurationTicks * 12)
         {
             CraftProgressTicks = 0;
             FuelCount = Math.Max(0, FuelCount - 1);

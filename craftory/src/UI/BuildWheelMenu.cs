@@ -46,7 +46,7 @@ public partial class BuildWheelMenu : CanvasLayer
         {
             if (key.Pressed)
             {
-                if (!_builder.IsBuildModeActive && !_isOpen) return;
+                if (!_isOpen && UiMenuStack.IsAnyMenuOpen) return;
 
                 if (GameSettings.BuildWheelToggleMode)
                 {
@@ -96,6 +96,7 @@ public partial class BuildWheelMenu : CanvasLayer
             SetOpen(false);
             return;
         }
+        _builder?.SetBuildMode(true);
         _builder?.SelectStructure(type);
         SetOpen(false);
     }

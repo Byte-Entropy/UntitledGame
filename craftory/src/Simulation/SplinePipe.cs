@@ -59,12 +59,12 @@ public sealed class SplinePipe
 
             if (m.Kind == MachineKind.WaterPump)
             {
-                if (m.FluidStorageLevel > 0.01f && m.TryDrawStoredFluid(0.06f, out ItemId pumped))
+                if (pipe.FillRatio < 0.98f && m.FluidStorageLevel > 0.01f && m.TryDrawStoredFluid(0.04f, out ItemId pumped))
                 {
                     if (pipe.Fluid == ItemId.None || pipe.Fluid == pumped)
                     {
                         pipe.Fluid = pumped;
-                        pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.14f);
+                        pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.12f);
                         pipe.HeadLiftMeters = MaxHeadLiftMeters;
                         pipe.FlowRatePerMin = MaxFlowRatePerMin;
                     }
@@ -72,25 +72,25 @@ public sealed class SplinePipe
             }
             else if (m.Kind == MachineKind.WaterTower)
             {
-                if (m.FluidStorageLevel > 0.01f && pipe.FillRatio < 0.98f && m.TryDrawStoredFluid(0.025f, out ItemId stored))
+                if (pipe.FillRatio < 0.94f && m.FluidStorageLevel > 0.005f && m.TryDrawStoredFluid(0.004f, out ItemId stored))
                 {
                     if (pipe.Fluid == ItemId.None || pipe.Fluid == stored)
                     {
                         pipe.Fluid = stored;
-                        pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.12f);
+                        pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.06f);
                         pipe.HeadLiftMeters = 12.0f;
-                        pipe.FlowRatePerMin = MaxFlowRatePerMin * 0.85f;
+                        pipe.FlowRatePerMin = MaxFlowRatePerMin * 0.75f;
                     }
                 }
             }
             else if (m.Kind == MachineKind.ChemicalReactor)
             {
-                if (m.FluidStorageLevel > 0.01f && pipe.FillRatio < 0.98f && m.TryDrawStoredFluid(0.05f, out ItemId chemFluid))
+                if (pipe.FillRatio < 0.96f && m.FluidStorageLevel > 0.01f && m.TryDrawStoredFluid(0.03f, out ItemId chemFluid))
                 {
                     if (pipe.Fluid == ItemId.None || pipe.Fluid == chemFluid)
                     {
                         pipe.Fluid = chemFluid;
-                        pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.14f);
+                        pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.10f);
                         pipe.HeadLiftMeters = 10.0f;
                         pipe.FlowRatePerMin = MaxFlowRatePerMin * 0.75f;
                     }
@@ -98,11 +98,11 @@ public sealed class SplinePipe
             }
             else if (m.HasChimney && m.State == MachineState.Working)
             {
-                if (pipe.Fluid == ItemId.None || pipe.Fluid == ItemId.Steam)
+                if (pipe.FillRatio < 0.98f && (pipe.Fluid == ItemId.None || pipe.Fluid == ItemId.Steam))
                 {
                     float pressure = m.Kind == MachineKind.WaterBoiler ? Math.Max(0.35f, m.BoilerPressure) : 0.75f;
                     pipe.Fluid = ItemId.Steam;
-                    pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.14f);
+                    pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.10f);
                     pipe.HeadLiftMeters = MaxHeadLiftMeters * pressure;
                     pipe.FlowRatePerMin = MaxFlowRatePerMin * pressure;
                 }
@@ -160,10 +160,12 @@ public sealed class SplinePipe
             if (world.Machines.TryGetValue(port.OwnerStructureId, out FactoryMachine? consumer))
             {
                 if (!consumer.AcceptsFluidInput(pipe.Fluid)) continue;
-                float take = Math.Min(pipe.FillRatio, 0.12f);
+                float take = consumer.Kind == MachineKind.WaterTower
+                    ? Math.Min(pipe.FillRatio, 0.10f)
+                    : Math.Min(pipe.FillRatio, 0.04f);
                 if (consumer.SupplyFluid(pipe.Fluid, take))
                 {
-                    pipe.FillRatio = Math.Max(0.0f, pipe.FillRatio - take * 0.60f);
+                    pipe.FillRatio = Math.Max(0.0f, pipe.FillRatio - take * 0.50f);
                 }
             }
         }

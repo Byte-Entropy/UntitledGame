@@ -757,16 +757,35 @@ public partial class PlayerController : CharacterBody3D
 
     private void TryMineHoveredDeposit()
     {
-        if (HoveredDeposit == null || EquippedTool != ToolType.Chisel) return;
+        BuildController? builder = GetNodeOrNull<BuildController>("../BuildController");
+        if (builder != null && (builder.IsBuildModeActive || builder.IsDismantleMode)) return;
 
-        int gained = HoveredDeposit.Mine(1);
-        if (gained <= 0) return;
+        if (HoveredDeposit != null)
+        {
+            int gained = HoveredDeposit.Mine(1);
+            if (gained <= 0) return;
 
-        ItemId item = ItemCatalog.FromOre(HoveredDeposit.Ore);
-        AddItem(item, gained);
+            ItemId item = ItemCatalog.FromOre(HoveredDeposit.Ore);
+            AddItem(item, gained);
 
-        _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
-        DepositMined?.Invoke(HoveredDeposit.Ore, gained, _inventory.GetValueOrDefault(HoveredDeposit.Ore));
+            _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
+            DepositMined?.Invoke(HoveredDeposit.Ore, gained, _inventory.GetValueOrDefault(HoveredDeposit.Ore));
+            return;
+        }
+
+        Camera3D cam = ActiveCamera;
+        Vector3 origin = cam.GlobalPosition;
+        Vector3 end = origin - cam.GlobalTransform.Basis.Z * 9.5f;
+        var query = PhysicsRayQueryParameters3D.Create(origin, end);
+        query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node col && col.HasMeta("hazard_id"))
+        {
+            int hid = col.GetMeta("hazard_id").AsInt32();
+            HazardNodeSpawner? spawner = GetNodeOrNull<HazardNodeSpawner>("../HazardNodeSpawner");
+            spawner?.HitHazard(hid);
+            _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
+        }
     }
 
     private void UpdateCameraAndPosture(float dt)

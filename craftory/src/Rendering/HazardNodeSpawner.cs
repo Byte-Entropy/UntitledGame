@@ -28,6 +28,29 @@ public partial class HazardNodeSpawner : Node3D
         public StandardMaterial3D RingMat = null!;
         public AudioStreamPlayer3D Audio = null!;
         public float PulseAnim;
+        public int Hp = 3;
+    }
+
+    public bool HitHazard(int hazardId)
+    {
+        for (int i = _visuals.Count - 1; i >= 0; i--)
+        {
+            TurretVisual tv = _visuals[i];
+            if (tv.Model.Id != hazardId) continue;
+
+            tv.Hp--;
+            tv.Audio.Play();
+            if (tv.Hp <= 0)
+            {
+                _simRunner?.World.RemoveHazard(hazardId);
+                if (IsInstanceValid(tv.Root)) tv.Root.QueueFree();
+                _visuals.RemoveAt(i);
+                return true;
+            }
+            tv.CrystalMat.EmissionEnergyMultiplier = 3.2f;
+            return false;
+        }
+        return false;
     }
 
     public override void _Ready()
@@ -88,6 +111,15 @@ public partial class HazardNodeSpawner : Node3D
                 Mesh = baseMesh,
                 MaterialOverride = baseMat
             });
+
+            var colBody = new StaticBody3D { Name = "HazardCollider" };
+            colBody.SetMeta("hazard_id", model.Id);
+            colBody.AddChild(new CollisionShape3D
+            {
+                Position = new Vector3(0.0f, 1.3f, 0.0f),
+                Shape = new CylinderShape3D { Radius = 0.95f, Height = 2.8f }
+            });
+            root.AddChild(colBody);
 
             var crystalMat = new StandardMaterial3D
             {

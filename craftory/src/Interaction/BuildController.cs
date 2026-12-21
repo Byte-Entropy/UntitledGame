@@ -78,10 +78,21 @@ public partial class BuildController : Node3D
     public event Action<SplinePipe>? PipeInspectRequested;
 
     public StructureType SelectedType => _selectedType;
+    private bool _buildModeEnabled;
     public BuildMode CurrentBuildMode => _buildMode;
     public int YawSteps => _yawSteps;
-    public bool IsBuildModeActive => _player != null && _player.EquippedTool == ToolType.Mallet;
-    public bool IsDismantleMode => IsBuildModeActive && _isDismantleMode;
+    public bool IsBuildModeActive => _buildModeEnabled || (_player != null && _player.EquippedTool == ToolType.Mallet);
+    public bool IsDismantleMode => _isDismantleMode;
+
+    public void SetBuildMode(bool active)
+    {
+        _buildModeEnabled = active;
+        if (!active)
+        {
+            CancelAnchor();
+            ExitDismantleMode();
+        }
+    }
     public StructureType? DismantleFilter => _dismantleFilter;
     public int DismantleTargetCount => _dismantleSelection.Count > 0
         ? _dismantleSelection.Count
@@ -480,34 +491,46 @@ public partial class BuildController : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
-            if (key.Keycode == Key.F && !IsBuildModeActive && Input.MouseMode == Input.MouseModeEnum.Captured)
+            if (key.Keycode == Key.B)
+            {
+                _buildModeEnabled = !_buildModeEnabled;
+                if (!_buildModeEnabled)
+                {
+                    CancelAnchor();
+                    ExitDismantleMode();
+                }
+                ActionToast?.Invoke(_buildModeEnabled ? "Build Mode: ON" : "Build Mode: OFF");
+                return;
+            }
+            if (KeybindConfig.Matches(key, GameAction.DismantleMode))
+            {
+                if (_isDismantleMode)
+                {
+                    ExitDismantleMode();
+                    ActionToast?.Invoke("Dismantle Mode: OFF");
+                }
+                else
+                {
+                    _isDismantleMode = true;
+                    CancelAnchor();
+                    ActionToast?.Invoke("Dismantle Mode: ON");
+                }
+                return;
+            }
+            if (key.Keycode == Key.F && !IsBuildModeActive && !_isDismantleMode)
             {
                 TryInteractHoveredMachine();
                 return;
             }
         }
 
-        if (!IsBuildModeActive || Input.MouseMode != Input.MouseModeEnum.Captured) return;
+        if ((!IsBuildModeActive && !_isDismantleMode) || Input.MouseMode != Input.MouseModeEnum.Captured) return;
 
         if (@event is InputEventKey bkey && bkey.Pressed && !bkey.Echo)
         {
-            if (KeybindConfig.Matches(bkey, GameAction.DismantleMode))
-            {
-                if (_isDismantleMode)
-                {
-                    ExitDismantleMode();
-                    ActionToast?.Invoke("Build Mode");
-                }
-                else
-                {
-                    _isDismantleMode = true;
-                    CancelAnchor();
-                    ActionToast?.Invoke("Dismantle Mode");
-                }
-            }
-            else if (_isDismantleMode && KeybindConfig.Matches(bkey, GameAction.DismantleFilter))
+            if (_isDismantleMode && KeybindConfig.Matches(bkey, GameAction.DismantleFilter))
             {
                 ToggleDismantleFilter();
             }
@@ -572,7 +595,7 @@ public partial class BuildController : Node3D
             return;
         }
 
-        if (!IsBuildModeActive)
+        if (!IsBuildModeActive && !_isDismantleMode)
         {
             HideAllGhosts();
             _splineGhost.Visible = false;
@@ -1200,7 +1223,15 @@ public partial class BuildController : Node3D
                 (gx, gz) = _terrain.WorldToGrid(hitPos.X, hitPos.Z);
                 float wx = (gx + 0.5f) * tile;
                 float wz = (gz + 0.5f) * tile;
-                baseY = Mathf.Round(_terrain.SampleHeightAtWorld(wx, wz) * 4.0f) / 4.0f;
+                float sampledY = _terrain.SampleHeightAtWorld(wx, wz);
+                if (_selectedType == StructureType.WaterPump && sampledY < _terrain.WaterLevel)
+                {
+                    baseY = _terrain.WaterLevel;
+                }
+                else
+                {
+                    baseY = Mathf.Round(sampledY * 4.0f) / 4.0f;
+                }
             }
         }
 
@@ -1262,7 +1293,9 @@ public partial class BuildController : Node3D
         else if (_buildMode == BuildMode.Vertical)
         {
             if (_selectedType != StructureType.Wall && _selectedType != StructureType.Floor) return;
-            float stepH = StructureMeshFactory.WallHeight;
+            float stepH = _selectedType == StructureType.Floor
+                ? StructureMeshFactory.FloorThickness
+                : StructureMeshFactory.WallHeight;
             int count = Mathf.Clamp(Mathf.RoundToInt((end.BaseY - start.BaseY) / stepH), 0, 10);
             for (int i = 0; i <= count; i++)
             {
@@ -1393,11 +1426,14 @@ public partial class BuildController : Node3D
     private ItemId FindNearbyWaterForPump(Vector3 worldPos)
     {
         if (_terrain == null) return ItemId.None;
-        for (int dz = -3; dz <= 3; dz++)
+        for (int dz = -2; dz <= 2; dz++)
         {
-            for (int dx = -3; dx <= 3; dx++)
+            for (int dx = -2; dx <= 2; dx++)
             {
-                WaterResource wr = _terrain.SampleWaterResourceAtWorld(worldPos.X + dx * 2.5f, worldPos.Z + dz * 2.5f);
+                float ox = dx * 2.5f;
+                float oz = dz * 2.5f;
+                if (ox * ox + oz * oz > 5.5f * 5.5f) continue;
+                WaterResource wr = _terrain.SampleWaterResourceAtWorld(worldPos.X + ox, worldPos.Z + oz);
                 if (wr == WaterResource.Brine) return ItemId.Brine;
                 if (wr == WaterResource.FreshWater) return ItemId.FreshWater;
             }
