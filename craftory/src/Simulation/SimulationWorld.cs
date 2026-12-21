@@ -12,16 +12,19 @@ public sealed class SimulationWorld
     private double _accumulator;
     private readonly List<HazardNode> _hazards = new();
     private readonly Dictionary<int, FactoryMachine> _machines = new();
-    private readonly Dictionary<int, BeltSegment> _belts = new();
-    private readonly Dictionary<int, PipeSegment> _pipes = new();
+    private readonly Dictionary<int, BeltRouter> _routers = new();
+    private readonly Dictionary<int, SplineBelt> _splineBelts = new();
+    private readonly Dictionary<int, SplinePipe> _splinePipes = new();
     private readonly List<FactoryMachine> _machineList = new();
-    private readonly List<BeltSegment> _beltList = new();
+    private readonly List<SplineBelt> _beltList = new();
 
+    public PortRegistry Ports { get; } = new();
     public long CurrentTick { get; private set; }
     public IReadOnlyList<HazardNode> Hazards => _hazards;
     public IReadOnlyDictionary<int, FactoryMachine> Machines => _machines;
-    public IReadOnlyDictionary<int, BeltSegment> Belts => _belts;
-    public IReadOnlyDictionary<int, PipeSegment> Pipes => _pipes;
+    public IReadOnlyDictionary<int, BeltRouter> Routers => _routers;
+    public IReadOnlyDictionary<int, SplineBelt> SplineBelts => _splineBelts;
+    public IReadOnlyDictionary<int, SplinePipe> SplinePipes => _splinePipes;
 
     public event Action<long>? TickCompleted;
 
@@ -32,76 +35,100 @@ public sealed class SimulationWorld
     public void RegisterMachine(FactoryMachine machine)
     {
         _machines[machine.StructureId] = machine;
-        RebuildTopology();
+        RebuildLists();
     }
 
     public void UnregisterMachine(int structureId)
     {
-        if (_machines.Remove(structureId))
+        if (_machines.Remove(structureId)) RebuildLists();
+    }
+
+    public void RegisterRouter(BeltRouter router) => _routers[router.StructureId] = router;
+
+    public void UnregisterRouter(int structureId) => _routers.Remove(structureId);
+
+    public void RegisterSplineBelt(SplineBelt belt)
+    {
+        _splineBelts[belt.StructureId] = belt;
+        BindPort(belt.FromPortId, belt.StructureId);
+        BindPort(belt.ToPortId, belt.StructureId);
+        RebuildLists();
+    }
+
+    public void UnregisterSplineBelt(int structureId)
+    {
+        if (_splineBelts.Remove(structureId, out SplineBelt? belt))
         {
-            RebuildTopology();
+            UnbindPort(belt.FromPortId, structureId);
+            UnbindPort(belt.ToPortId, structureId);
+            RebuildLists();
         }
     }
 
-    public void RegisterBelt(BeltSegment belt)
+    public void RegisterSplinePipe(SplinePipe pipe)
     {
-        _belts[belt.StructureId] = belt;
-        RebuildTopology();
+        _splinePipes[pipe.StructureId] = pipe;
+        BindPort(pipe.PortAId, pipe.StructureId);
+        BindPort(pipe.PortBId, pipe.StructureId);
     }
 
-    public void UnregisterBelt(int structureId)
+    public void UnregisterSplinePipe(int structureId)
     {
-        if (_belts.Remove(structureId))
+        if (_splinePipes.Remove(structureId, out SplinePipe? pipe))
         {
-            RebuildTopology();
+            UnbindPort(pipe.PortAId, structureId);
+            UnbindPort(pipe.PortBId, structureId);
         }
     }
 
-    public void RegisterPipe(PipeSegment pipe)
+    private void BindPort(int portId, int splineId)
     {
-        _pipes[pipe.StructureId] = pipe;
+        ConnectionPort? p = Ports.GetPort(portId);
+        if (p != null && p.Type != PortType.Pole) p.ConnectedSplineId = splineId;
     }
 
-    public void UnregisterPipe(int structureId)
+    private void UnbindPort(int portId, int splineId)
     {
-        _pipes.Remove(structureId);
+        ConnectionPort? p = Ports.GetPort(portId);
+        if (p != null && p.ConnectedSplineId == splineId) p.ConnectedSplineId = -1;
     }
 
-    public void RebuildTopology()
+    private void RebuildLists()
     {
         _machineList.Clear();
         _machineList.AddRange(_machines.Values);
-
         _beltList.Clear();
-        _beltList.AddRange(_belts.Values);
+        _beltList.AddRange(_splineBelts.Values);
+    }
 
-        var beltByCell = new Dictionary<(int, int), BeltSegment>();
-        foreach (BeltSegment b in _beltList)
-        {
-            beltByCell[(b.GridX, b.GridZ)] = b;
-            b.NextBeltId = -1;
-            b.TargetMachineId = -1;
-        }
+    public bool TryDeliverFromPort(int toPortId, int sourceSplineId, ItemId item)
+    {
+        ConnectionPort? port = Ports.GetPort(toPortId);
+        if (port == null) return false;
 
-        var machineByCell = new Dictionary<(int, int), FactoryMachine>();
-        foreach (FactoryMachine m in _machineList)
+        if (port.Type == PortType.Pole)
         {
-            machineByCell[(m.GridX, m.GridZ)] = m;
-        }
-
-        foreach (BeltSegment b in _beltList)
-        {
-            var (dx, dz) = b.GetOutOffset();
-            var targetCell = (b.GridX + dx, b.GridZ + dz);
-            if (beltByCell.TryGetValue(targetCell, out BeltSegment? nextBelt))
+            foreach (SplineBelt next in _beltList)
             {
-                b.NextBeltId = nextBelt.StructureId;
+                if (next.StructureId != sourceSplineId && next.FromPortId == toPortId)
+                {
+                    return next.TryInsertAtEntry(item);
+                }
             }
-            else if (machineByCell.TryGetValue(targetCell, out FactoryMachine? targetMachine))
-            {
-                b.TargetMachineId = targetMachine.StructureId;
-            }
+            return false;
         }
+
+        if (_routers.TryGetValue(port.OwnerStructureId, out BeltRouter? router))
+        {
+            return router.TryRouteItem(item, this);
+        }
+
+        if (_machines.TryGetValue(port.OwnerStructureId, out FactoryMachine? machine))
+        {
+            return machine.TryInsertItem(item);
+        }
+
+        return false;
     }
 
     public int Advance(double deltaSeconds)
@@ -142,35 +169,34 @@ public sealed class SimulationWorld
             }
         }
 
-        PushMachineOutputsToBelts();
+        PushMachineOutputsToConnectedBelts();
 
         for (int i = _beltList.Count - 1; i >= 0; i--)
         {
-            _beltList[i].StepTick(_belts, _machines);
+            _beltList[i].StepTick(this);
         }
 
-        PipeSegment.StepAllPipes(_pipes, _machines);
+        SplinePipe.StepAll(this);
 
         TickCompleted?.Invoke(CurrentTick);
     }
 
-    private void PushMachineOutputsToBelts()
+    private void PushMachineOutputsToConnectedBelts()
     {
         for (int i = 0; i < _machineList.Count; i++)
         {
             FactoryMachine m = _machineList[i];
             if (m.OutputCount <= 0 || m.OutputItem == ItemId.None) continue;
 
-            for (int bIdx = 0; bIdx < _beltList.Count; bIdx++)
+            foreach (ConnectionPort port in Ports.AllPorts.Values)
             {
-                BeltSegment b = _beltList[bIdx];
-                int dist = Math.Abs(b.GridX - m.GridX) + Math.Abs(b.GridZ - m.GridZ);
-                if (dist == 1 && b.TargetMachineId != m.StructureId && b.CanAcceptAtEntry())
+                if (port.OwnerStructureId != m.StructureId || port.Type != PortType.BeltOut) continue;
+                if (port.ConnectedSplineId > 0 && _splineBelts.TryGetValue(port.ConnectedSplineId, out SplineBelt? belt))
                 {
-                    ItemId item = m.TryPullOutput();
-                    if (item != ItemId.None)
+                    if (belt.CanAcceptAtEntry())
                     {
-                        b.TryInsertAtEntry(item);
+                        ItemId item = m.TryPullOutput();
+                        if (item != ItemId.None) belt.TryInsertAtEntry(item);
                     }
                     break;
                 }

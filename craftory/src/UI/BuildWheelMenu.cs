@@ -83,11 +83,15 @@ public partial class BuildWheelMenu : CanvasLayer
         private readonly StructureType[] _structureItems =
         {
             StructureType.Floor,
-            StructureType.Belt,
-            StructureType.FluidPipe,
             StructureType.Wall,
             StructureType.Roof,
-            StructureType.Stairs
+            StructureType.Stairs,
+            StructureType.Belt,
+            StructureType.FluidPipe,
+            StructureType.Splitter,
+            StructureType.Merger,
+            StructureType.PipeJunction,
+            StructureType.SupportPole
         };
 
         private readonly StructureType[] _machineItems =
@@ -215,6 +219,8 @@ public partial class BuildWheelMenu : CanvasLayer
         private static string GetShortLabel(StructureType t) => t switch
         {
             StructureType.FluidPipe => "Pipe",
+            StructureType.PipeJunction => "Junction",
+            StructureType.SupportPole => "Pole",
             StructureType.ManualBloomery => "Bloomery",
             StructureType.WaterBoiler => "Boiler",
             StructureType.SteamMiner => "Steam Miner",

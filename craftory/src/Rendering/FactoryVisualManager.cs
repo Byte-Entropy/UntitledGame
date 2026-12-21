@@ -10,8 +10,8 @@ public partial class FactoryVisualManager : Node3D
     [Export] public NodePath? SimulationPath { get; set; }
     [Export] public NodePath? PlayerPath { get; set; }
     [Export] public float AnimateLodDistance { get; set; } = 55.0f;
-    [Export] public float VisualCullDistance { get; set; } = 145.0f;
-    [Export] public float BeltItemRenderDistance { get; set; } = 110.0f;
+    [Export] public float VisualCullDistance { get; set; } = 155.0f;
+    [Export] public float BeltItemRenderDistance { get; set; } = 115.0f;
 
     private const int MaxInstancesPerSilhouette = 2048;
 
@@ -43,7 +43,7 @@ public partial class FactoryVisualManager : Node3D
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true,
-                Mesh = ItemMeshFactory.BuildItemMesh((ItemSilhouette)i),
+                Mesh = PrefabRegistry.GetItemMesh((ItemSilhouette)i),
                 InstanceCount = MaxInstancesPerSilhouette,
                 VisibleInstanceCount = 0
             };
@@ -77,8 +77,7 @@ public partial class FactoryVisualManager : Node3D
         Vector3 focus = _player != null ? _player.GlobalPosition : Vector3.Zero;
 
         UpdateMachineLodAndAnimations(dt, focus);
-        UpdatePipeIndicators(focus);
-        RenderBeltItems(focus);
+        RenderSplineBeltItems(focus);
     }
 
     private void UpdateMachineLodAndAnimations(float dt, Vector3 focus)
@@ -95,9 +94,7 @@ public partial class FactoryVisualManager : Node3D
             float distSq = node.GlobalPosition.DistanceSquaredTo(focus);
             bool visible = distSq <= cullDistSq;
             if (node.Visible != visible) node.Visible = visible;
-            if (!visible) continue;
-
-            if (distSq > animDistSq) continue;
+            if (!visible || distSq > animDistSq) continue;
 
             bool working = m.State == MachineState.Working;
             AnimateMachineNode(node, m, working, dt);
@@ -169,60 +166,38 @@ public partial class FactoryVisualManager : Node3D
         }
     }
 
-    private void UpdatePipeIndicators(Vector3 focus)
-    {
-        float cullDistSq = VisualCullDistance * VisualCullDistance;
-
-        foreach (var kvp in _pipeNodes)
-        {
-            if (!_simRunner!.World.Pipes.TryGetValue(kvp.Key, out PipeSegment? p)) continue;
-            Node3D node = kvp.Value;
-            if (!IsInstanceValid(node)) continue;
-
-            float distSq = node.GlobalPosition.DistanceSquaredTo(focus);
-            bool visible = distSq <= cullDistSq;
-            if (node.Visible != visible) node.Visible = visible;
-            if (!visible) continue;
-
-            var indicator = node.GetNodeOrNull<MeshInstance3D>("PipeVisual/FluidLevelMesh");
-            if (indicator == null) continue;
-
-            bool hasFluid = p.Fluid != ItemId.None && p.FillRatio > 0.02f;
-            indicator.Visible = hasFluid;
-            if (hasFluid && indicator.MaterialOverride is StandardMaterial3D mat)
-            {
-                var (r, g, b) = ItemCatalog.GetColorRgb(p.Fluid);
-                mat.AlbedoColor = new Color(r, g, b, 0.45f + p.FillRatio * 0.45f);
-                mat.Emission = new Color(r, g, b);
-            }
-        }
-    }
-
-    private void RenderBeltItems(Vector3 focus)
+    private void RenderSplineBeltItems(Vector3 focus)
     {
         for (int i = 0; i < 5; i++) _itemScratch[i].Clear();
 
         float maxDistSq = BeltItemRenderDistance * BeltItemRenderDistance;
 
-        foreach (BeltSegment belt in _simRunner!.World.Belts.Values)
+        foreach (SplineBelt belt in _simRunner!.World.SplineBelts.Values)
         {
             if (belt.Items.Count == 0) continue;
 
-            Vector3 beltPos = new(belt.WorldX, belt.WorldY, belt.WorldZ);
-            if (beltPos.DistanceSquaredTo(focus) > maxDistSq) continue;
-
-            Basis rot = Basis.FromEuler(new Vector3(belt.SlopePitch, belt.YawSteps * Mathf.Pi * 0.5f, 0.0f));
+            Vector3 midPos = new(
+                (belt.Spline.P0x + belt.Spline.P1x) * 0.5f,
+                (belt.Spline.P0y + belt.Spline.P1y) * 0.5f,
+                (belt.Spline.P0z + belt.Spline.P1z) * 0.5f
+            );
+            if (midPos.DistanceSquaredTo(focus) > maxDistSq) continue;
 
             for (int i = 0; i < belt.Items.Count; i++)
             {
-                BeltItemSlot slot = belt.Items[i];
-                float t = slot.Progress / 100.0f;
-                Vector3 localPos = new(0.0f, 0.24f, Mathf.Lerp(1.15f, -1.15f, t));
-                Vector3 worldPos = beltPos + rot * localPos;
+                SplineBeltItem slot = belt.Items[i];
+                SplineSample sample = belt.Spline.SampleAtDistance(slot.Distance);
 
+                Vector3 pos = new(sample.X, sample.Y + 0.19f, sample.Z);
+                Vector3 fwd = new Vector3(sample.Tx, sample.Ty, sample.Tz).Normalized();
+                Vector3 right = fwd.Cross(Vector3.Up).Normalized();
+                if (right.LengthSquared() < 0.001f) right = Vector3.Right;
+                Vector3 up = right.Cross(fwd).Normalized();
+
+                Basis rot = new(right, up, -fwd);
                 int kindIdx = (int)ItemCatalog.GetMeshKind(slot.Item);
                 var (r, g, b) = ItemCatalog.GetColorRgb(slot.Item);
-                _itemScratch[kindIdx].Add((new Transform3D(rot, worldPos), new Color(r, g, b)));
+                _itemScratch[kindIdx].Add((new Transform3D(rot, pos), new Color(r, g, b)));
             }
         }
 

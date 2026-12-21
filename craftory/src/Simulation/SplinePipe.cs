@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+
+namespace Craftory.Simulation;
+
+public sealed class SplinePipe
+{
+    public const float MaxHeadLiftMeters = 14.0f;
+    public const float MaxFlowRatePerMin = 300.0f;
+
+    public int StructureId { get; }
+    public CubicHermiteSpline Spline { get; }
+    public int PortAId { get; }
+    public int PortBId { get; }
+
+    public ItemId Fluid { get; set; } = ItemId.None;
+    public float FillRatio { get; set; }
+    public float FlowRatePerMin { get; set; }
+    public float HeadLiftMeters { get; set; }
+
+    public SplinePipe(int structureId, CubicHermiteSpline spline, int portAId, int portBId)
+    {
+        StructureId = structureId;
+        Spline = spline;
+        PortAId = portAId;
+        PortBId = portBId;
+    }
+
+    public float MidY => (Spline.P0y + Spline.P1y) * 0.5f;
+
+    public static void StepAll(SimulationWorld world)
+    {
+        if (world.SplinePipes.Count == 0) return;
+
+        foreach (SplinePipe p in world.SplinePipes.Values)
+        {
+            p.HeadLiftMeters = Math.Max(0.0f, p.HeadLiftMeters - 0.12f);
+            p.FlowRatePerMin *= 0.92f;
+        }
+
+        foreach (FactoryMachine m in world.Machines.Values)
+        {
+            if (m.Kind != MachineKind.WaterBoiler || m.State != MachineState.Working || m.FluidOutput == ItemId.None)
+            {
+                continue;
+            }
+
+            foreach (ConnectionPort port in world.Ports.AllPorts.Values)
+            {
+                if (port.OwnerStructureId != m.StructureId || port.Type != PortType.PipeOut) continue;
+                if (port.ConnectedSplineId > 0 && world.SplinePipes.TryGetValue(port.ConnectedSplineId, out SplinePipe? pipe))
+                {
+                    pipe.Fluid = m.FluidOutput;
+                    pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.14f);
+                    pipe.HeadLiftMeters = MaxHeadLiftMeters * Math.Max(0.3f, m.BoilerPressure);
+                    pipe.FlowRatePerMin = MaxFlowRatePerMin * Math.Max(0.3f, m.BoilerPressure);
+                }
+            }
+        }
+
+        var pipesByOwner = new Dictionary<int, List<SplinePipe>>();
+        foreach (SplinePipe pipe in world.SplinePipes.Values)
+        {
+            AddPipeToPortOwner(world.Ports, pipe.PortAId, pipe, pipesByOwner);
+            AddPipeToPortOwner(world.Ports, pipe.PortBId, pipe, pipesByOwner);
+        }
+
+        foreach (var group in pipesByOwner.Values)
+        {
+            if (group.Count < 2) continue;
+
+            for (int i = 0; i < group.Count; i++)
+            {
+                SplinePipe a = group[i];
+                if (a.Fluid == ItemId.None || a.FillRatio <= 0.01f) continue;
+
+                for (int j = 0; j < group.Count; j++)
+                {
+                    if (i == j) continue;
+                    SplinePipe b = group[j];
+                    if (b.Fluid != ItemId.None && b.Fluid != a.Fluid) continue;
+
+                    float heightDelta = b.MidY - a.MidY;
+                    float availHead = a.HeadLiftMeters - Math.Max(0.0f, heightDelta);
+                    if (availHead <= 0.1f && heightDelta > 0.25f) continue;
+
+                    float diff = a.FillRatio - b.FillRatio;
+                    if (diff > 0.02f)
+                    {
+                        float transfer = diff * 0.35f;
+                        a.FillRatio -= transfer;
+                        b.FillRatio += transfer;
+                        b.Fluid = a.Fluid;
+                        b.HeadLiftMeters = Math.Max(b.HeadLiftMeters, Math.Max(0.0f, availHead - 0.12f));
+                        float flow = transfer * MaxFlowRatePerMin * 2.5f;
+                        a.FlowRatePerMin = Math.Min(MaxFlowRatePerMin, Math.Max(a.FlowRatePerMin, flow));
+                        b.FlowRatePerMin = Math.Min(MaxFlowRatePerMin, Math.Max(b.FlowRatePerMin, flow));
+                    }
+                }
+            }
+        }
+    }
+
+    private static void AddPipeToPortOwner(
+        PortRegistry registry,
+        int portId,
+        SplinePipe pipe,
+        Dictionary<int, List<SplinePipe>> map)
+    {
+        ConnectionPort? port = registry.GetPort(portId);
+        if (port == null) return;
+
+        if (!map.TryGetValue(port.OwnerStructureId, out var list))
+        {
+            list = new List<SplinePipe>(4);
+            map[port.OwnerStructureId] = list;
+        }
+        if (!list.Contains(pipe)) list.Add(pipe);
+    }
+}

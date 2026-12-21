@@ -11,8 +11,10 @@
 [ext_resource type="Script" uid="uid://bmimo01sy2267" path="res://src/Interaction/BuildController.cs" id="9_builder"]
 [ext_resource type="Script" uid="uid://bve8k5v5s5m5o" path="res://src/UI/BuildWheelMenu.cs" id="10_wheel"]
 [ext_resource type="Script" uid="uid://bjd0o0v6gsnij" path="res://src/Simulation/SimulationRunner.cs" id="11_sim"]
-[ext_resource type="Script" path="res://src/Rendering/HazardNodeSpawner.cs" id="12_hazards"]
-[ext_resource type="Script" path="res://src/Rendering/FactoryVisualManager.cs" id="13_factory_vis"]
+[ext_resource type="Script" uid="uid://8107th867ewg" path="res://src/Rendering/HazardNodeSpawner.cs" id="12_hazards"]
+[ext_resource type="Script" uid="uid://o2gcwv2ewq5k" path="res://src/Rendering/FactoryVisualManager.cs" id="13_factory_vis"]
+[ext_resource type="Script" path="res://src/UI/EncyclopediaMenu.cs" id="14_encyclopedia"]
+[ext_resource type="Script" path="res://src/Tools/AssetBaker.cs" id="15_baker"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.36, 0.43, 0.45, 1)
@@ -72,7 +74,7 @@ script = ExtResource("4_pause")
 [node name="SimulationRunner" type="Node" parent="." unique_id=1049541416]
 script = ExtResource("11_sim")
 
-[node name="HazardNodeSpawner" type="Node3D" parent="."]
+[node name="HazardNodeSpawner" type="Node3D" parent="." unique_id=1716176853]
 script = ExtResource("12_hazards")
 TerrainPath = NodePath("../WorldTerrain")
 SimulationPath = NodePath("../SimulationRunner")
@@ -84,7 +86,7 @@ PlayerPath = NodePath("../Player")
 SimulationPath = NodePath("../SimulationRunner")
 TerrainPath = NodePath("../WorldTerrain")
 
-[node name="FactoryVisualManager" type="Node3D" parent="."]
+[node name="FactoryVisualManager" type="Node3D" parent="." unique_id=1247876584]
 script = ExtResource("13_factory_vis")
 SimulationPath = NodePath("../SimulationRunner")
 PlayerPath = NodePath("../Player")
@@ -112,3 +114,9 @@ PlayerPath = NodePath("../Player")
 [node name="BuildWheelMenu" type="CanvasLayer" parent="." unique_id=621252351]
 script = ExtResource("10_wheel")
 BuildControllerPath = NodePath("../BuildController")
+
+[node name="EncyclopediaMenu" type="CanvasLayer" parent="."]
+script = ExtResource("14_encyclopedia")
+
+[node name="AssetBaker" type="Node" parent="."]
+script = ExtResource("15_baker")

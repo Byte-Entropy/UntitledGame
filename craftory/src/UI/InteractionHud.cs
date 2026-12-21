@@ -103,11 +103,11 @@ public partial class InteractionHud : CanvasLayer
             _promptLabel.Text = "[LMB] Reverse Belt Line";
             _promptLabel.Visible = true;
         }
-        else if (_crosshair.Visible && _buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredPipe() is PipeSegment pipe)
+        else if (_crosshair.Visible && _buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredSplinePipe() is SplinePipe pipe)
         {
             _dismantleBar.Visible = false;
             string fluidName = ItemCatalog.GetDisplayName(pipe.Fluid);
-            _promptLabel.Text = $"Fluid Pipe  |  Fluid: {fluidName}  |  Flow: {pipe.FlowRatePerMin:F0} m^3/min  |  Head Lift: {pipe.HeadLiftMeters:F1}m  |  Fill: {pipe.FillRatio * 100.0f:F0}%";
+            _promptLabel.Text = $"Spline Pipe  |  Fluid: {fluidName}  |  Flow: {pipe.FlowRatePerMin:F0} m^3/min  |  Head Lift: {pipe.HeadLiftMeters:F1}m  |  Fill: {pipe.FillRatio * 100.0f:F0}%";
             _promptLabel.Visible = true;
         }
         else if (_crosshair.Visible && _buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredMachine() is FactoryMachine m)
