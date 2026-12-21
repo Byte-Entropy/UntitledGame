@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using Craftory.Simulation;
+using Godot;
+
+namespace Craftory.Audio;
+
+public partial class IndustrialAudioManager : Node
+{
+    public static IndustrialAudioManager? Instance { get; private set; }
+
+    private const int SampleRate = 16000;
+    private const float MaxLoopDistance = 30.0f;
+
+    private AudioStreamWav _boilerLoop = null!;
+    private AudioStreamWav _minerLoop = null!;
+    private AudioStreamWav _turbineLoop = null!;
+    private AudioStreamWav _pumpLoop = null!;
+
+    private AudioStreamWav _placeClank = null!;
+    private AudioStreamWav _pipeFlush = null!;
+    private AudioStreamWav _uiClick = null!;
+    private AudioStreamWav _steamBoost = null!;
+
+    private AudioStreamPlayer _sfxPlayer = null!;
+    private AudioStreamPlayer _uiPlayer = null!;
+    private readonly Dictionary<int, AudioStreamPlayer3D> _machinePlayers = new();
+
+    public override void _Ready()
+    {
+        Instance = this;
+
+        _boilerLoop = BuildBoilerLoop();
+        _minerLoop = BuildMinerLoop();
+        _turbineLoop = BuildTurbineLoop();
+        _pumpLoop = BuildPumpLoop();
+
+        _placeClank = BuildPlaceClank();
+        _pipeFlush = BuildPipeFlush();
+        _uiClick = BuildUiClick();
+        _steamBoost = BuildSteamBoost();
+
+        _sfxPlayer = new AudioStreamPlayer { Name = "IndustrialSfxPlayer", VolumeDb = -10.5f };
+        AddChild(_sfxPlayer);
+
+        _uiPlayer = new AudioStreamPlayer { Name = "IndustrialUiPlayer", VolumeDb = -13.5f };
+        AddChild(_uiPlayer);
+    }
+
+    public override void _ExitTree()
+    {
+        if (ReferenceEquals(Instance, this)) Instance = null;
+    }
+
+    public static void PlayPlaceClank() => Instance?.PlayOneShot(Instance._placeClank, -10.0f, 0.94f, 1.06f);
+
+    public static void PlayPipeFlush() => Instance?.PlayOneShot(Instance._pipeFlush, -11.5f, 0.96f, 1.04f);
+
+    public static void PlayUiClick() => Instance?.PlayUiOneShot(Instance._uiClick, -14.0f, 0.97f, 1.04f);
+
+    public static void PlaySteamBoost() => Instance?.PlayOneShot(Instance._steamBoost, -9.5f, 0.95f, 1.08f);
+
+    private void PlayOneShot(AudioStreamWav stream, float volDb, float pMin, float pMax)
+    {
+        _sfxPlayer.Stream = stream;
+        _sfxPlayer.VolumeDb = volDb;
+        _sfxPlayer.PitchScale = pMin + (float)Random.Shared.NextDouble() * (pMax - pMin);
+        _sfxPlayer.Play();
+    }
+
+    private void PlayUiOneShot(AudioStreamWav stream, float volDb, float pMin, float pMax)
+    {
+        _uiPlayer.Stream = stream;
+        _uiPlayer.VolumeDb = volDb;
+        _uiPlayer.PitchScale = pMin + (float)Random.Shared.NextDouble() * (pMax - pMin);
+        _uiPlayer.Play();
+    }
+
+    public void SyncMachineLoop(int machineId, MachineKind kind, Vector3 worldPos, bool working, float distSq)
+    {
+        bool shouldPlay = working && distSq <= MaxLoopDistance * MaxLoopDistance && HasLoopFor(kind);
+        if (!shouldPlay)
+        {
+            if (_machinePlayers.TryGetValue(machineId, out AudioStreamPlayer3D? existing) && existing.Playing)
+            {
+                existing.Stop();
+            }
+            return;
+        }
+
+        if (!_machinePlayers.TryGetValue(machineId, out AudioStreamPlayer3D? player) || !IsInstanceValid(player))
+        {
+            player = new AudioStreamPlayer3D
+            {
+                Name = $"MachineLoop_{machineId}",
+                Stream = GetLoopFor(kind),
+                MaxDistance = MaxLoopDistance,
+                UnitSize = 5.5f,
+                VolumeDb = -13.0f,
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance
+            };
+            AddChild(player);
+            _machinePlayers[machineId] = player;
+        }
+
+        player.GlobalPosition = worldPos + Vector3.Up * 1.8f;
+        if (!player.Playing)
+        {
+            player.PitchScale = 0.96f + (machineId % 7) * 0.014f;
+            player.Play((float)(Random.Shared.NextDouble() * 1.2));
+        }
+    }
+
+    public void RemoveMachineLoop(int machineId)
+    {
+        if (_machinePlayers.TryGetValue(machineId, out AudioStreamPlayer3D? p))
+        {
+            if (IsInstanceValid(p)) p.QueueFree();
+            _machinePlayers.Remove(machineId);
+        }
+    }
+
+    private static bool HasLoopFor(MachineKind kind) => kind switch
+    {
+        MachineKind.WaterBoiler or MachineKind.ManualBloomery or MachineKind.Smelter => true,
+        MachineKind.SteamMiner or MachineKind.ElectricMiner or MachineKind.LaserOpticMiner => true,
+        MachineKind.SteamTurbine or MachineKind.ChemicalReactor or MachineKind.PcbAssembler => true,
+        MachineKind.WaterPump => true,
+        _ => false
+    };
+
+    private AudioStreamWav GetLoopFor(MachineKind kind) => kind switch
+    {
+        MachineKind.WaterBoiler or MachineKind.ManualBloomery or MachineKind.Smelter => _boilerLoop,
+        MachineKind.SteamMiner or MachineKind.ElectricMiner or MachineKind.LaserOpticMiner => _minerLoop,
+        MachineKind.WaterPump => _pumpLoop,
+        _ => _turbineLoop
+    };
+
+    private static AudioStreamWav BuildBoilerLoop()
+    {
+        int count = SampleRate * 2;
+        byte[] data = new byte[count * 2];
+        var rng = new Random(101);
+        float lp = 0.0f;
+        float hpPrev = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp += (n - lp) * 0.16f;
+            float hiss = (lp - hpPrev) * 0.55f;
+            hpPrev = lp * 0.72f;
+            float rumble = Mathf.Sin(t * Mathf.Tau * 56.0f) * 0.22f + Mathf.Sin(t * Mathf.Tau * 112.0f) * 0.10f;
+            float s = Mathf.Clamp((hiss + rumble) * 0.42f, -1.0f, 1.0f);
+            WriteSample(data, i, s);
+        }
+        return WrapWav(data, loop: true);
+    }
+
+    private static AudioStreamWav BuildMinerLoop()
+    {
+        int count = SampleRate * 2;
+        byte[] data = new byte[count * 2];
+        var rng = new Random(202);
+        float lp = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float beat = (t * 3.5f) % 1.0f;
+            float env = Mathf.Exp(-beat * 6.5f);
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp += (n - lp) * 0.24f;
+            float thump = Mathf.Sin(t * Mathf.Tau * 84.0f) * env * 0.48f;
+            float chug = lp * env * 0.42f + Mathf.Sin(t * Mathf.Tau * 145.0f) * 0.08f;
+            float s = Mathf.Clamp((thump + chug) * 0.50f, -1.0f, 1.0f);
+            WriteSample(data, i, s);
+        }
+        return WrapWav(data, loop: true);
+    }
+
+    private static AudioStreamWav BuildTurbineLoop()
+    {
+        int count = SampleRate * 2;
+        byte[] data = new byte[count * 2];
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float flutter = 0.88f + 0.12f * Mathf.Sin(t * Mathf.Tau * 4.0f);
+            float h = Mathf.Sin(t * Mathf.Tau * 110.0f) * 0.34f
+                    + Mathf.Sin(t * Mathf.Tau * 220.0f) * 0.16f
+                    + Mathf.Sin(t * Mathf.Tau * 330.0f) * 0.07f;
+            float s = Mathf.Clamp(h * flutter * 0.42f, -1.0f, 1.0f);
+            WriteSample(data, i, s);
+        }
+        return WrapWav(data, loop: true);
+    }
+
+    private static AudioStreamWav BuildPumpLoop()
+    {
+        int count = SampleRate * 2;
+        byte[] data = new byte[count * 2];
+        var rng = new Random(404);
+        float lp = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float beat = (t * 1.5f) % 1.0f;
+            float clunkEnv = Mathf.Exp(-beat * 14.0f);
+            float sloshEnv = Mathf.Sin(beat * Mathf.Pi);
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp += (n - lp) * 0.12f;
+            float clunk = Mathf.Sin(t * Mathf.Tau * 132.0f) * clunkEnv * 0.44f;
+            float slosh = lp * sloshEnv * 0.36f;
+            float s = Mathf.Clamp((clunk + slosh) * 0.48f, -1.0f, 1.0f);
+            WriteSample(data, i, s);
+        }
+        return WrapWav(data, loop: true);
+    }
+
+    private static AudioStreamWav BuildPlaceClank()
+    {
+        int count = (int)(SampleRate * 0.18f);
+        byte[] data = new byte[count * 2];
+        var rng = new Random(505);
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float env = Mathf.Exp(-t * 24.0f);
+            float clang = Mathf.Sin(t * Mathf.Tau * 260.0f) * 0.38f
+                        + Mathf.Sin(t * Mathf.Tau * 610.0f) * 0.24f
+                        + Mathf.Sin(t * Mathf.Tau * 1080.0f) * 0.14f;
+            float grit = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f * Mathf.Exp(-t * 48.0f);
+            float s = Mathf.Clamp((clang + grit) * env * 0.75f, -1.0f, 1.0f);
+            WriteSample(data, i, s);
+        }
+        return WrapWav(data, loop: false);
+    }
+
+    private static AudioStreamWav BuildPipeFlush()
+    {
+        int count = (int)(SampleRate * 0.42f);
+        byte[] data = new byte[count * 2];
+        var rng = new Random(606);
+        float lp = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float env = Mathf.Sin(Mathf.Min(1.0f, t / 0.06f) * Mathf.Pi * 0.5f) * Mathf.Exp(-t * 5.5f);
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp += (n - lp) * Mathf.Lerp(0.35f, 0.10f, t / 0.42f);
+            float s = Mathf.Clamp(lp * env * 0.72f, -1.0f, 1.0f);
+            WriteSample(data, i, s);
+        }
+        return WrapWav(data, loop: false);
+    }
+
+    private static AudioStreamWav BuildUiClick()
+    {
+        int count = (int)(SampleRate * 0.035f);
+        byte[] data = new byte[count * 2];
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float env = Mathf.Exp(-t * 110.0f);
+            float tone = Mathf.Sin(t * Mathf.Tau * 920.0f) * 0.45f + Mathf.Sin(t * Mathf.Tau * 1840.0f) * 0.28f;
+            WriteSample(data, i, Mathf.Clamp(tone * env * 0.7f, -1.0f, 1.0f));
+        }
+        return WrapWav(data, loop: false);
+    }
+
+    private static AudioStreamWav BuildSteamBoost()
+    {
+        int count = (int)(SampleRate * 0.36f);
+        byte[] data = new byte[count * 2];
+        var rng = new Random(707);
+        float lp = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float env = Mathf.Sin(Mathf.Min(1.0f, t / 0.05f) * Mathf.Pi * 0.5f) * Mathf.Exp(-t * 6.0f);
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp += (n - lp) * 0.30f;
+            float whoosh = lp * 0.65f + Mathf.Sin(t * Mathf.Tau * (180.0f + t * 420.0f)) * 0.20f;
+            WriteSample(data, i, Mathf.Clamp(whoosh * env * 0.75f, -1.0f, 1.0f));
+        }
+        return WrapWav(data, loop: false);
+    }
+
+    private static void WriteSample(byte[] data, int index, float sample)
+    {
+        short pcm = (short)Mathf.Clamp(sample * 32767.0f, -32768.0f, 32767.0f);
+        int bi = index * 2;
+        data[bi] = (byte)(pcm & 0xFF);
+        data[bi + 1] = (byte)((pcm >> 8) & 0xFF);
+    }
+
+    private static AudioStreamWav WrapWav(byte[] data, bool loop)
+    {
+        return new AudioStreamWav
+        {
+            Format = AudioStreamWav.FormatEnum.Format16Bits,
+            MixRate = SampleRate,
+            Stereo = false,
+            LoopMode = loop ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled,
+            LoopEnd = data.Length / 2,
+            Data = data
+        };
+    }
+}

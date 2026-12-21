@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Craftory.Audio;
 using Craftory.Rendering;
 using Craftory.Rendering.Structures;
 using Craftory.Simulation;
@@ -89,6 +90,7 @@ public partial class BuildController : Node3D
 
     public void SetBuildMode(bool active)
     {
+        if (_buildModeEnabled != active) IndustrialAudioManager.PlayUiClick();
         _buildModeEnabled = active;
         if (!active)
         {
@@ -994,6 +996,7 @@ public partial class BuildController : Node3D
         SplinePipe? p = GetHoveredSplinePipe();
         if (p != null)
         {
+            IndustrialAudioManager.PlayPipeFlush();
             PipeInspectRequested?.Invoke(p);
         }
     }
@@ -1392,6 +1395,7 @@ public partial class BuildController : Node3D
         Node3D root = BuildStructureNode(data, c.WorldPos);
         _structuresRoot.AddChild(root);
         _placed[data.Id] = (data, root);
+        IndustrialAudioManager.PlayPlaceClank();
 
         if (data.Type == StructureType.Floor)
         {

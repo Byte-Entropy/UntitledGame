@@ -1,3 +1,4 @@
+using Craftory.Audio;
 using Craftory.Interaction;
 using Craftory.Simulation;
 using Godot;
@@ -74,6 +75,7 @@ public partial class BuildWheelMenu : CanvasLayer
         _wheel.Visible = open;
         if (open)
         {
+            IndustrialAudioManager.PlayUiClick();
             if (_builder != null) _wheel.SyncToStructure(_builder.SelectedType);
             UiMenuStack.RegisterOpen(this, () => SetOpen(false));
         }
@@ -90,6 +92,7 @@ public partial class BuildWheelMenu : CanvasLayer
             SetOpen(false);
             return;
         }
+        IndustrialAudioManager.PlayUiClick();
         _builder?.SetBuildMode(true);
         _builder?.SelectStructure(type);
         SetOpen(false);

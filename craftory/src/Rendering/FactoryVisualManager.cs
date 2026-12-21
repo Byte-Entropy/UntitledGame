@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Craftory.Audio;
 using Craftory.Interaction;
 using Craftory.Rendering.Items;
 using Craftory.Simulation;
@@ -18,6 +19,7 @@ public partial class FactoryVisualManager : Node3D
 
     private SimulationRunner? _simRunner;
     private Node3D? _player;
+    private IndustrialAudioManager _audio = null!;
 
     private readonly MultiMesh[] _itemMultiMeshes = new MultiMesh[5];
     private readonly List<(Transform3D xform, Color color)>[] _itemScratch = new List<(Transform3D, Color)>[5];
@@ -35,6 +37,9 @@ public partial class FactoryVisualManager : Node3D
             _simRunner = GetNodeOrNull<SimulationRunner>(SimulationPath);
         if (PlayerPath != null && !PlayerPath.IsEmpty)
             _player = GetNodeOrNull<Node3D>(PlayerPath);
+
+        _audio = new IndustrialAudioManager { Name = "IndustrialAudioManager" };
+        AddChild(_audio);
 
         var worldShader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader");
         var sharedItemMat = new ShaderMaterial { Shader = worldShader };
@@ -65,7 +70,11 @@ public partial class FactoryVisualManager : Node3D
 
     public void TrackMachineVisual(int structureId, Node3D node) => _machineNodes[structureId] = node;
 
-    public void UntrackMachineVisual(int structureId) => _machineNodes.Remove(structureId);
+    public void UntrackMachineVisual(int structureId)
+    {
+        _machineNodes.Remove(structureId);
+        _audio?.RemoveMachineLoop(structureId);
+    }
 
     public void TrackPipeVisual(int structureId, Node3D node) => _pipeNodes[structureId] = node;
 
@@ -210,9 +219,10 @@ public partial class FactoryVisualManager : Node3D
             if (!visible) continue;
 
             UpdateStatusLight(node, m);
+            bool working = m.State == MachineState.Working;
+            _audio.SyncMachineLoop(kvp.Key, m.Kind, node.GlobalPosition, working, distSq);
             if (distSq > animDistSq) continue;
 
-            bool working = m.State == MachineState.Working;
             AnimateMachineNode(node, m, working, dt);
         }
     }
