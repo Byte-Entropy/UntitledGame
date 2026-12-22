@@ -93,6 +93,18 @@ public partial class PlayerController : CharacterBody3D
     private float _biomeHazardDamageTimer;
     private bool _hasInitialSpawned;
     private float _shakeTimer;
+    private float _steamBoostCooldown;
+    private bool _isWallRunning;
+    private Vector3 _wallRunNormal;
+    private int _wallRunSide;
+    private float _wallRunTilt;
+    private bool _isGrappling;
+    private Vector3 _grappleAnchor;
+    private MeshInstance3D? _grappleCableMesh;
+    private bool _isLaserSurfing;
+    private Vector3 _laserSurfDir;
+    private Vector3 _laserSurfTarget;
+    private float _portalCooldown;
     private float _shakeDuration = 0.24f;
     private float _shakeMagnitude = 0.14f;
 
@@ -194,6 +206,10 @@ public partial class PlayerController : CharacterBody3D
         ActiveBiomeHazard = TerrainBiome.Plains;
         _isSliding = false;
         _isCrouching = false;
+        _isWallRunning = false;
+        _isGrappling = false;
+        _isLaserSurfing = false;
+        if (_grappleCableMesh != null) _grappleCableMesh.Visible = false;
         _fsm.Reset();
         _jumpsRemaining = MaxJumps;
         if (_hasInitialSpawned)
@@ -252,8 +268,22 @@ public partial class PlayerController : CharacterBody3D
                 SelectHotbarSlot((int)(key.Keycode - Key.Key1));
             }
         }
-        else if (@event is InputEventMouseButton mb && mb.Pressed)
+        else if (@event is InputEventMouseButton mb)
         {
+            if (mb.ButtonIndex == MouseButton.Right)
+            {
+                BuildController? bc = GetNodeOrNull<BuildController>("../BuildController");
+                bool building = bc != null && (bc.IsBuildModeActive || bc.IsDismantleMode);
+                if (mb.Pressed && !building && !Craftory.UI.UiMenuStack.IsAnyMenuOpen && Input.MouseMode == Input.MouseModeEnum.Captured)
+                {
+                    TryStartGrappleOrLaserSurf();
+                }
+                else if (!mb.Pressed && _isGrappling)
+                {
+                    StopGrapple(launch: false);
+                }
+            }
+            if (!mb.Pressed) return;
             if (mb.ButtonIndex == MouseButton.Left)
             {
                 if (!Craftory.UI.UiMenuStack.IsAnyMenuOpen && Input.MouseMode != Input.MouseModeEnum.Captured)
@@ -325,6 +355,11 @@ public partial class PlayerController : CharacterBody3D
         _isCrouching = false;
         ConsumeStamina(RollStaminaCost);
         _footsteps.PlayDoubleJump();
+
+        if (HasSuitUpgrade("RefractionBlink"))
+        {
+            PerformRefractionBlink(_rollDir);
+        }
     }
 
     private void ToggleNoclip()
@@ -344,6 +379,25 @@ public partial class PlayerController : CharacterBody3D
         if (_isNoclip)
         {
             ProcessNoclip(dt);
+            UpdateTelemetry(dt);
+            UpdateCameraAndPosture(dt);
+            return;
+        }
+
+        if (_steamBoostCooldown > 0.0f) _steamBoostCooldown -= dt;
+        if (_portalCooldown > 0.0f) _portalCooldown -= dt;
+
+        if (_isLaserSurfing)
+        {
+            ProcessLaserSurf(dt);
+            UpdateTelemetry(dt);
+            UpdateCameraAndPosture(dt);
+            return;
+        }
+
+        if (_isGrappling)
+        {
+            ProcessGrapple(dt);
             UpdateTelemetry(dt);
             UpdateCameraAndPosture(dt);
             return;
@@ -425,12 +479,18 @@ public partial class PlayerController : CharacterBody3D
                     horizVel += wishDir * SlideSteerStrength * dt;
                 }
 
+                bool magBeltSurf = HasSuitUpgrade("MagBoots") && _lastBeltPush.LengthSquared() > 0.01f;
                 float currentSpeed = horizVel.Length();
-                if (currentSpeed > 0.01f)
+                if (currentSpeed > 0.01f && !magBeltSurf)
                 {
                     float drop = SlideFriction * dt;
                     float newSpeed = Mathf.Max(0.0f, currentSpeed - drop);
                     horizVel = horizVel.Normalized() * Mathf.Min(newSpeed, MaxSlideSpeed);
+                }
+                else if (magBeltSurf)
+                {
+                    horizVel += _lastBeltPush.Normalized() * 14.0f * dt;
+                    if (horizVel.Length() > MaxSlideSpeed * 1.25f) horizVel = horizVel.Normalized() * (MaxSlideSpeed * 1.25f);
                 }
 
                 float downhillDot = horizVel.LengthSquared() > 0.01f && slopeMag > 0.01f
@@ -470,10 +530,20 @@ public partial class PlayerController : CharacterBody3D
                 }
             }
 
+            UpdateWallRun(dt, onFloor, wishDir, ref vel, ref horizVel);
+
             if (_jumpQueued)
             {
                 _jumpQueued = false;
-                if (IsInWater)
+                if (_isWallRunning)
+                {
+                    horizVel += _wallRunNormal * 8.5f;
+                    vel.Y = JumpVelocity * 1.08f;
+                    _isWallRunning = false;
+                    _jumpsRemaining = Mathf.Max(1, MaxJumps - 1);
+                    _footsteps.PlayDoubleJump();
+                }
+                else if (IsInWater)
                 {
                     vel.Y = JumpVelocity * 0.85f;
                 }
@@ -508,6 +578,9 @@ public partial class PlayerController : CharacterBody3D
 
         Velocity = vel;
         MoveWithStepUp(dt, onFloor);
+
+        CheckSteamVentBoost();
+        CheckPortalGateTransfer();
 
         _fsm.StepTick(IsOnFloor(), horizVel.LengthSquared() > 0.15f, _isSliding);
 
@@ -723,6 +796,332 @@ public partial class PlayerController : CharacterBody3D
         }
     }
 
+    private bool HasSuitUpgrade(string id) => _simRunner != null && _simRunner.World.Progression.HasSuitUpgrade(id);
+
+    private void CheckSteamVentBoost()
+    {
+        if (_steamBoostCooldown > 0.0f || _simRunner == null || !HasSuitUpgrade("SteamVentBoost")) return;
+
+        foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+        {
+            if (m.State != MachineState.Working) continue;
+            float ventY = m.Kind switch
+            {
+                MachineKind.WaterBoiler => m.WorldY + 6.32f,
+                MachineKind.ManualBloomery => m.WorldY + 4.95f,
+                MachineKind.Smelter => m.WorldY + 8.20f,
+                MachineKind.SteamTurbine => m.WorldY + 5.25f,
+                _ => -9999.0f
+            };
+            if (ventY < -5000.0f) continue;
+
+            float dx = GlobalPosition.X - m.WorldX;
+            float dz = GlobalPosition.Z - m.WorldZ;
+            float dy = GlobalPosition.Y - ventY;
+            if (dx * dx + dz * dz <= 3.2f * 3.2f && dy >= -1.2f && dy <= 4.2f)
+            {
+                Velocity = new Vector3(Velocity.X, Mathf.Max(Velocity.Y, 16.5f), Velocity.Z);
+                _jumpsRemaining = MaxJumps;
+                _steamBoostCooldown = 0.45f;
+                IndustrialAudioManager.PlaySteamBoost();
+                return;
+            }
+        }
+    }
+
+    private void UpdateWallRun(float dt, bool onFloor, Vector3 wishDir, ref Vector3 vel, ref Vector3 horizVel)
+    {
+        if (onFloor || IsInWater || !HasSuitUpgrade("WallRun") || wishDir.LengthSquared() < 0.05f)
+        {
+            _isWallRunning = false;
+            return;
+        }
+
+        Vector3 right = Transform.Basis.X;
+        Vector3 origin = GlobalPosition + Vector3.Up * 0.95f;
+        var space = GetWorld3D().DirectSpaceState;
+
+        bool hitWall = false;
+        Vector3 wallNormal = Vector3.Zero;
+        int side = 0;
+        bool isMetalStructure = false;
+
+        for (int s = -1; s <= 1; s += 2)
+        {
+            var q = PhysicsRayQueryParameters3D.Create(origin, origin + right * (s * 0.98f));
+            q.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+            var hit = space.IntersectRay(q);
+            if (hit.Count > 0)
+            {
+                Vector3 n = hit["normal"].AsVector3();
+                if (Mathf.Abs(n.Y) < 0.35f)
+                {
+                    hitWall = true;
+                    wallNormal = n.Normalized();
+                    side = s;
+                    if (hit["collider"].Obj is Node cn && cn.HasMeta("structure_id")) isMetalStructure = true;
+                    break;
+                }
+            }
+        }
+
+        if (!hitWall)
+        {
+            _isWallRunning = false;
+            return;
+        }
+
+        _isWallRunning = true;
+        _wallRunNormal = wallNormal;
+        _wallRunSide = side;
+        _jumpsRemaining = MaxJumps;
+
+        Vector3 tangent = wallNormal.Cross(Vector3.Up).Normalized();
+        if (tangent.Dot(wishDir) < 0.0f) tangent = -tangent;
+        float runSpeed = Mathf.Max(horizVel.Length(), SprintSpeed * 1.15f);
+        horizVel = horizVel.Lerp(tangent * runSpeed, Mathf.Clamp(dt * 12.0f, 0.0f, 1.0f));
+
+        if (isMetalStructure && HasSuitUpgrade("MagBoots"))
+        {
+            vel.Y = Mathf.Lerp(vel.Y, 4.6f, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+        }
+        else
+        {
+            vel.Y = Mathf.Max(vel.Y, 0.25f);
+        }
+    }
+
+    private void TryStartGrappleOrLaserSurf()
+    {
+        if (HasSuitUpgrade("LaserSurf"))
+        {
+            FactoryVisualManager? visuals = GetNodeOrNull<FactoryVisualManager>("../FactoryVisualManager");
+            if (visuals != null && visuals.TryFindNearestActiveLaserBeam(GlobalPosition + Vector3.Up, 5.5f, out Vector3 a, out Vector3 b))
+            {
+                Vector3 look = -_camera.GlobalTransform.Basis.Z;
+                Vector3 ab = (b - a).Normalized();
+                bool towardB = ab.Dot(look) >= 0.0f;
+                _laserSurfDir = towardB ? ab : -ab;
+                _laserSurfTarget = towardB ? b : a;
+                _isLaserSurfing = true;
+                _isWallRunning = false;
+                _jumpsRemaining = MaxJumps;
+                IndustrialAudioManager.PlaySteamBoost();
+                return;
+            }
+        }
+
+        if (!HasSuitUpgrade("GrappleHook")) return;
+
+        Vector3 origin = _camera.GlobalPosition;
+        Vector3 dir = -_camera.GlobalTransform.Basis.Z;
+        Vector3 end = origin + dir * 38.0f;
+
+        if (_simRunner != null)
+        {
+            float bestDist = 38.0f;
+            Vector3? pylonSnap = null;
+            foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+            {
+                if (m.Kind != MachineKind.PowerPylon) continue;
+                Vector3 anchor = new(m.WorldX, m.WorldY + 6.8f, m.WorldZ);
+                Vector3 toP = anchor - origin;
+                float proj = toP.Dot(dir);
+                if (proj < 3.0f || proj > bestDist) continue;
+                float perpSq = (toP - dir * proj).LengthSquared();
+                if (perpSq <= 3.5f * 3.5f)
+                {
+                    bestDist = proj;
+                    pylonSnap = anchor;
+                }
+            }
+            if (pylonSnap.HasValue)
+            {
+                StartGrapple(pylonSnap.Value);
+                return;
+            }
+        }
+
+        var q = PhysicsRayQueryParameters3D.Create(origin, end);
+        q.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
+        if (hit.Count > 0)
+        {
+            StartGrapple(hit["position"].AsVector3());
+        }
+    }
+
+    private void StartGrapple(Vector3 anchor)
+    {
+        _isGrappling = true;
+        _isWallRunning = false;
+        _isSliding = false;
+        _grappleAnchor = anchor;
+        _jumpsRemaining = MaxJumps;
+        IndustrialAudioManager.PlayPlaceClank();
+        UpdateGrappleCableVisual();
+    }
+
+    private void StopGrapple(bool launch)
+    {
+        _isGrappling = false;
+        if (_grappleCableMesh != null) _grappleCableMesh.Visible = false;
+        if (launch)
+        {
+            Velocity = new Vector3(Velocity.X, Mathf.Max(Velocity.Y, JumpVelocity * 1.15f), Velocity.Z);
+            _footsteps.PlayDoubleJump();
+        }
+    }
+
+    private void ProcessGrapple(float dt)
+    {
+        if (_jumpQueued)
+        {
+            _jumpQueued = false;
+            StopGrapple(launch: true);
+            return;
+        }
+
+        Vector3 toAnchor = _grappleAnchor - (GlobalPosition + Vector3.Up * 1.0f);
+        float dist = toAnchor.Length();
+        if (dist <= 2.4f)
+        {
+            StopGrapple(launch: true);
+            return;
+        }
+
+        Velocity = Velocity.Lerp((toAnchor / dist) * 24.0f, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
+        MoveAndSlide();
+        UpdateGrappleCableVisual();
+    }
+
+    private void UpdateGrappleCableVisual()
+    {
+        if (_grappleCableMesh == null)
+        {
+            _grappleCableMesh = new MeshInstance3D
+            {
+                Name = "GrappleCable",
+                Mesh = new CylinderMesh { TopRadius = 0.045f, BottomRadius = 0.045f, Height = 1.0f, RadialSegments = 6 },
+                MaterialOverride = Craftory.Rendering.Structures.MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.84f, 0.56f, 0.24f), 1.4f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            GetParent().AddChild(_grappleCableMesh);
+        }
+
+        Vector3 from = GlobalPosition + Vector3.Up * 1.05f;
+        Vector3 diff = _grappleAnchor - from;
+        float len = diff.Length();
+        if (len < 0.1f)
+        {
+            _grappleCableMesh.Visible = false;
+            return;
+        }
+        Vector3 up = diff / len;
+        Vector3 refAxis = Mathf.Abs(up.Y) > 0.95f ? Vector3.Right : Vector3.Up;
+        Vector3 right = refAxis.Cross(up).Normalized();
+        Vector3 fwd = up.Cross(right).Normalized();
+        _grappleCableMesh.GlobalTransform = new Transform3D(new Basis(right, up * len, fwd), (from + _grappleAnchor) * 0.5f);
+        _grappleCableMesh.Visible = true;
+    }
+
+    private void ProcessLaserSurf(float dt)
+    {
+        if (_jumpQueued)
+        {
+            _jumpQueued = false;
+            _isLaserSurfing = false;
+            Velocity = _laserSurfDir * 18.0f + Vector3.Up * JumpVelocity;
+            _footsteps.PlayDoubleJump();
+            return;
+        }
+
+        Vector3 toTarget = _laserSurfTarget - (GlobalPosition + Vector3.Up);
+        if (toTarget.LengthSquared() <= 3.5f * 3.5f || toTarget.Dot(_laserSurfDir) <= 0.0f)
+        {
+            _isLaserSurfing = false;
+            Velocity = _laserSurfDir * 14.0f + Vector3.Up * 6.0f;
+            return;
+        }
+
+        Velocity = _laserSurfDir * 28.0f;
+        MoveAndSlide();
+    }
+
+    private void PerformRefractionBlink(Vector3 dir)
+    {
+        Vector3 step = dir * 6.5f;
+        var col = new KinematicCollision3D();
+        if (TestMove(GlobalTransform, step, col))
+        {
+            Vector3 safe = col.GetTravel();
+            if (safe.LengthSquared() > 0.5f) GlobalPosition += safe * 0.85f;
+        }
+        else
+        {
+            GlobalPosition += step;
+        }
+
+        if (_terrain != null)
+        {
+            float gy = _terrain.SampleHeightAtWorld(GlobalPosition.X, GlobalPosition.Z);
+            if (GlobalPosition.Y < gy + 0.05f) GlobalPosition = new Vector3(GlobalPosition.X, gy + 0.15f, GlobalPosition.Z);
+        }
+        IndustrialAudioManager.PlaySteamBoost();
+    }
+
+    private void CheckPortalGateTransfer()
+    {
+        if (_portalCooldown > 0.0f || _simRunner == null || !HasSuitUpgrade("PortalGun")) return;
+
+        FactoryMachine? entry = null;
+        FactoryMachine? exit = null;
+
+        foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+        {
+            if (m.Kind != MachineKind.PortalGate || !m.IsPowered) continue;
+            Vector3 gateCenter = new(m.WorldX, m.WorldY + 2.8f, m.WorldZ);
+            if (entry == null && GlobalPosition.DistanceSquaredTo(gateCenter) <= 2.2f * 2.2f)
+            {
+                entry = m;
+            }
+        }
+
+        if (entry == null) return;
+
+        foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+        {
+            if (m.Kind != MachineKind.PortalGate || !m.IsPowered || m.StructureId == entry.StructureId) continue;
+            exit = m;
+            break;
+        }
+
+        if (exit == null) return;
+
+        float entryYaw = entry.YawSteps * Mathf.Pi * 0.5f;
+        float exitYaw = exit.YawSteps * Mathf.Pi * 0.5f;
+        Basis entryBasis = Basis.FromEuler(new Vector3(0.0f, entryYaw, 0.0f));
+        Basis exitBasis = Basis.FromEuler(new Vector3(0.0f, exitYaw, 0.0f));
+
+        Vector3 localVel = entryBasis.Inverse() * Velocity;
+        Vector3 exitVel = exitBasis * localVel;
+        Vector3 exitFwd = -exitBasis.Z;
+        if (exitVel.Length() < 8.0f) exitVel = exitFwd * 10.0f;
+
+        Vector3 exitPos = new Vector3(exit.WorldX, exit.WorldY + 0.6f, exit.WorldZ) + exitFwd * 2.6f;
+        if (_terrain != null)
+        {
+            float gy = _terrain.SampleHeightAtWorld(exitPos.X, exitPos.Z);
+            if (exitPos.Y < gy + 0.25f) exitPos.Y = gy + 0.35f;
+        }
+
+        GlobalPosition = exitPos;
+        Velocity = exitVel;
+        _portalCooldown = 0.40f;
+        _jumpsRemaining = MaxJumps;
+        IndustrialAudioManager.PlaySteamBoost();
+    }
+
     private void ProcessNoclip(float dt)
     {
         Vector3 forward = -_camera.GlobalTransform.Basis.Z;
@@ -927,6 +1326,9 @@ public partial class PlayerController : CharacterBody3D
             _visualBody.Rotation = _visualBody.Rotation.Lerp(Vector3.Zero, Mathf.Clamp(dt * 16.0f, 0f, 1f));
         }
 
+        float targetWallTilt = _isWallRunning ? (-_wallRunSide * Mathf.DegToRad(12.0f)) : 0.0f;
+        _wallRunTilt = Mathf.Lerp(_wallRunTilt, targetWallTilt, Mathf.Clamp(dt * 12.0f, 0.0f, 1.0f));
+
         if (_shakeTimer > 0.0f)
         {
             _shakeTimer = Mathf.Max(0.0f, _shakeTimer - dt);
@@ -934,13 +1336,13 @@ public partial class PlayerController : CharacterBody3D
             float amp = _shakeMagnitude * t;
             _camera.HOffset = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * amp;
             _camera.VOffset = (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * amp;
-            _camera.Rotation = new Vector3(0.0f, 0.0f, (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * amp * 0.35f);
+            _camera.Rotation = new Vector3(0.0f, 0.0f, _wallRunTilt + (float)(Random.Shared.NextDouble() * 2.0 - 1.0) * amp * 0.35f);
         }
         else
         {
             _camera.HOffset = 0.0f;
             _camera.VOffset = 0.0f;
-            _camera.Rotation = Vector3.Zero;
+            _camera.Rotation = new Vector3(0.0f, 0.0f, _wallRunTilt);
         }
     }
 
