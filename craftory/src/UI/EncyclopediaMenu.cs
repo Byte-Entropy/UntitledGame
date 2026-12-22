@@ -19,10 +19,12 @@ public partial class EncyclopediaMenu : CanvasLayer
     private readonly Dictionary<string, ImageTexture?> _svgCache = new();
     private bool _isOpen;
     private int _activeTab;
+    private ItemId? _selectedMaterial;
 
     private static readonly (string tab, string title)[] Chapters =
     {
         ("MILESTONES", "ERA MILESTONE HUB & PROGRESSION"),
+        ("MATERIALS", "MATERIALS, MACHINES & REACTION SCHEMATICS"),
         ("ERA 0 · STEAM", "ERA 0 — STEAM & MANUAL FOUNDATION (PLAINS)"),
         ("ERA 1 · ELECTRICAL", "ERA 1 — PRIMITIVE ELECTRICAL (ALPINE MOUNTAINS)"),
         ("ERA 2 · CHLOR-ALKALI", "ERA 2 — CHLOR-ALKALI & KROLL REFINING (SALT FLATS)"),
@@ -124,18 +126,15 @@ public partial class EncyclopediaMenu : CanvasLayer
         {
             BuildMilestonesView();
         }
-        else if (index >= 1 && index <= 5)
+        else if (index == 1)
         {
-            int era = index - 1;
-            AddSvgTexture("legend", SvgFlowchartBuilder.BuildLegendSvgTexture);
-            foreach (RecipeDef r in RecipeCatalog.All)
-            {
-                if (r.Era != era) continue;
-                RecipeDef captured = r;
-                AddSvgTexture($"recipe_{r.Id}", () => SvgFlowchartBuilder.BuildRecipeSvgTexture(captured));
-            }
+            BuildMaterialsBrowserView(filterEra: null);
         }
-        else if (index == 6)
+        else if (index >= 2 && index <= 6)
+        {
+            BuildMaterialsBrowserView(filterEra: index - 2);
+        }
+        else if (index == 7)
         {
             AddSvgTexture("legend", SvgFlowchartBuilder.BuildLegendSvgTexture);
             AddSvgTexture("power_chain", SvgFlowchartBuilder.BuildPowerChainSvgTexture);
@@ -147,7 +146,7 @@ public partial class EncyclopediaMenu : CanvasLayer
                 "• STEAM TURBINE: +40 MW from chimney Steam. POWER PYLON: 35m machine / 45m pylon auto-grid.");
             AddInfoCard(
                 "OPTICAL LASER RELAYS & PORTAL GATES (ERA 3–4)",
-                "• OPTICAL LASER RELAY: Transmits high MW across 250m+ ravines and ridges.\n" +
+                "• OPTICAL LASER RELAY: Transmits high MW across 250m+ ravines and ridges (requires clear LOS).\n" +
                 "• SPATIAL PORTAL GATE: Draws 50 MW; paired gates teleport belt items instantaneously.");
         }
         else
@@ -181,11 +180,227 @@ public partial class EncyclopediaMenu : CanvasLayer
             AddInfoCard(
                 "SUIT & TRAVERSAL UPGRADES (ERA 0 → 4)",
                 "• ERA 0: Double Jump, Slide/Roll, Steam Vent Boosters.\n" +
-                "• ERA 1: Wall-Running (Mo-Lube + Brass) & Copper-Wire Grapple Hook.\n" +
-                "• ERA 2: Titanium Mag-Boots (vertical metal wall-run + zero-friction belt surfing).\n" +
-                "• ERA 3: Optical Prism Suit (zip-line along active power lasers + Refraction Blink).\n" +
-                "• ERA 4: Personal Rift Gun (momentum-preserving paired portals).");
+                "• ERA 1: Wall-Running (Mo-Lube + Brass) & Copper-Wire Grapple Hook (RMB).\n" +
+                "• ERA 2: Titanium Mag-Boots (vertical metal wall-run + frictionless belt surfing).\n" +
+                "• ERA 3: Optical Prism Suit (RMB zip-line on active laser beams + Double-Shift Blink).\n" +
+                "• ERA 4: Personal Rift Gun (momentum-preserving paired Portal Gates).");
         }
+    }
+
+    private void BuildMaterialsBrowserView(int? filterEra)
+    {
+        AddSvgTexture("legend", SvgFlowchartBuilder.BuildLegendSvgTexture);
+
+        var itemsByEra = new Dictionary<int, List<ItemId>>();
+        for (int e = 0; e <= 4; e++) itemsByEra[e] = new List<ItemId>();
+
+        void AddItemToEra(int era, ItemId id)
+        {
+            if (id == ItemId.None) return;
+            for (int e = 0; e <= 4; e++)
+            {
+                if (itemsByEra[e].Contains(id)) return;
+            }
+            itemsByEra[Mathf.Clamp(era, 0, 4)].Add(id);
+        }
+
+        for (int i = 0; i < RecipeCatalog.All.Count; i++)
+        {
+            RecipeDef r = RecipeCatalog.All[i];
+            for (int k = 0; k < r.Outputs.Length; k++) AddItemToEra(r.Era, r.Outputs[k].Item);
+            for (int k = 0; k < r.Inputs.Length; k++) AddItemToEra(r.Era, r.Inputs[k].Item);
+        }
+
+        if (_selectedMaterial.HasValue)
+        {
+            bool validInFilter = !filterEra.HasValue || itemsByEra[filterEra.Value].Contains(_selectedMaterial.Value);
+            if (!validInFilter) _selectedMaterial = null;
+        }
+        if (!_selectedMaterial.HasValue)
+        {
+            int seedEra = filterEra ?? 0;
+            if (itemsByEra[seedEra].Count > 0) _selectedMaterial = itemsByEra[seedEra][0];
+        }
+
+        if (_selectedMaterial.HasValue)
+        {
+            BuildMaterialDetailCard(_selectedMaterial.Value);
+        }
+
+        int startEra = filterEra ?? 0;
+        int endEra = filterEra ?? 4;
+        for (int e = startEra; e <= endEra; e++)
+        {
+            List<ItemId> list = itemsByEra[e];
+            if (list.Count == 0) continue;
+
+            _contentList.AddChild(IndustrialTheme.CreateHeaderLabel($"ERA {e} MATERIALS & PRODUCTS — CLICK TO INSPECT SCHEMATIC", 12, IndustrialTheme.Brass));
+
+            var grid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            grid.AddThemeConstantOverride("h_separation", 6);
+            grid.AddThemeConstantOverride("v_separation", 6);
+            _contentList.AddChild(grid);
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                ItemId item = list[i];
+                bool selected = _selectedMaterial == item;
+                var btn = new Button
+                {
+                    Text = ItemCatalog.GetDisplayName(item).ToUpperInvariant(),
+                    Icon = GetItemThumb(item),
+                    ExpandIcon = false,
+                    Alignment = HorizontalAlignment.Left,
+                    CustomMinimumSize = new Vector2(0, 38),
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+                };
+                IndustrialTheme.StyleIndustrialButton(btn, selected ? IndustrialTheme.Brass : IndustrialTheme.AgedBrass);
+                btn.AddThemeColorOverride("font_color", selected ? IndustrialTheme.Brass : IndustrialTheme.SteelText);
+                btn.Pressed += () =>
+                {
+                    _selectedMaterial = item;
+                    Craftory.Audio.IndustrialAudioManager.PlayUiClick();
+                    SelectChapter(_activeTab);
+                };
+                grid.AddChild(btn);
+            }
+        }
+    }
+
+    private void BuildMaterialDetailCard(ItemId item)
+    {
+        var well = new CutCornerPanel
+        {
+            Chamfer = 7.0f,
+            FillColor = IndustrialTheme.RecessedWell,
+            BorderColor = IndustrialTheme.Brass,
+            IsRecessed = true,
+            ShowRivets = false,
+            ShowBrushedLines = false,
+            PaddingH = 12,
+            PaddingV = 10,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        var vb = new VBoxContainer();
+        vb.AddThemeConstantOverride("separation", 8);
+        well.AddContent(vb);
+
+        var hdr = new HBoxContainer();
+        hdr.AddThemeConstantOverride("separation", 10);
+        hdr.AddChild(new TextureRect
+        {
+            Texture = GetItemThumb(item, 48),
+            CustomMinimumSize = new Vector2(48, 48),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+        });
+
+        var titleCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        titleCol.AddChild(IndustrialTheme.CreateHeaderLabel(ItemCatalog.GetDisplayName(item).ToUpperInvariant(), 16, IndustrialTheme.Brass));
+        string kindTag = ItemCatalog.IsFluid(item) ? "FLUID · TRANSPORT VIA PIPE" : "SOLID · TRANSPORT VIA CONVEYOR BELT";
+        string oreSrc = GetRawSourceHint(item);
+        titleCol.AddChild(IndustrialTheme.CreateMonoLabel(string.IsNullOrEmpty(oreSrc) ? kindTag : $"{kindTag}  |  {oreSrc}", 11, IndustrialTheme.MutedText));
+        hdr.AddChild(titleCol);
+        vb.AddChild(hdr);
+        vb.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
+
+        var madeIn = new List<RecipeDef>();
+        var usedIn = new List<RecipeDef>();
+        for (int i = 0; i < RecipeCatalog.All.Count; i++)
+        {
+            RecipeDef r = RecipeCatalog.All[i];
+            for (int k = 0; k < r.Outputs.Length; k++)
+            {
+                if (r.Outputs[k].Item == item) { madeIn.Add(r); break; }
+            }
+            for (int k = 0; k < r.Inputs.Length; k++)
+            {
+                if (r.Inputs[k].Item == item) { usedIn.Add(r); break; }
+            }
+        }
+
+        if (madeIn.Count > 0)
+        {
+            vb.AddChild(IndustrialTheme.CreateHeaderLabel("PRODUCED BY (INPUTS → MACHINE → OUTPUTS)", 11, IndustrialTheme.SignalOk));
+            for (int i = 0; i < madeIn.Count; i++)
+            {
+                RecipeDef rec = madeIn[i];
+                string key = $"recipe_{rec.Id}";
+                if (!_svgCache.TryGetValue(key, out ImageTexture? tex))
+                {
+                    tex = SvgFlowchartBuilder.BuildRecipeSvgTexture(rec);
+                    _svgCache[key] = tex;
+                }
+                if (tex != null)
+                {
+                    vb.AddChild(new TextureRect
+                    {
+                        Texture = tex,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
+                        SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+                    });
+                }
+            }
+        }
+        else
+        {
+            vb.AddChild(IndustrialTheme.CreateMonoLabel("RAW NATURAL RESOURCE — EXTRACT WITH CHISEL OR MINER / WATER PUMP", 11, IndustrialTheme.SignalFluid));
+        }
+
+        if (usedIn.Count > 0)
+        {
+            vb.AddChild(IndustrialTheme.CreateHeaderLabel("USED AS INPUT IN:", 11, IndustrialTheme.SignalSolid));
+            var useRow = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            useRow.AddThemeConstantOverride("h_separation", 6);
+            useRow.AddThemeConstantOverride("v_separation", 6);
+            for (int i = 0; i < usedIn.Count; i++)
+            {
+                RecipeDef u = usedIn[i];
+                ItemId targetOut = u.Outputs.Length > 0 ? u.Outputs[0].Item : ItemId.None;
+                var uBtn = new Button
+                {
+                    Text = $"ERA {u.Era}: {u.Title.ToUpperInvariant()} ({MachineInspectorMenu.FormatMachineTitle(u.Machine)})",
+                    CustomMinimumSize = new Vector2(0, 26)
+                };
+                IndustrialTheme.StyleIndustrialButton(uBtn, IndustrialTheme.AgedBrass);
+                uBtn.Pressed += () =>
+                {
+                    if (targetOut != ItemId.None)
+                    {
+                        _selectedMaterial = targetOut;
+                        _activeTab = 1;
+                        Craftory.Audio.IndustrialAudioManager.PlayUiClick();
+                        SelectChapter(1);
+                    }
+                };
+                useRow.AddChild(uBtn);
+            }
+            vb.AddChild(useRow);
+        }
+
+        _contentList.AddChild(well);
+    }
+
+    private ImageTexture? GetItemThumb(ItemId item, int size = 28)
+    {
+        string key = $"thumb_{item}_{size}";
+        if (!_svgCache.TryGetValue(key, out ImageTexture? tex))
+        {
+            tex = SvgFlowchartBuilder.BuildItemThumbnailSvgTexture(item, size);
+            _svgCache[key] = tex;
+        }
+        return tex;
+    }
+
+    private static string GetRawSourceHint(ItemId item)
+    {
+        for (int i = 0; i < MineralSchematics.Length; i++)
+        {
+            if (MineralSchematics[i].ore == item) return $"RAW DEPOSIT · {MineralSchematics[i].biome.ToUpperInvariant()}";
+        }
+        if (item == ItemId.FreshWater) return "SHORELINE WATER PUMP (PLAINS / MOUNTAINS)";
+        if (item == ItemId.Brine) return "SHORELINE WATER PUMP (SALT FLATS)";
+        return "";
     }
 
     private void BuildMilestonesView()

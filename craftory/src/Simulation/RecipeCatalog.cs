@@ -81,6 +81,12 @@ public static class RecipeCatalog
             40, 0.0f),
 
         new RecipeDef(
+            "bloom_silicon_wafer", "Crude Silicon Wafer", 0, MachineKind.ManualBloomery,
+            new[] { new RecipeIngredient(ItemId.Silicon, 2), new RecipeIngredient(ItemId.Coal, 1) },
+            new[] { new RecipeIngredient(ItemId.SiliconWafer, 1), new RecipeIngredient(ItemId.Slag, 1) },
+            44, 0.0f),
+
+        new RecipeDef(
             "turbine_power", "Steam Turbine Generation", 1, MachineKind.SteamTurbine,
             new[] { new RecipeIngredient(ItemId.Steam, 1) },
             System.Array.Empty<RecipeIngredient>(),

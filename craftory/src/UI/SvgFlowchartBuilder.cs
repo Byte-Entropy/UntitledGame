@@ -132,6 +132,41 @@ public static class SvgFlowchartBuilder
         return RenderSvg(sb.ToString());
     }
 
+    public static ImageTexture? BuildItemThumbnailSvgTexture(ItemId item, int size = 48)
+    {
+        string hex = ItemHex(item);
+        ItemMeshKind kind = ItemCatalog.GetMeshKind(item);
+        string shape = kind switch
+        {
+            ItemMeshKind.RawOreChunk =>
+                $"<polygon points='24,7 38,14 41,28 31,41 14,39 8,24 14,12' fill='{hex}' stroke='#d4d8d4' stroke-width='1.5'/>" +
+                "<polyline points='24,7 22,23 38,14' fill='none' stroke='#121618' stroke-width='1.2'/>" +
+                "<polyline points='22,23 14,39' fill='none' stroke='#121618' stroke-width='1.2'/>",
+            ItemMeshKind.Ingot =>
+                $"<polygon points='9,28 16,15 39,15 34,28' fill='{hex}' stroke='#d4d8d4' stroke-width='1.5'/>" +
+                $"<polygon points='9,28 34,28 34,35 9,35' fill='#1e2326' stroke='{hex}' stroke-width='1.4'/>",
+            ItemMeshKind.Powder =>
+                $"<polygon points='7,36 24,13 41,36' fill='{hex}' stroke='#d4d8d4' stroke-width='1.5'/>" +
+                "<line x1='15' y1='31' x2='33' y2='31' stroke='#121618' stroke-width='1.2'/>",
+            ItemMeshKind.PlatePcb =>
+                $"<rect x='9' y='12' width='30' height='24' fill='{hex}' stroke='#c89b3c' stroke-width='1.6'/>" +
+                "<line x1='14' y1='19' x2='28' y2='19' stroke='#c89b3c' stroke-width='1.4'/>" +
+                "<line x1='18' y1='27' x2='34' y2='27' stroke='#d4d8d4' stroke-width='1.4'/>" +
+                "<circle cx='33' cy='18' r='2.5' fill='#c89b3c'/>",
+            _ =>
+                $"<rect x='15' y='11' width='18' height='26' fill='{hex}' stroke='#d4d8d4' stroke-width='1.5'/>" +
+                "<rect x='13' y='9' width='22' height='4' fill='#c89b3c'/>" +
+                "<rect x='13' y='35' width='22' height='4' fill='#c89b3c'/>"
+        };
+
+        string svg =
+            $"<svg xmlns='http://www.w3.org/2000/svg' width='{size}' height='{size}' viewBox='0 0 48 48'>" +
+            "<polygon points='6,1 42,1 47,6 47,42 42,47 6,47 1,42 1,6' fill='#121618' stroke='#8c6820' stroke-width='1.5'/>" +
+            shape +
+            "</svg>";
+        return RenderSvg(svg);
+    }
+
     public static ImageTexture? BuildMineralCardSvgTexture(ItemId ore, string symbol, string biomeTag)
     {
         const int w = 274;
