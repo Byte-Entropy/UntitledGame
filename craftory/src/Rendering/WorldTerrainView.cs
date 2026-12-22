@@ -140,21 +140,33 @@ public partial class WorldTerrainView : Node3D
     public void CullGrassUnderBox(Vector3 worldCenter, float halfExtent)
     {
         _grassMasks.Add((worldCenter.X, worldCenter.Z, halfExtent));
+        float propHalf = halfExtent + 2.2f;
         float chunkSpan = _chunkSize * _tileSize;
-        int minCx = Mathf.FloorToInt((worldCenter.X - halfExtent) / chunkSpan);
-        int maxCx = Mathf.FloorToInt((worldCenter.X + halfExtent) / chunkSpan);
-        int minCz = Mathf.FloorToInt((worldCenter.Z - halfExtent) / chunkSpan);
-        int maxCz = Mathf.FloorToInt((worldCenter.Z + halfExtent) / chunkSpan);
+        int minCx = Mathf.FloorToInt((worldCenter.X - propHalf) / chunkSpan);
+        int maxCx = Mathf.FloorToInt((worldCenter.X + propHalf) / chunkSpan);
+        int minCz = Mathf.FloorToInt((worldCenter.Z - propHalf) / chunkSpan);
+        int maxCz = Mathf.FloorToInt((worldCenter.Z + propHalf) / chunkSpan);
 
         for (int cz = minCz; cz <= maxCz; cz++)
         {
             for (int cx = minCx; cx <= maxCx; cx++)
             {
-                if (_activeChunks.TryGetValue((cx, cz), out Node3D? chunkNode) &&
-                    chunkNode.GetNodeOrNull<MultiMeshInstance3D>("Grass") is MultiMeshInstance3D grassInst &&
+                if (!_activeChunks.TryGetValue((cx, cz), out Node3D? chunkNode)) continue;
+
+                if (chunkNode.GetNodeOrNull<MultiMeshInstance3D>("Grass") is MultiMeshInstance3D grassInst &&
                     grassInst.Multimesh != null)
                 {
                     ApplyMaskToMultiMesh(grassInst.Multimesh, worldCenter.X, worldCenter.Z, halfExtent);
+                }
+                if (chunkNode.GetNodeOrNull<MultiMeshInstance3D>("PlainsTrees") is MultiMeshInstance3D treeInst &&
+                    treeInst.Multimesh != null)
+                {
+                    ApplyMaskToMultiMesh(treeInst.Multimesh, worldCenter.X, worldCenter.Z, propHalf);
+                }
+                if (chunkNode.GetNodeOrNull<MultiMeshInstance3D>("Boulders") is MultiMeshInstance3D rockInst &&
+                    rockInst.Multimesh != null)
+                {
+                    ApplyMaskToMultiMesh(rockInst.Multimesh, worldCenter.X, worldCenter.Z, propHalf);
                 }
             }
         }
@@ -521,6 +533,18 @@ public partial class WorldTerrainView : Node3D
                 if (dx * dx + dz * dz < 11.0f * 11.0f) { nearDeposit = true; break; }
             }
             if (nearDeposit) continue;
+
+            bool masked = false;
+            for (int m = 0; m < _grassMasks.Count; m++)
+            {
+                float mh = _grassMasks[m].half + 2.2f;
+                if (Mathf.Abs(wx - _grassMasks[m].x) <= mh && Mathf.Abs(wz - _grassMasks[m].z) <= mh)
+                {
+                    masked = true;
+                    break;
+                }
+            }
+            if (masked) continue;
 
             TerrainBiome biome = Generator.SampleBiome(wx, wz).Biome;
             float yaw = (float)rng.NextDouble() * Mathf.Tau;

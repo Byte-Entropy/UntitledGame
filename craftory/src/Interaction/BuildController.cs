@@ -912,6 +912,14 @@ public partial class BuildController : Node3D
         {
             _terrain?.CullGrassUnderBox(root.Position, _terrain.TileSize * 0.56f);
         }
+        else if (PlacedStructure.IsMachine(data.Type) || PlacedStructure.IsRoutingBlock(data.Type))
+        {
+            Shape3D colShape = StructureMeshFactory.CreateColliderShape(data.Type, out _);
+            float half = colShape is BoxShape3D box
+                ? Mathf.Max(box.Size.X, box.Size.Z) * 0.55f
+                : 2.0f;
+            _terrain?.CullGrassUnderBox(root.Position, half);
+        }
         poleStructureId = data.Id;
         return RegisterPortsFromPrefab(data.Id, root);
     }
@@ -967,6 +975,14 @@ public partial class BuildController : Node3D
         if (data.Type == StructureType.Floor)
         {
             _terrain?.CullGrassUnderBox(root.Position, _terrain.TileSize * 0.56f);
+        }
+        else if (PlacedStructure.IsMachine(data.Type) || PlacedStructure.IsRoutingBlock(data.Type))
+        {
+            Shape3D colShape = StructureMeshFactory.CreateColliderShape(data.Type, out _);
+            float half = colShape is BoxShape3D box
+                ? Mathf.Max(box.Size.X, box.Size.Z) * 0.55f
+                : 2.0f;
+            _terrain?.CullGrassUnderBox(root.Position, half);
         }
     }
 
@@ -1545,6 +1561,14 @@ public partial class BuildController : Node3D
         if (data.Type == StructureType.Floor)
         {
             _terrain?.CullGrassUnderBox(root.Position, _terrain.TileSize * 0.56f);
+        }
+        else if (PlacedStructure.IsMachine(data.Type) || PlacedStructure.IsRoutingBlock(data.Type))
+        {
+            Shape3D colShape = StructureMeshFactory.CreateColliderShape(data.Type, out _);
+            float half = colShape is BoxShape3D box
+                ? Mathf.Max(box.Size.X, box.Size.Z) * 0.55f
+                : 2.0f;
+            _terrain?.CullGrassUnderBox(root.Position, half);
         }
 
         RegisterPortsFromPrefab(data.Id, root);
