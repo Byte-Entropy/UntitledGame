@@ -16,6 +16,11 @@ public sealed class PowerNetwork
     private readonly HashSet<int> _poweredMachineIds = new();
     private readonly List<(int fromId, int toId)> _activeLaserLinks = new();
     private readonly HashSet<long> _obstructedLaserPairs = new();
+    private readonly List<FactoryMachine> _pylonsScratch = new(32);
+    private readonly List<FactoryMachine> _generatorsScratch = new(16);
+    private readonly List<FactoryMachine> _consumersScratch = new(64);
+    private readonly HashSet<int> _energizedScratch = new();
+    private readonly Queue<FactoryMachine> _bfsScratch = new(32);
 
     public IReadOnlyList<(int fromId, int toId)> ActiveLaserLinks => _activeLaserLinks;
 
@@ -41,63 +46,55 @@ public sealed class PowerNetwork
     {
         _poweredMachineIds.Clear();
         _activeLaserLinks.Clear();
-
-        var pylons = new List<FactoryMachine>();
-        var lasers = new List<FactoryMachine>();
-        var generators = new List<FactoryMachine>();
-        var consumers = new List<FactoryMachine>();
+        _pylonsScratch.Clear();
+        _generatorsScratch.Clear();
+        _consumersScratch.Clear();
+        _energizedScratch.Clear();
+        _bfsScratch.Clear();
 
         foreach (FactoryMachine m in world.Machines.Values)
         {
-            if (m.Kind == MachineKind.PowerPylon)
+            if (m.Kind == MachineKind.PowerPylon || m.Kind == MachineKind.LaserRelay)
             {
-                pylons.Add(m);
-            }
-            else if (m.Kind == MachineKind.LaserRelay)
-            {
-                lasers.Add(m);
-                pylons.Add(m);
+                _pylonsScratch.Add(m);
             }
             else if (m.PowerGenerationMw > 0.0f)
             {
-                generators.Add(m);
+                _generatorsScratch.Add(m);
             }
             else if (m.PowerDrawMw > 0.0f || m.Kind == MachineKind.WaterPump)
             {
-                consumers.Add(m);
+                _consumersScratch.Add(m);
             }
         }
 
-        var energizedNodes = new HashSet<int>();
-        var queue = new Queue<FactoryMachine>();
-
         float genMw = 0.0f;
-        for (int i = 0; i < generators.Count; i++)
+        for (int i = 0; i < _generatorsScratch.Count; i++)
         {
-            FactoryMachine g = generators[i];
+            FactoryMachine g = _generatorsScratch[i];
             if (g.State != MachineState.Working) continue;
             genMw += g.PowerGenerationMw;
             _poweredMachineIds.Add(g.StructureId);
 
-            for (int p = 0; p < pylons.Count; p++)
+            for (int p = 0; p < _pylonsScratch.Count; p++)
             {
-                if (DistSq(g, pylons[p]) <= PylonMachineRadius * PylonMachineRadius &&
-                    energizedNodes.Add(pylons[p].StructureId))
+                if (DistSq(g, _pylonsScratch[p]) <= PylonMachineRadius * PylonMachineRadius &&
+                    _energizedScratch.Add(_pylonsScratch[p].StructureId))
                 {
-                    queue.Enqueue(pylons[p]);
+                    _bfsScratch.Enqueue(_pylonsScratch[p]);
                 }
             }
         }
 
-        while (queue.Count > 0)
+        while (_bfsScratch.Count > 0)
         {
-            FactoryMachine cur = queue.Dequeue();
+            FactoryMachine cur = _bfsScratch.Dequeue();
             _poweredMachineIds.Add(cur.StructureId);
 
-            for (int p = 0; p < pylons.Count; p++)
+            for (int p = 0; p < _pylonsScratch.Count; p++)
             {
-                FactoryMachine other = pylons[p];
-                if (energizedNodes.Contains(other.StructureId)) continue;
+                FactoryMachine other = _pylonsScratch[p];
+                if (_energizedScratch.Contains(other.StructureId)) continue;
 
                 bool isLaserPair = cur.Kind == MachineKind.LaserRelay && other.Kind == MachineKind.LaserRelay;
                 if (isLaserPair && IsLaserLinkObstructed(cur.StructureId, other.StructureId)) continue;
@@ -106,8 +103,8 @@ public sealed class PowerNetwork
 
                 if (DistSq(cur, other) <= maxDist * maxDist)
                 {
-                    energizedNodes.Add(other.StructureId);
-                    queue.Enqueue(other);
+                    _energizedScratch.Add(other.StructureId);
+                    _bfsScratch.Enqueue(other);
                     if (isLaserPair)
                     {
                         _activeLaserLinks.Add((cur.StructureId, other.StructureId));
@@ -117,24 +114,24 @@ public sealed class PowerNetwork
         }
 
         float demandMw = 0.0f;
-        for (int c = 0; c < consumers.Count; c++)
+        for (int c = 0; c < _consumersScratch.Count; c++)
         {
-            FactoryMachine m = consumers[c];
+            FactoryMachine m = _consumersScratch[c];
             bool nearGrid = false;
 
-            for (int g = 0; g < generators.Count && !nearGrid; g++)
+            for (int g = 0; g < _generatorsScratch.Count && !nearGrid; g++)
             {
-                if (generators[g].State == MachineState.Working &&
-                    DistSq(m, generators[g]) <= PylonMachineRadius * PylonMachineRadius)
+                if (_generatorsScratch[g].State == MachineState.Working &&
+                    DistSq(m, _generatorsScratch[g]) <= PylonMachineRadius * PylonMachineRadius)
                 {
                     nearGrid = true;
                 }
             }
 
-            for (int p = 0; p < pylons.Count && !nearGrid; p++)
+            for (int p = 0; p < _pylonsScratch.Count && !nearGrid; p++)
             {
-                if (energizedNodes.Contains(pylons[p].StructureId) &&
-                    DistSq(m, pylons[p]) <= PylonMachineRadius * PylonMachineRadius)
+                if (_energizedScratch.Contains(_pylonsScratch[p].StructureId) &&
+                    DistSq(m, _pylonsScratch[p]) <= PylonMachineRadius * PylonMachineRadius)
                 {
                     nearGrid = true;
                 }

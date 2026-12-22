@@ -255,9 +255,11 @@ public sealed class SimulationWorld
             if (!hasProduct && !hasSlag) continue;
 
             int outIdx = 0;
-            foreach (ConnectionPort port in Ports.AllPorts.Values)
+            IReadOnlyList<ConnectionPort> ownerPorts = Ports.GetPortsForOwner(m.StructureId);
+            for (int p = 0; p < ownerPorts.Count; p++)
             {
-                if (port.OwnerStructureId != m.StructureId || port.Type != PortType.BeltOut) continue;
+                ConnectionPort port = ownerPorts[p];
+                if (port.Type != PortType.BeltOut) continue;
                 int curIdx = outIdx++;
                 if (port.ConnectedSplineId > 0 && _splineBelts.TryGetValue(port.ConnectedSplineId, out SplineBelt? belt) && belt.CanAcceptAtEntry())
                 {

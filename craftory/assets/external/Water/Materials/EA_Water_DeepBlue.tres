@@ -1,8 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3 uid="uid://bqq4hvul23v1e"]
 
-[ext_resource type="Shader" uid="uid://cekuxppkvycey" path="res://Shaders/EA_CoolWater.gdshader" id="1_shader"]
-[ext_resource type="Texture2D" uid="uid://sarajcytxpgx" path="res://Textures/EA_Water_Normal.tres" id="2_nmap"]
-[ext_resource type="Texture2D" uid="uid://byd17awl1gpfy" path="res://Textures/EA_Foam_Voronoi.tres" id="3_foam"]
+[ext_resource type="Shader" uid="uid://cekuxppkvycey" path="res://assets/external/Water/Shaders/EA_CoolWater.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://sarajcytxpgx" path="res://assets/external/Water/Textures/EA_Water_Normal.tres" id="2_nmap"]
+[ext_resource type="Texture2D" uid="uid://byd17awl1gpfy" path="res://assets/external/Water/Textures/EA_Foam_Voronoi.tres" id="3_foam"]
 
 [resource]
 render_priority = 0

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Craftory.Rendering;
 using Craftory.Simulation;
 using Godot;
@@ -54,6 +55,10 @@ public partial class SaveManager : Node
         LoadGame();
     }
 
+    private static readonly JsonSerializerOptions CachedJsonOptions = new() { WriteIndented = false };
+    private readonly object _saveWriteLock = new();
+    private bool _asyncSaveInFlight;
+
     public override void _Process(double delta)
     {
         if (!AutosaveEnabled || GetTree().Paused) return;
@@ -61,15 +66,15 @@ public partial class SaveManager : Node
         if (_autosaveTimer >= AutosaveIntervalSeconds)
         {
             _autosaveTimer = 0.0f;
-            SaveGame("Autosaved");
+            SaveGameAsync("Autosaved");
         }
     }
 
     public static bool HasSaveFile() => File.Exists(ProjectSettings.GlobalizePath(SaveFilePath));
 
-    public bool SaveGame(string toast = "Game Saved")
+    private CraftorySaveData? CaptureSnapshot()
     {
-        if (_terrain == null || _player == null || _builder == null || _simRunner == null) return false;
+        if (_terrain == null || _player == null || _builder == null || _simRunner == null) return null;
 
         var data = new CraftorySaveData
         {
@@ -92,12 +97,61 @@ public partial class SaveManager : Node
 
         Craftory.UI.WorldMapMenu? mapMenu = GetNodeOrNull<Craftory.UI.WorldMapMenu>("../WorldMapMenu");
         if (mapMenu != null) data.DiscoveredChunks = mapMenu.ExportDiscoveredChunks();
+        return data;
+    }
+
+    private void WriteSaveAtomic(string fullPath, CraftorySaveData data)
+    {
+        string tmpPath = fullPath + ".tmp";
+        lock (_saveWriteLock)
+        {
+            using (var fs = new FileStream(tmpPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.None, 32768))
+            {
+                JsonSerializer.Serialize(fs, data, CachedJsonOptions);
+            }
+            File.Move(tmpPath, fullPath, overwrite: true);
+        }
+    }
+
+    public void SaveGameAsync(string toast = "Autosaved")
+    {
+        if (_asyncSaveInFlight) return;
+        CraftorySaveData? data = CaptureSnapshot();
+        if (data == null) return;
+
+        string fullPath = ProjectSettings.GlobalizePath(SaveFilePath);
+        _asyncSaveInFlight = true;
+        Task.Run(() =>
+        {
+            try
+            {
+                WriteSaveAtomic(fullPath, data);
+                CallDeferred(MethodName.NotifySaveComplete, toast);
+            }
+            catch (Exception ex)
+            {
+                CallDeferred(MethodName.NotifySaveError, ex.Message);
+            }
+            finally
+            {
+                _asyncSaveInFlight = false;
+            }
+        });
+    }
+
+    private void NotifySaveComplete(string toast) => SaveStatusChanged?.Invoke(toast);
+
+    private void NotifySaveError(string error) => GD.PushError($"Craftory Save failed: {error}");
+
+    public bool SaveGame(string toast = "Game Saved")
+    {
+        CraftorySaveData? data = CaptureSnapshot();
+        if (data == null) return false;
 
         try
         {
             string fullPath = ProjectSettings.GlobalizePath(SaveFilePath);
-            string json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(fullPath, json);
+            WriteSaveAtomic(fullPath, data);
             SaveStatusChanged?.Invoke(toast);
             return true;
         }

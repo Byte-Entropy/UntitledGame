@@ -59,10 +59,20 @@ public sealed class ConnectionPort
 
 public sealed class PortRegistry
 {
+    private static readonly IReadOnlyList<ConnectionPort> EmptyPorts = Array.Empty<ConnectionPort>();
+
     private int _nextPortId = 1;
     private readonly Dictionary<int, ConnectionPort> _ports = new();
+    private readonly Dictionary<int, List<ConnectionPort>> _portsByOwner = new();
+    private readonly List<ConnectionPort> _pipeOutPorts = new();
+    private readonly List<ConnectionPort> _pipeInPorts = new();
 
     public IReadOnlyDictionary<int, ConnectionPort> AllPorts => _ports;
+    public IReadOnlyList<ConnectionPort> PipeOutPorts => _pipeOutPorts;
+    public IReadOnlyList<ConnectionPort> PipeInPorts => _pipeInPorts;
+
+    public IReadOnlyList<ConnectionPort> GetPortsForOwner(int ownerStructureId) =>
+        _portsByOwner.TryGetValue(ownerStructureId, out List<ConnectionPort>? list) ? list : EmptyPorts;
 
     public ConnectionPort RegisterPort(
         int ownerStructureId,
@@ -76,6 +86,17 @@ public sealed class PortRegistry
     {
         var port = new ConnectionPort(_nextPortId++, ownerStructureId, type, x, y, z, dirX, dirY, dirZ);
         _ports[port.PortId] = port;
+
+        if (!_portsByOwner.TryGetValue(ownerStructureId, out List<ConnectionPort>? ownerList))
+        {
+            ownerList = new List<ConnectionPort>(4);
+            _portsByOwner[ownerStructureId] = ownerList;
+        }
+        ownerList.Add(port);
+
+        if (type == PortType.PipeOut) _pipeOutPorts.Add(port);
+        else if (type == PortType.PipeIn) _pipeInPorts.Add(port);
+
         return port;
     }
 
@@ -84,17 +105,23 @@ public sealed class PortRegistry
     public void ClearAll()
     {
         _ports.Clear();
+        _portsByOwner.Clear();
+        _pipeOutPorts.Clear();
+        _pipeInPorts.Clear();
         _nextPortId = 1;
     }
 
     public void UnregisterPortsForStructure(int ownerStructureId)
     {
-        var remove = new List<int>();
-        foreach (ConnectionPort p in _ports.Values)
+        if (!_portsByOwner.Remove(ownerStructureId, out List<ConnectionPort>? list)) return;
+
+        for (int i = 0; i < list.Count; i++)
         {
-            if (p.OwnerStructureId == ownerStructureId) remove.Add(p.PortId);
+            ConnectionPort p = list[i];
+            _ports.Remove(p.PortId);
+            if (p.Type == PortType.PipeOut) _pipeOutPorts.Remove(p);
+            else if (p.Type == PortType.PipeIn) _pipeInPorts.Remove(p);
         }
-        for (int i = 0; i < remove.Count; i++) _ports.Remove(remove[i]);
     }
 
     public ConnectionPort? FindNearestCompatiblePort(

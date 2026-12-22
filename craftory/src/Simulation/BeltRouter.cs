@@ -13,6 +13,7 @@ public sealed class BeltRouter
     public int StructureId { get; }
     public RouterKind Kind { get; }
     private int _roundRobinIndex;
+    private readonly List<SplineBelt> _outBeltsScratch = new(4);
 
     public BeltRouter(int structureId, RouterKind kind)
     {
@@ -22,24 +23,26 @@ public sealed class BeltRouter
 
     public bool TryRouteItem(ItemId item, SimulationWorld world)
     {
-        var outBelts = new List<SplineBelt>(3);
-        foreach (ConnectionPort port in world.Ports.AllPorts.Values)
+        _outBeltsScratch.Clear();
+        IReadOnlyList<ConnectionPort> ownerPorts = world.Ports.GetPortsForOwner(StructureId);
+        for (int i = 0; i < ownerPorts.Count; i++)
         {
-            if (port.OwnerStructureId != StructureId || port.Type != PortType.BeltOut) continue;
+            ConnectionPort port = ownerPorts[i];
+            if (port.Type != PortType.BeltOut) continue;
             if (port.ConnectedSplineId > 0 && world.SplineBelts.TryGetValue(port.ConnectedSplineId, out SplineBelt? belt))
             {
-                outBelts.Add(belt);
+                _outBeltsScratch.Add(belt);
             }
         }
 
-        if (outBelts.Count == 0) return false;
+        if (_outBeltsScratch.Count == 0) return false;
 
-        for (int attempt = 0; attempt < outBelts.Count; attempt++)
+        for (int attempt = 0; attempt < _outBeltsScratch.Count; attempt++)
         {
-            int idx = (_roundRobinIndex + attempt) % outBelts.Count;
-            if (outBelts[idx].TryInsertAtEntry(item))
+            int idx = (_roundRobinIndex + attempt) % _outBeltsScratch.Count;
+            if (_outBeltsScratch[idx].TryInsertAtEntry(item))
             {
-                _roundRobinIndex = (idx + 1) % outBelts.Count;
+                _roundRobinIndex = (idx + 1) % _outBeltsScratch.Count;
                 return true;
             }
         }

@@ -36,6 +36,11 @@ public sealed class SplinePipe
         HeadLiftMeters = 0.0f;
     }
 
+    [ThreadStatic]
+    private static Dictionary<int, List<SplinePipe>>? _pipesByOwnerScratch;
+    [ThreadStatic]
+    private static Stack<List<SplinePipe>>? _pipeListPool;
+
     public static void StepAll(SimulationWorld world)
     {
         if (world.SplinePipes.Count == 0) return;
@@ -51,9 +56,11 @@ public sealed class SplinePipe
             }
         }
 
-        foreach (ConnectionPort port in world.Ports.AllPorts.Values)
+        IReadOnlyList<ConnectionPort> pipeOutPorts = world.Ports.PipeOutPorts;
+        for (int idx = 0; idx < pipeOutPorts.Count; idx++)
         {
-            if (port.Type != PortType.PipeOut || port.ConnectedSplineId <= 0) continue;
+            ConnectionPort port = pipeOutPorts[idx];
+            if (port.ConnectedSplineId <= 0) continue;
             if (!world.SplinePipes.TryGetValue(port.ConnectedSplineId, out SplinePipe? pipe)) continue;
             if (!world.Machines.TryGetValue(port.OwnerStructureId, out FactoryMachine? m)) continue;
 
@@ -142,11 +149,19 @@ public sealed class SplinePipe
             }
         }
 
-        var pipesByOwner = new Dictionary<int, List<SplinePipe>>();
+        Dictionary<int, List<SplinePipe>> pipesByOwner = _pipesByOwnerScratch ??= new Dictionary<int, List<SplinePipe>>(32);
+        Stack<List<SplinePipe>> listPool = _pipeListPool ??= new Stack<List<SplinePipe>>(32);
+        foreach (List<SplinePipe> list in pipesByOwner.Values)
+        {
+            list.Clear();
+            listPool.Push(list);
+        }
+        pipesByOwner.Clear();
+
         foreach (SplinePipe pipe in world.SplinePipes.Values)
         {
-            AddPipeToPortOwner(world.Ports, pipe.PortAId, pipe, pipesByOwner);
-            AddPipeToPortOwner(world.Ports, pipe.PortBId, pipe, pipesByOwner);
+            AddPipeToPortOwner(world.Ports, pipe.PortAId, pipe, pipesByOwner, listPool);
+            AddPipeToPortOwner(world.Ports, pipe.PortBId, pipe, pipesByOwner, listPool);
         }
 
         foreach (var group in pipesByOwner.Values)
@@ -184,9 +199,11 @@ public sealed class SplinePipe
             }
         }
 
-        foreach (ConnectionPort port in world.Ports.AllPorts.Values)
+        IReadOnlyList<ConnectionPort> pipeInPorts = world.Ports.PipeInPorts;
+        for (int idx = 0; idx < pipeInPorts.Count; idx++)
         {
-            if (port.Type != PortType.PipeIn || port.ConnectedSplineId <= 0) continue;
+            ConnectionPort port = pipeInPorts[idx];
+            if (port.ConnectedSplineId <= 0) continue;
             if (!world.SplinePipes.TryGetValue(port.ConnectedSplineId, out SplinePipe? pipe)) continue;
             if (pipe.Fluid == ItemId.None || pipe.FillRatio <= 0.03f) continue;
 
@@ -208,7 +225,8 @@ public sealed class SplinePipe
         PortRegistry registry,
         int portId,
         SplinePipe pipe,
-        Dictionary<int, List<SplinePipe>> map)
+        Dictionary<int, List<SplinePipe>> map,
+        Stack<List<SplinePipe>> pool)
     {
         ConnectionPort? port = registry.GetPort(portId);
         if (port == null) return;
@@ -216,7 +234,7 @@ public sealed class SplinePipe
 
         if (!map.TryGetValue(port.OwnerStructureId, out var list))
         {
-            list = new List<SplinePipe>(4);
+            list = pool.Count > 0 ? pool.Pop() : new List<SplinePipe>(4);
             map[port.OwnerStructureId] = list;
         }
         if (!list.Contains(pipe)) list.Add(pipe);
