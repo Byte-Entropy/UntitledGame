@@ -12,10 +12,10 @@ public partial class IndustrialAudioManager : Node
     private const int SampleRate = 16000;
     private const float MaxLoopDistance = 30.0f;
 
-    private AudioStreamWav _boilerLoop = null!;
-    private AudioStreamWav _minerLoop = null!;
-    private AudioStreamWav _turbineLoop = null!;
-    private AudioStreamWav _pumpLoop = null!;
+    private AudioStream _boilerLoop = null!;
+    private AudioStream _minerLoop = null!;
+    private AudioStream _turbineLoop = null!;
+    private AudioStream _pumpLoop = null!;
 
     private AudioStreamWav _placeClank = null!;
     private AudioStreamWav _pipeFlush = null!;
@@ -41,24 +41,25 @@ public partial class IndustrialAudioManager : Node
     {
         Instance = this;
 
-        _boilerLoop = BuildBoilerLoop();
-        _minerLoop = BuildMinerLoop();
-        _turbineLoop = BuildTurbineLoop();
-        _pumpLoop = BuildPumpLoop();
+        const string ovaniBase = "res://assets/external/Sound/Sound FX Starter Pack Vol. 1/";
+        _boilerLoop = LoadExternalLoopOrFallback(ovaniBase + "Steampunk/Engine Loop.wav", BuildBoilerLoop());
+        _minerLoop = LoadExternalLoopOrFallback(ovaniBase + "Steampunk/Mechanism Loop.wav", BuildMinerLoop());
+        _turbineLoop = LoadExternalLoopOrFallback(ovaniBase + "Sci-Fi/Analog Shield Gen Loop.wav", BuildTurbineLoop());
+        _pumpLoop = LoadExternalLoopOrFallback(ovaniBase + "Steampunk/Rails Loop.wav", BuildPumpLoop());
 
         _placeClank = BuildPlaceClank();
         _pipeFlush = BuildPipeFlush();
         _uiClick = BuildUiClick();
         _steamBoost = BuildSteamBoost();
         _dogBark = BuildDogBark();
-        _windLoop = LoadExternalOrFallback("res://assets/external/audio/wind_loop.wav", BuildWindAmbienceLoop());
+        _windLoop = LoadExternalLoopOrFallback(ovaniBase + "Environment/Grassy Field Loop.wav", BuildWindAmbienceLoop());
         _birdChirp = BuildBirdChirp();
 
-        _placeClankStream = LoadExternalOrFallback("res://assets/external/audio/place_clank.wav", _placeClank);
-        _pipeFlushStream = LoadExternalOrFallback("res://assets/external/audio/pipe_flush.wav", _pipeFlush);
-        _uiClickStream = LoadExternalOrFallback("res://assets/external/audio/ui_click.wav", _uiClick);
-        _steamBoostStream = LoadExternalOrFallback("res://assets/external/audio/steam_boost.wav", _steamBoost);
-        _dogBarkStream = LoadExternalOrFallback("res://assets/external/audio/dog_bark.wav", _dogBark);
+        _placeClankStream = LoadExternalOrFallback(ovaniBase + "Steampunk/Mechanism Open Close.wav", _placeClank);
+        _pipeFlushStream = LoadExternalOrFallback(ovaniBase + "Steampunk/Steampunk Gas Ignite.wav", _pipeFlush);
+        _uiClickStream = LoadExternalOrFallback(ovaniBase + "UI & Menus/Select.wav", _uiClick);
+        _steamBoostStream = LoadExternalOrFallback(ovaniBase + "Steampunk/Steampunk Gas Ignite.wav", _steamBoost);
+        _dogBarkStream = LoadExternalOrFallback(ovaniBase + "Community Requests/Dog Yap.wav", _dogBark);
 
         _sfxPlayer = new AudioStreamPlayer { Name = "IndustrialSfxPlayer", VolumeDb = -10.5f };
         AddChild(_sfxPlayer);
@@ -123,6 +124,16 @@ public partial class IndustrialAudioManager : Node
     private static AudioStream LoadExternalOrFallback(string path, AudioStream fallback)
     {
         if (ResourceLoader.Exists(path) && GD.Load<AudioStream>(path) is AudioStream ext) return ext;
+        return fallback;
+    }
+
+    private static AudioStream LoadExternalLoopOrFallback(string path, AudioStream fallback)
+    {
+        if (ResourceLoader.Exists(path) && GD.Load<AudioStream>(path) is AudioStream ext)
+        {
+            if (ext is AudioStreamWav wav) wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+            return ext;
+        }
         return fallback;
     }
 
@@ -195,7 +206,7 @@ public partial class IndustrialAudioManager : Node
         _ => false
     };
 
-    private AudioStreamWav GetLoopFor(MachineKind kind) => kind switch
+    private AudioStream GetLoopFor(MachineKind kind) => kind switch
     {
         MachineKind.WaterBoiler or MachineKind.ManualBloomery or MachineKind.Smelter => _boilerLoop,
         MachineKind.SteamMiner or MachineKind.ElectricMiner or MachineKind.LaserOpticMiner => _minerLoop,

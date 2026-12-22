@@ -272,11 +272,19 @@ public partial class WorldTerrainView : Node3D
         _lastPlayerCz = int.MinValue;
 
         _worldMaterial ??= CreateDefaultMaterial();
+        const string extWaterMatPath = "res://assets/external/Water/Materials/EA_Water_Lagoon.tres";
         const string extWaterPath = "res://assets/external/water/stylized_water.gdshader";
-        Shader waterShader = ResourceLoader.Exists(extWaterPath)
-            ? GD.Load<Shader>(extWaterPath)
-            : GD.Load<Shader>("res://shaders/lowpoly_water.gdshader");
-        _waterMaterial = new ShaderMaterial { Shader = waterShader };
+        if (ResourceLoader.Exists(extWaterMatPath) && GD.Load<ShaderMaterial>(extWaterMatPath) is ShaderMaterial extWaterMat)
+        {
+            _waterMaterial = (ShaderMaterial)extWaterMat.Duplicate();
+        }
+        else
+        {
+            Shader waterShader = ResourceLoader.Exists(extWaterPath)
+                ? GD.Load<Shader>(extWaterPath)
+                : GD.Load<Shader>("res://shaders/lowpoly_water.gdshader");
+            _waterMaterial = new ShaderMaterial { Shader = waterShader };
+        }
         _grassMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/plains_grass.gdshader") };
         _sharedGrassTuft = PlainsGrassRenderer.BuildGrassTuftMesh();
         _sharedTreeMesh = BuildLowPolyTreeMesh();

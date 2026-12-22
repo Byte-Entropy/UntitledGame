@@ -193,14 +193,19 @@ public partial class BiomeWildlifeManager : Node3D
         var root = new Node3D { Name = $"Wildlife_{id}_{biome}" };
         string extPath = biome switch
         {
-            TerrainBiome.Plains => (id % 2 == 0) ? "res://assets/external/animals/deer.glb" : "res://assets/external/animals/fox.glb",
-            _ => "res://assets/external/animals/wolf.glb"
+            TerrainBiome.Plains => (id % 3) switch
+            {
+                0 => "res://assets/external/Animals/glTF/Deer.gltf",
+                1 => "res://assets/external/Animals/glTF/Fox.gltf",
+                _ => "res://assets/external/Animals/glTF/Stag.gltf"
+            },
+            _ => "res://assets/external/Animals/glTF/Wolf.gltf"
         };
 
         if (ResourceLoader.Exists(extPath) && GD.Load<PackedScene>(extPath) is PackedScene glb)
         {
             Node3D model = glb.Instantiate<Node3D>();
-            float sc = biome == TerrainBiome.Plains ? 0.52f : 0.62f;
+            float sc = biome == TerrainBiome.Plains ? 0.50f : 0.56f;
             model.Scale = new Vector3(sc, sc, sc);
             root.AddChild(model);
         }

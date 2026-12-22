@@ -229,8 +229,22 @@ public partial class CompanionDog : Node3D
         _visualRoot = new Node3D { Name = "DogVisual" };
         AddChild(_visualRoot);
 
-        const string extPath = "res://assets/external/animals/dog.glb";
-        if (ResourceLoader.Exists(extPath) && GD.Load<PackedScene>(extPath) is PackedScene glb)
+        string[] extPaths =
+        {
+            "res://assets/external/Animals/glTF/Husky.gltf",
+            "res://assets/external/Animals/glTF/ShibaInu.gltf",
+            "res://assets/external/animals/dog.glb"
+        };
+        PackedScene? glb = null;
+        for (int i = 0; i < extPaths.Length; i++)
+        {
+            if (ResourceLoader.Exists(extPaths[i]) && GD.Load<PackedScene>(extPaths[i]) is PackedScene loaded)
+            {
+                glb = loaded;
+                break;
+            }
+        }
+        if (glb != null)
         {
             Node3D model = glb.Instantiate<Node3D>();
             model.Scale = new Vector3(0.42f, 0.42f, 0.42f);
