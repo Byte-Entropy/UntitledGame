@@ -662,7 +662,7 @@ public sealed class FactoryMachine
             return;
         }
 
-        if (Kind == MachineKind.ManualBloomery && FuelCount <= 0)
+        if (Kind == MachineKind.ManualBloomery && State != MachineState.Working && FuelCount <= 0)
         {
             State = MachineState.Starved;
             StatusNote = "Needs Coal (BeltIn or Manual)";

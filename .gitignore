@@ -3,3 +3,8 @@
 craftory/assets/external/Sound/
 craftory/assets/external/audio/*.wav
 craftory/assets/external/audio/*.ogg
+
+# Test/Benchmark suite build outputs and generated run logs
+tools/Craftory.Suite/bin/
+tools/Craftory.Suite/obj/
+craftory/Logs/suite_*.log
