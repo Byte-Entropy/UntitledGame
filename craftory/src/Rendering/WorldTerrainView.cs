@@ -272,7 +272,11 @@ public partial class WorldTerrainView : Node3D
         _lastPlayerCz = int.MinValue;
 
         _worldMaterial ??= CreateDefaultMaterial();
-        _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/lowpoly_water.gdshader") };
+        const string extWaterPath = "res://assets/external/water/stylized_water.gdshader";
+        Shader waterShader = ResourceLoader.Exists(extWaterPath)
+            ? GD.Load<Shader>(extWaterPath)
+            : GD.Load<Shader>("res://shaders/lowpoly_water.gdshader");
+        _waterMaterial = new ShaderMaterial { Shader = waterShader };
         _grassMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/plains_grass.gdshader") };
         _sharedGrassTuft = PlainsGrassRenderer.BuildGrassTuftMesh();
         _sharedTreeMesh = BuildLowPolyTreeMesh();

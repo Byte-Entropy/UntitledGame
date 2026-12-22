@@ -7,6 +7,7 @@ public partial class TitleMenu : Control
 {
     private VBoxContainer _mainPanel = null!;
     private VBoxContainer _settingsPanel = null!;
+    private VBoxContainer _creditsPanel = null!;
     private Button _continueBtn = null!;
     private Label _volLabel = null!;
 
@@ -24,6 +25,7 @@ public partial class TitleMenu : Control
     {
         _mainPanel.Visible = true;
         _settingsPanel.Visible = false;
+        _creditsPanel.Visible = false;
         _continueBtn.Disabled = !SaveManager.HasSaveFile();
     }
 
@@ -31,6 +33,14 @@ public partial class TitleMenu : Control
     {
         _mainPanel.Visible = false;
         _settingsPanel.Visible = true;
+        _creditsPanel.Visible = false;
+    }
+
+    private void ShowCredits()
+    {
+        _mainPanel.Visible = false;
+        _settingsPanel.Visible = false;
+        _creditsPanel.Visible = true;
     }
 
     private void LaunchGame(bool loadExisting, bool? sandboxMode = null)
@@ -74,6 +84,7 @@ public partial class TitleMenu : Control
 
         BuildMainPanel(stack);
         BuildSettingsPanel(stack);
+        BuildCreditsPanel(stack);
     }
 
     private void BuildMainPanel(VBoxContainer parent)
@@ -111,6 +122,11 @@ public partial class TitleMenu : Control
         IndustrialTheme.StyleIndustrialButton(settingsBtn);
         settingsBtn.Pressed += ShowSettings;
         _mainPanel.AddChild(settingsBtn);
+
+        var creditsBtn = new Button { Text = "CREDITS & LICENSES", CustomMinimumSize = new Vector2(0, 36) };
+        IndustrialTheme.StyleIndustrialButton(creditsBtn, IndustrialTheme.AgedBrass);
+        creditsBtn.Pressed += ShowCredits;
+        _mainPanel.AddChild(creditsBtn);
 
         var quitBtn = new Button { Text = "QUIT", CustomMinimumSize = new Vector2(0, 38) };
         IndustrialTheme.StyleIndustrialButton(quitBtn, IndustrialTheme.SignalWarn);
@@ -181,5 +197,33 @@ public partial class TitleMenu : Control
         IndustrialTheme.StyleIndustrialButton(backBtn);
         backBtn.Pressed += ShowMain;
         _settingsPanel.AddChild(backBtn);
+    }
+
+    private void BuildCreditsPanel(VBoxContainer parent)
+    {
+        _creditsPanel = new VBoxContainer { Visible = false };
+        _creditsPanel.AddThemeConstantOverride("separation", 10);
+        parent.AddChild(_creditsPanel);
+
+        var hdr = IndustrialTheme.CreateHeaderLabel("CREDITS & THIRD-PARTY ASSETS", 18, IndustrialTheme.Brass);
+        hdr.HorizontalAlignment = HorizontalAlignment.Center;
+        _creditsPanel.AddChild(hdr);
+        _creditsPanel.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
+
+        Label body = IndustrialTheme.CreateMonoLabel(
+            "ENGINE:\n  Godot Engine 4 (.NET / C#)\n\n" +
+            "EXTERNAL ASSET PACKS (COMMERCIAL / CC0):\n" +
+            "  • Ovani Sound — Sound FX Starter Pack Vol. 1\n" +
+            "  • EmacE Art — Stylized Water Shader\n" +
+            "  • Quaternius — Ultimate Animated Animal Pack (CC0)",
+            12,
+            IndustrialTheme.SteelText);
+        body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _creditsPanel.AddChild(body);
+
+        var backBtn = new Button { Text = "BACK", CustomMinimumSize = new Vector2(0, 36) };
+        IndustrialTheme.StyleIndustrialButton(backBtn);
+        backBtn.Pressed += ShowMain;
+        _creditsPanel.AddChild(backBtn);
     }
 }

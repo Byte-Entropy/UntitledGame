@@ -21,6 +21,8 @@ public partial class FactoryVisualManager : Node3D
     private SimulationRunner? _simRunner;
     private Node3D? _player;
     private IndustrialAudioManager _audio = null!;
+    public CompanionDog? Dog { get; private set; }
+    public BiomeWildlifeManager? Wildlife { get; private set; }
 
     private readonly MultiMesh[] _itemMultiMeshes = new MultiMesh[5];
     private readonly List<(Transform3D xform, Color color)>[] _itemScratch = new List<(Transform3D, Color)>[5];
@@ -51,6 +53,19 @@ public partial class FactoryVisualManager : Node3D
 
         _audio = new IndustrialAudioManager { Name = "IndustrialAudioManager" };
         AddChild(_audio);
+
+        PlayerController? pc = _player as PlayerController;
+        WorldTerrainView? terrain = GetNodeOrNull<WorldTerrainView>("../WorldTerrain");
+        Dog = new CompanionDog { Name = "CompanionDog" };
+        Dog.Initialize(pc, terrain);
+        AddChild(Dog);
+
+        Wildlife = new BiomeWildlifeManager { Name = "BiomeWildlifeManager" };
+        Wildlife.Initialize(pc, terrain, Dog);
+        AddChild(Wildlife);
+
+        Craftory.UI.InteractionHud? hud = GetNodeOrNull<Craftory.UI.InteractionHud>("../InteractionHud");
+        if (hud != null) Dog.DogToast += hud.ShowToast;
 
         _laserBeamsRoot = new Node3D { Name = "OpticalLaserBeams" };
         AddChild(_laserBeamsRoot);

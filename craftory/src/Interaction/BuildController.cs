@@ -1080,6 +1080,13 @@ public partial class BuildController : Node3D
     private void TryInteractHoveredMachine()
     {
         if (_player == null) return;
+
+        if (_factoryVisuals?.Dog != null && IsLookingAtCompanionDog())
+        {
+            _factoryVisuals.Dog.Interact(_player);
+            return;
+        }
+
         FactoryMachine? m = GetHoveredMachine();
         if (m != null)
         {
@@ -1102,6 +1109,18 @@ public partial class BuildController : Node3D
             IndustrialAudioManager.PlayPipeFlush();
             ActionToast?.Invoke(cleared > 0 ? $"CLEARED {cleared} ITEMS FROM BELT" : "BELT IS ALREADY EMPTY");
         }
+    }
+
+    public bool IsLookingAtCompanionDog()
+    {
+        if (_player == null) return false;
+        Camera3D cam = _player.ActiveCamera;
+        Vector3 origin = cam.GlobalPosition;
+        Vector3 end = origin - cam.GlobalTransform.Basis.Z * 7.5f;
+        var query = PhysicsRayQueryParameters3D.Create(origin, end);
+        query.Exclude = new Godot.Collections.Array<Rid> { _player.GetRid() };
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count > 0 && hit["collider"].AsGodotObject() is Node n && n.HasMeta("companion_dog");
     }
 
     private void UpdateInspectRaycast()

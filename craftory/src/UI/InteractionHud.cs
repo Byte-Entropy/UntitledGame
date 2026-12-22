@@ -1,5 +1,6 @@
 using System.Text;
 using Craftory.Interaction;
+using Craftory.Rendering;
 using Craftory.Simulation;
 using Godot;
 
@@ -151,6 +152,17 @@ public partial class InteractionHud : CanvasLayer
         {
             ShowGenericPrompt("LEVER", "BELT LEVER", IndustrialTheme.SignalSolid, "", ("LMB", "REVERSE LINE"));
             return;
+        }
+
+        if (_buildController != null && !_buildController.IsBuildModeActive && _buildController.IsLookingAtCompanionDog())
+        {
+            FactoryVisualManager? fv = GetNodeOrNull<FactoryVisualManager>("../FactoryVisualManager");
+            if (fv?.Dog != null)
+            {
+                string hint = fv.Dog.GetInteractHint();
+                ShowGenericPrompt($"DOG_{hint}", fv.Dog.PetName, IndustrialTheme.Brass, hint, ("F", "INTERACT"));
+                return;
+            }
         }
 
         if (_buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredSplinePipe() is SplinePipe pipe)

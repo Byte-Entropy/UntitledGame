@@ -21,8 +21,14 @@ public partial class IndustrialAudioManager : Node
     private AudioStreamWav _pipeFlush = null!;
     private AudioStreamWav _uiClick = null!;
     private AudioStreamWav _steamBoost = null!;
-    private AudioStreamWav _windLoop = null!;
+    private AudioStreamWav _dogBark = null!;
+    private AudioStream _windLoop = null!;
     private AudioStreamWav _birdChirp = null!;
+    private AudioStream _placeClankStream = null!;
+    private AudioStream _pipeFlushStream = null!;
+    private AudioStream _uiClickStream = null!;
+    private AudioStream _steamBoostStream = null!;
+    private AudioStream _dogBarkStream = null!;
 
     private AudioStreamPlayer _sfxPlayer = null!;
     private AudioStreamPlayer _uiPlayer = null!;
@@ -44,8 +50,15 @@ public partial class IndustrialAudioManager : Node
         _pipeFlush = BuildPipeFlush();
         _uiClick = BuildUiClick();
         _steamBoost = BuildSteamBoost();
-        _windLoop = BuildWindAmbienceLoop();
+        _dogBark = BuildDogBark();
+        _windLoop = LoadExternalOrFallback("res://assets/external/audio/wind_loop.wav", BuildWindAmbienceLoop());
         _birdChirp = BuildBirdChirp();
+
+        _placeClankStream = LoadExternalOrFallback("res://assets/external/audio/place_clank.wav", _placeClank);
+        _pipeFlushStream = LoadExternalOrFallback("res://assets/external/audio/pipe_flush.wav", _pipeFlush);
+        _uiClickStream = LoadExternalOrFallback("res://assets/external/audio/ui_click.wav", _uiClick);
+        _steamBoostStream = LoadExternalOrFallback("res://assets/external/audio/steam_boost.wav", _steamBoost);
+        _dogBarkStream = LoadExternalOrFallback("res://assets/external/audio/dog_bark.wav", _dogBark);
 
         _sfxPlayer = new AudioStreamPlayer { Name = "IndustrialSfxPlayer", VolumeDb = -10.5f };
         AddChild(_sfxPlayer);
@@ -97,15 +110,23 @@ public partial class IndustrialAudioManager : Node
         if (ReferenceEquals(Instance, this)) Instance = null;
     }
 
-    public static void PlayPlaceClank() => Instance?.PlayOneShot(Instance._placeClank, -10.0f, 0.94f, 1.06f);
+    public static void PlayPlaceClank() => Instance?.PlayOneShot(Instance._placeClankStream, -10.0f, 0.94f, 1.06f);
 
-    public static void PlayPipeFlush() => Instance?.PlayOneShot(Instance._pipeFlush, -11.5f, 0.96f, 1.04f);
+    public static void PlayPipeFlush() => Instance?.PlayOneShot(Instance._pipeFlushStream, -11.5f, 0.96f, 1.04f);
 
-    public static void PlayUiClick() => Instance?.PlayUiOneShot(Instance._uiClick, -14.0f, 0.97f, 1.04f);
+    public static void PlayUiClick() => Instance?.PlayUiOneShot(Instance._uiClickStream, -14.0f, 0.97f, 1.04f);
 
-    public static void PlaySteamBoost() => Instance?.PlayOneShot(Instance._steamBoost, -9.5f, 0.95f, 1.08f);
+    public static void PlaySteamBoost() => Instance?.PlayOneShot(Instance._steamBoostStream, -9.5f, 0.95f, 1.08f);
 
-    private void PlayOneShot(AudioStreamWav stream, float volDb, float pMin, float pMax)
+    public static void PlayDogBark() => Instance?.PlayOneShot(Instance._dogBarkStream, -11.0f, 0.92f, 1.12f);
+
+    private static AudioStream LoadExternalOrFallback(string path, AudioStream fallback)
+    {
+        if (ResourceLoader.Exists(path) && GD.Load<AudioStream>(path) is AudioStream ext) return ext;
+        return fallback;
+    }
+
+    private void PlayOneShot(AudioStream stream, float volDb, float pMin, float pMax)
     {
         _sfxPlayer.Stream = stream;
         _sfxPlayer.VolumeDb = volDb;
@@ -113,7 +134,7 @@ public partial class IndustrialAudioManager : Node
         _sfxPlayer.Play();
     }
 
-    private void PlayUiOneShot(AudioStreamWav stream, float volDb, float pMin, float pMax)
+    private void PlayUiOneShot(AudioStream stream, float volDb, float pMin, float pMax)
     {
         _uiPlayer.Stream = stream;
         _uiPlayer.VolumeDb = volDb;
@@ -350,6 +371,26 @@ public partial class IndustrialAudioManager : Node
             WriteSample(data, i, Mathf.Clamp(lp2 * 2.4f * swell, -1.0f, 1.0f));
         }
         return WrapWav(data, loop: true);
+    }
+
+    private static AudioStreamWav BuildDogBark()
+    {
+        int count = (int)(SampleRate * 0.22f);
+        byte[] data = new byte[count * 2];
+        var rng = new Random(909);
+        float lp = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float u = t / 0.22f;
+            float env = Mathf.Sin(Mathf.Min(1.0f, u / 0.18f) * Mathf.Pi * 0.5f) * Mathf.Exp(-u * 4.2f);
+            float freq = Mathf.Lerp(540.0f, 240.0f, u);
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp += (n - lp) * 0.22f;
+            float voice = (Mathf.Sin(t * Mathf.Tau * freq) * 0.52f + Mathf.Sin(t * Mathf.Tau * freq * 1.98f) * 0.24f + lp * 0.30f);
+            WriteSample(data, i, Mathf.Clamp(voice * env * 0.78f, -1.0f, 1.0f));
+        }
+        return WrapWav(data, loop: false);
     }
 
     private static AudioStreamWav BuildBirdChirp()

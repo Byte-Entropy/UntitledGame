@@ -1300,12 +1300,22 @@ public partial class PlayerController : CharacterBody3D
         var query = PhysicsRayQueryParameters3D.Create(origin, end);
         query.Exclude = new Godot.Collections.Array<Rid> { GetRid() };
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node col && col.HasMeta("hazard_id"))
+        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Node col)
         {
-            int hid = col.GetMeta("hazard_id").AsInt32();
-            HazardNodeSpawner? spawner = GetNodeOrNull<HazardNodeSpawner>("../HazardNodeSpawner");
-            spawner?.HitHazard(hid);
-            _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
+            if (col.HasMeta("hazard_id"))
+            {
+                int hid = col.GetMeta("hazard_id").AsInt32();
+                HazardNodeSpawner? spawner = GetNodeOrNull<HazardNodeSpawner>("../HazardNodeSpawner");
+                spawner?.HitHazard(hid);
+                _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
+            }
+            else if (col.HasMeta("wildlife_id"))
+            {
+                int wid = col.GetMeta("wildlife_id").AsInt32();
+                FactoryVisualManager? visuals = GetNodeOrNull<FactoryVisualManager>("../FactoryVisualManager");
+                visuals?.Wildlife?.HitWildlife(wid, 25.0f);
+                _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
+            }
         }
     }
 

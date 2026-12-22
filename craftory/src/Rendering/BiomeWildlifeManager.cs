@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using Craftory.Audio;
+using Craftory.Interaction;
+using Craftory.Rendering.Structures;
+using Craftory.Simulation;
+using Godot;
+
+namespace Craftory.Rendering;
+
+public partial class BiomeWildlifeManager : Node3D
+{
+    private sealed class WildlifeAgent
+    {
+        public int Id;
+        public Node3D Node = null!;
+        public TerrainBiome HomeBiome;
+        public bool Hostile;
+        public float Health;
+        public Vector3 HomePos;
+        public Vector3 WanderDir;
+        public float WanderTimer;
+        public float AttackCooldown;
+    }
+
+    private const int MaxWildlife = 12;
+
+    private PlayerController? _player;
+    private WorldTerrainView? _terrain;
+    private CompanionDog? _dog;
+    private readonly List<WildlifeAgent> _agents = new();
+    private int _nextId = 1;
+    private float _spawnTimer = 2.0f;
+
+    public void Initialize(PlayerController? player, WorldTerrainView? terrain, CompanionDog? dog)
+    {
+        _player = player;
+        _terrain = terrain;
+        _dog = dog;
+    }
+
+    public bool HitWildlife(int id, float dmg = 25.0f)
+    {
+        for (int i = _agents.Count - 1; i >= 0; i--)
+        {
+            WildlifeAgent a = _agents[i];
+            if (a.Id != id) continue;
+            a.Health -= dmg;
+            IndustrialAudioManager.PlayPlaceClank();
+            if (a.Health <= 0.0f)
+            {
+                if (IsInstanceValid(a.Node)) a.Node.QueueFree();
+                _agents.RemoveAt(i);
+                return true;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_player == null || _terrain?.Generator == null) return;
+        float dt = (float)delta;
+
+        _spawnTimer -= dt;
+        if (_spawnTimer <= 0.0f)
+        {
+            _spawnTimer = 4.0f;
+            MaintainWildlifePopulation();
+        }
+
+        Vector3 playerPos = _player.GlobalPosition;
+        for (int i = _agents.Count - 1; i >= 0; i--)
+        {
+            WildlifeAgent a = _agents[i];
+            if (!IsInstanceValid(a.Node))
+            {
+                _agents.RemoveAt(i);
+                continue;
+            }
+
+            Vector3 pos = a.Node.GlobalPosition;
+            float distSq = pos.DistanceSquaredTo(playerPos);
+            if (distSq > 95.0f * 95.0f)
+            {
+                a.Node.QueueFree();
+                _agents.RemoveAt(i);
+                continue;
+            }
+
+            if (a.AttackCooldown > 0.0f) a.AttackCooldown -= dt;
+
+            Vector3 moveDir = Vector3.Zero;
+            float speed = 2.6f;
+
+            if (a.Hostile && distSq <= 20.0f * 20.0f)
+            {
+                Vector3 toP = playerPos - pos;
+                toP.Y = 0.0f;
+                float d = toP.Length();
+                if (d > 1.85f)
+                {
+                    moveDir = toP / d;
+                    speed = a.HomeBiome == TerrainBiome.Volcanic ? 6.8f : 5.8f;
+                }
+                else if (a.AttackCooldown <= 0.0f)
+                {
+                    a.AttackCooldown = 1.6f;
+                    _player.TakeDamage(a.HomeBiome == TerrainBiome.Volcanic ? 15.0f : 11.0f);
+                    if (_dog != null && _dog.GlobalPosition.DistanceSquaredTo(pos) < 4.5f * 4.5f)
+                    {
+                        _dog.TakeDamage(10.0f);
+                    }
+                }
+            }
+            else if (!a.Hostile && distSq <= 11.0f * 11.0f)
+            {
+                Vector3 away = pos - playerPos;
+                away.Y = 0.0f;
+                if (away.LengthSquared() > 0.01f)
+                {
+                    moveDir = away.Normalized();
+                    speed = 6.2f;
+                }
+            }
+            else
+            {
+                a.WanderTimer -= dt;
+                if (a.WanderTimer <= 0.0f)
+                {
+                    a.WanderTimer = 3.0f + (float)Random.Shared.NextDouble() * 4.0f;
+                    float ang = (float)Random.Shared.NextDouble() * Mathf.Tau;
+                    a.WanderDir = new Vector3(Mathf.Cos(ang), 0.0f, Mathf.Sin(ang));
+                }
+                moveDir = a.WanderDir;
+            }
+
+            if (moveDir.LengthSquared() > 0.001f)
+            {
+                Vector3 next = pos + moveDir * (speed * dt);
+                float gy = _terrain.SampleHeightAtWorld(next.X, next.Z);
+                if (gy >= _terrain.WaterLevel + 0.1f)
+                {
+                    a.Node.GlobalPosition = new Vector3(next.X, gy, next.Z);
+                    float yaw = Mathf.Atan2(moveDir.X, moveDir.Z);
+                    a.Node.Rotation = new Vector3(0.0f, Mathf.LerpAngle(a.Node.Rotation.Y, yaw, Mathf.Clamp(dt * 7.0f, 0.0f, 1.0f)), 0.0f);
+                }
+                else
+                {
+                    a.WanderDir = -a.WanderDir;
+                }
+            }
+        }
+    }
+
+    private void MaintainWildlifePopulation()
+    {
+        if (_agents.Count >= MaxWildlife || _player == null || _terrain?.Generator == null) return;
+
+        Vector3 p = _player.GlobalPosition;
+        float ang = (float)Random.Shared.NextDouble() * Mathf.Tau;
+        float r = 28.0f + (float)Random.Shared.NextDouble() * 34.0f;
+        float wx = p.X + Mathf.Cos(ang) * r;
+        float wz = p.Z + Mathf.Sin(ang) * r;
+        if (wx * wx + wz * wz < 24.0f * 24.0f) return;
+
+        float gy = _terrain.SampleHeightAtWorld(wx, wz);
+        if (gy < _terrain.WaterLevel + 0.4f) return;
+
+        TerrainBiome b = _terrain.SampleBiomeAtWorld(wx, wz);
+        bool hostile = b != TerrainBiome.Plains;
+        int id = _nextId++;
+        Node3D node = BuildWildlifeNode(id, b, hostile);
+        node.Position = new Vector3(wx, gy, wz);
+        AddChild(node);
+
+        _agents.Add(new WildlifeAgent
+        {
+            Id = id,
+            Node = node,
+            HomeBiome = b,
+            Hostile = hostile,
+            Health = hostile ? 50.0f : 30.0f,
+            HomePos = node.Position,
+            WanderDir = Vector3.Forward,
+            WanderTimer = 1.0f
+        });
+    }
+
+    private static Node3D BuildWildlifeNode(int id, TerrainBiome biome, bool hostile)
+    {
+        var root = new Node3D { Name = $"Wildlife_{id}_{biome}" };
+        string extPath = biome switch
+        {
+            TerrainBiome.Plains => (id % 2 == 0) ? "res://assets/external/animals/deer.glb" : "res://assets/external/animals/fox.glb",
+            _ => "res://assets/external/animals/wolf.glb"
+        };
+
+        if (ResourceLoader.Exists(extPath) && GD.Load<PackedScene>(extPath) is PackedScene glb)
+        {
+            Node3D model = glb.Instantiate<Node3D>();
+            float sc = biome == TerrainBiome.Plains ? 0.52f : 0.62f;
+            model.Scale = new Vector3(sc, sc, sc);
+            root.AddChild(model);
+        }
+        else
+        {
+            var st = MeshBuilderUtil.BeginFlatMesh();
+            Color bodyCol = biome switch
+            {
+                TerrainBiome.Plains => (id % 2 == 0) ? new Color(0.56f, 0.42f, 0.28f) : new Color(0.76f, 0.40f, 0.18f),
+                TerrainBiome.Mountains => new Color(0.54f, 0.58f, 0.62f),
+                TerrainBiome.SaltFlats => new Color(0.68f, 0.62f, 0.46f),
+                _ => new Color(0.32f, 0.18f, 0.16f)
+            };
+            Color dark = bodyCol * 0.68f;
+            float sz = hostile ? 1.18f : 0.92f;
+
+            MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.68f * sz, 0.0f), new Vector3(0.52f * sz, 0.48f * sz, 1.15f * sz), bodyCol);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.96f * sz, 0.58f * sz), new Vector3(0.36f * sz, 0.34f * sz, 0.42f * sz), bodyCol);
+            MeshBuilderUtil.AddBox(st, new Vector3(-0.18f * sz, 0.26f * sz, 0.38f * sz), new Vector3(0.14f * sz, 0.52f * sz, 0.14f * sz), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.18f * sz, 0.26f * sz, 0.38f * sz), new Vector3(0.14f * sz, 0.52f * sz, 0.14f * sz), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(-0.18f * sz, 0.26f * sz, -0.38f * sz), new Vector3(0.14f * sz, 0.52f * sz, 0.14f * sz), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.18f * sz, 0.26f * sz, -0.38f * sz), new Vector3(0.14f * sz, 0.52f * sz, 0.14f * sz), dark);
+
+            if (hostile)
+            {
+                MeshBuilderUtil.AddBox(st, new Vector3(-0.10f * sz, 1.02f * sz, 0.78f * sz), new Vector3(0.08f, 0.08f, 0.08f), new Color(0.95f, 0.28f, 0.18f));
+                MeshBuilderUtil.AddBox(st, new Vector3(0.10f * sz, 1.02f * sz, 0.78f * sz), new Vector3(0.08f, 0.08f, 0.08f), new Color(0.95f, 0.28f, 0.18f));
+            }
+
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "WildlifeMesh",
+                Mesh = st.Commit(),
+                MaterialOverride = MeshBuilderUtil.LoadWorldMaterial()
+            });
+        }
+
+        var colBody = new StaticBody3D { Name = "WildlifeCollider" };
+        colBody.SetMeta("wildlife_id", id);
+        colBody.AddChild(new CollisionShape3D
+        {
+            Position = new Vector3(0.0f, 0.65f, 0.0f),
+            Shape = new BoxShape3D { Size = new Vector3(0.95f, 1.15f, 1.45f) }
+        });
+        root.AddChild(colBody);
+
+        return root;
+    }
+}

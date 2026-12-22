@@ -1,0 +1,315 @@
+using System;
+using Craftory.Audio;
+using Craftory.Interaction;
+using Craftory.Rendering.Structures;
+using Craftory.Simulation;
+using Godot;
+
+namespace Craftory.Rendering;
+
+public partial class CompanionDog : Node3D
+{
+    public const float MaxHealth = 60.0f;
+
+    public string PetName { get; set; } = "BOLT";
+    public float Health { get; private set; } = MaxHealth;
+    public bool IsSitting { get; private set; }
+    public bool IsSleeping { get; private set; }
+    public ItemId CarriedItem { get; private set; } = ItemId.None;
+
+    public event Action<string>? DogToast;
+
+    private PlayerController? _player;
+    private WorldTerrainView? _terrain;
+    private Node3D _visualRoot = null!;
+    private AnimationPlayer? _animPlayer;
+    private MeshInstance3D? _carriedItemVisual;
+    private float _discoverTimer = 24.0f;
+    private float _pointBarkTimer = 11.0f;
+    private float _bobTime;
+
+    public void Initialize(PlayerController? player, WorldTerrainView? terrain)
+    {
+        _player = player;
+        _terrain = terrain;
+    }
+
+    public override void _Ready()
+    {
+        BuildVisual();
+        BuildInteractCollider();
+
+        if (_player != null)
+        {
+            Vector3 p = _player.GlobalPosition + new Vector3(2.4f, 0.0f, 2.0f);
+            float gy = _terrain != null ? _terrain.SampleHeightAtWorld(p.X, p.Z) : p.Y;
+            GlobalPosition = new Vector3(p.X, gy, p.Z);
+        }
+    }
+
+    public string GetInteractHint()
+    {
+        if (IsSleeping) return $"{PetName} IS RESTING ({Mathf.RoundToInt(Health)}/{MaxHealth:F0} HP)";
+        if (CarriedItem != ItemId.None) return $"TAKE {ItemCatalog.GetDisplayName(CarriedItem).ToUpperInvariant()} FROM {PetName}";
+        return IsSitting ? $"CALL {PetName} (FOLLOW)" : $"TELL {PetName} TO SIT / STAY";
+    }
+
+    public void Interact(PlayerController player)
+    {
+        if (IsSleeping)
+        {
+            DogToast?.Invoke($"{PetName} IS RESTING — RECOVERING HEALTH");
+            return;
+        }
+
+        if (CarriedItem != ItemId.None)
+        {
+            ItemId item = CarriedItem;
+            CarriedItem = ItemId.None;
+            if (_carriedItemVisual != null) _carriedItemVisual.Visible = false;
+            player.AddItem(item, 1);
+            IndustrialAudioManager.PlayDogBark();
+            DogToast?.Invoke($"UNLOADED 1x {ItemCatalog.GetDisplayName(item).ToUpperInvariant()} FROM {PetName}");
+            return;
+        }
+
+        IsSitting = !IsSitting;
+        IndustrialAudioManager.PlayDogBark();
+        DogToast?.Invoke(IsSitting ? $"{PetName} IS SITTING (STAY)" : $"{PetName} IS FOLLOWING");
+    }
+
+    public void TakeDamage(float amount)
+    {
+        if (IsSleeping || amount <= 0.0f) return;
+        Health = Mathf.Max(0.0f, Health - amount);
+        if (Health <= 5.0f)
+        {
+            IsSleeping = true;
+            IsSitting = false;
+            DogToast?.Invoke($"{PetName} TOOK TOO MUCH DAMAGE — LAYING DOWN TO REST");
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_player == null || _terrain == null) return;
+        float dt = (float)delta;
+        _bobTime += dt;
+
+        if (IsSleeping)
+        {
+            Health = Mathf.Min(MaxHealth, Health + 5.0f * dt);
+            _visualRoot.Scale = _visualRoot.Scale.Lerp(new Vector3(1.1f, 0.48f, 1.15f), Mathf.Clamp(dt * 6.0f, 0.0f, 1.0f));
+            TryPlayAnim("Death", "Sleep", "Idle");
+            if (Health >= MaxHealth - 0.1f)
+            {
+                Health = MaxHealth;
+                IsSleeping = false;
+                IndustrialAudioManager.PlayDogBark();
+                DogToast?.Invoke($"{PetName} IS RESTED AND READY");
+            }
+            return;
+        }
+
+        Health = Mathf.Min(MaxHealth, Health + 1.2f * dt);
+
+        Vector3 targetPos = _player.GlobalPosition;
+        Vector3 toPlayer = targetPos - GlobalPosition;
+        toPlayer.Y = 0.0f;
+        float dist = toPlayer.Length();
+
+        if (!IsSitting && dist > 48.0f)
+        {
+            Vector3 snap = targetPos - _player.GlobalTransform.Basis.Z * -2.6f;
+            float gy = _terrain.SampleHeightAtWorld(snap.X, snap.Z);
+            GlobalPosition = new Vector3(snap.X, gy, snap.Z);
+            return;
+        }
+
+        if (IsSitting)
+        {
+            _visualRoot.Scale = _visualRoot.Scale.Lerp(new Vector3(1.0f, 0.78f, 1.0f), Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+            _visualRoot.Position = _visualRoot.Position.Lerp(Vector3.Zero, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+            TryPlayAnim("Idle", "Sit", "Idle");
+            return;
+        }
+
+        _visualRoot.Scale = _visualRoot.Scale.Lerp(Vector3.One, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+
+        if (dist > 3.2f)
+        {
+            float speed = dist > 9.5f ? 10.5f : 6.4f;
+            Vector3 dir = toPlayer / dist;
+            Vector3 next = GlobalPosition + dir * (speed * dt);
+            float gy = _terrain.SampleHeightAtWorld(next.X, next.Z);
+            float wl = _terrain.Generator?.WaterLevel ?? InfiniteWorldGenerator.DefaultWaterLevel;
+            GlobalPosition = new Vector3(next.X, Mathf.Max(gy, wl - 0.15f), next.Z);
+
+            float targetYaw = Mathf.Atan2(dir.X, dir.Z);
+            Rotation = new Vector3(0.0f, Mathf.LerpAngle(Rotation.Y, targetYaw, Mathf.Clamp(dt * 9.0f, 0.0f, 1.0f)), 0.0f);
+            _visualRoot.Position = new Vector3(0.0f, Mathf.Abs(Mathf.Sin(_bobTime * (speed > 8.0f ? 14.0f : 9.0f))) * 0.12f, 0.0f);
+            TryPlayAnim(speed > 8.0f ? "Gallop" : "Walk", "Run", "Walk");
+        }
+        else
+        {
+            _visualRoot.Position = _visualRoot.Position.Lerp(Vector3.Zero, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
+            TryPlayAnim("Idle", "Idle_2", "Idle");
+            UpdateOrePointing(dt);
+        }
+
+        UpdateRandomDiscovery(dt);
+    }
+
+    private void UpdateOrePointing(float dt)
+    {
+        if (_terrain == null) return;
+        _pointBarkTimer -= dt;
+        if (_pointBarkTimer > 0.0f) return;
+
+        MineralDeposit? best = null;
+        float bestSq = 24.0f * 24.0f;
+        foreach (MineralDeposit d in _terrain.GetLoadedDeposits())
+        {
+            if (d.Ore == _terrain.ActiveHighlightedOre) continue;
+            float dx = d.WorldX - GlobalPosition.X;
+            float dz = d.WorldZ - GlobalPosition.Z;
+            float dSq = dx * dx + dz * dz;
+            if (dSq < bestSq && dSq > 4.0f * 4.0f)
+            {
+                bestSq = dSq;
+                best = d;
+            }
+        }
+
+        if (best != null)
+        {
+            Vector3 dir = new Vector3(best.WorldX - GlobalPosition.X, 0.0f, best.WorldZ - GlobalPosition.Z).Normalized();
+            Rotation = new Vector3(0.0f, Mathf.Atan2(dir.X, dir.Z), 0.0f);
+            IndustrialAudioManager.PlayDogBark();
+            _pointBarkTimer = 18.0f;
+        }
+        else
+        {
+            _pointBarkTimer = 6.0f;
+        }
+    }
+
+    private void UpdateRandomDiscovery(float dt)
+    {
+        if (CarriedItem != ItemId.None || _terrain?.Generator == null) return;
+        if (GlobalPosition.X * GlobalPosition.X + GlobalPosition.Z * GlobalPosition.Z < 20.0f * 20.0f) return;
+
+        _discoverTimer -= dt;
+        if (_discoverTimer > 0.0f) return;
+        _discoverTimer = 38.0f + (float)Random.Shared.NextDouble() * 34.0f;
+
+        TerrainBiome b = _terrain.SampleBiomeAtWorld(GlobalPosition.X, GlobalPosition.Z);
+        ItemId[] pool = b switch
+        {
+            TerrainBiome.Mountains => new[] { ItemId.Copper, ItemId.Sphalerite, ItemId.Galena, ItemId.Molybdenite },
+            TerrainBiome.SaltFlats => new[] { ItemId.Halite, ItemId.Lithium, ItemId.Trona },
+            TerrainBiome.Volcanic => new[] { ItemId.Cobalt, ItemId.Cassiterite, ItemId.Tantalite },
+            _ => new[] { ItemId.Ilmenite, ItemId.Coal, ItemId.Silicon }
+        };
+
+        CarriedItem = pool[Random.Shared.Next(pool.Length)];
+        if (_carriedItemVisual != null)
+        {
+            var (r, g, bl) = ItemCatalog.GetColorRgb(CarriedItem);
+            _carriedItemVisual.MaterialOverride = MeshBuilderUtil.CreateEmissiveMaterial(new Color(r, g, bl), 0.9f);
+            _carriedItemVisual.Visible = true;
+        }
+
+        IndustrialAudioManager.PlayDogBark();
+        DogToast?.Invoke($"{PetName} HAS DISCOVERED {ItemCatalog.GetDisplayName(CarriedItem).ToUpperInvariant()}!");
+    }
+
+    private void BuildVisual()
+    {
+        _visualRoot = new Node3D { Name = "DogVisual" };
+        AddChild(_visualRoot);
+
+        const string extPath = "res://assets/external/animals/dog.glb";
+        if (ResourceLoader.Exists(extPath) && GD.Load<PackedScene>(extPath) is PackedScene glb)
+        {
+            Node3D model = glb.Instantiate<Node3D>();
+            model.Scale = new Vector3(0.42f, 0.42f, 0.42f);
+            _visualRoot.AddChild(model);
+            _animPlayer = FindAnimationPlayer(model);
+        }
+        else
+        {
+            var st = MeshBuilderUtil.BeginFlatMesh();
+            Color coat = new(0.62f, 0.44f, 0.26f);
+            Color dark = new(0.28f, 0.22f, 0.16f);
+            Color collar = new(0.76f, 0.56f, 0.22f);
+
+            MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.52f, 0.0f), new Vector3(0.42f, 0.36f, 0.86f), coat);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.72f, 0.44f), new Vector3(0.32f, 0.28f, 0.34f), coat);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.68f, 0.64f), new Vector3(0.18f, 0.14f, 0.18f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(-0.12f, 0.88f, 0.38f), new Vector3(0.09f, 0.16f, 0.09f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.12f, 0.88f, 0.38f), new Vector3(0.09f, 0.16f, 0.09f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.62f, 0.32f), new Vector3(0.38f, 0.10f, 0.10f), collar);
+            MeshBuilderUtil.AddStrut(st, new Vector3(0.0f, 0.62f, -0.42f), new Vector3(0.0f, 0.86f, -0.68f), 0.10f, coat);
+
+            MeshBuilderUtil.AddBox(st, new Vector3(-0.15f, 0.20f, 0.28f), new Vector3(0.12f, 0.40f, 0.12f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.15f, 0.20f, 0.28f), new Vector3(0.12f, 0.40f, 0.12f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(-0.15f, 0.20f, -0.28f), new Vector3(0.12f, 0.40f, 0.12f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.15f, 0.20f, -0.28f), new Vector3(0.12f, 0.40f, 0.12f), dark);
+
+            _visualRoot.AddChild(new MeshInstance3D
+            {
+                Name = "DogProceduralMesh",
+                Mesh = st.Commit(),
+                MaterialOverride = MeshBuilderUtil.LoadWorldMaterial()
+            });
+        }
+
+        var carrySt = MeshBuilderUtil.BeginFlatMesh();
+        MeshBuilderUtil.AddFacetedCloud(carrySt, Vector3.Zero, 0.16f, 55, Colors.White);
+        _carriedItemVisual = new MeshInstance3D
+        {
+            Name = "CarriedItem",
+            Position = new Vector3(0.0f, 0.66f, 0.78f),
+            Mesh = carrySt.Commit(),
+            Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        _visualRoot.AddChild(_carriedItemVisual);
+    }
+
+    private void BuildInteractCollider()
+    {
+        var body = new StaticBody3D { Name = "DogInteractBody" };
+        body.SetMeta("companion_dog", true);
+        body.AddChild(new CollisionShape3D
+        {
+            Position = new Vector3(0.0f, 0.50f, 0.0f),
+            Shape = new BoxShape3D { Size = new Vector3(0.9f, 1.0f, 1.2f) }
+        });
+        AddChild(body);
+    }
+
+    private void TryPlayAnim(string primary, string alt1, string alt2)
+    {
+        if (_animPlayer == null) return;
+        string? pick = _animPlayer.HasAnimation(primary) ? primary
+            : _animPlayer.HasAnimation(alt1) ? alt1
+            : _animPlayer.HasAnimation(alt2) ? alt2 : null;
+        if (pick != null && _animPlayer.CurrentAnimation != pick)
+        {
+            _animPlayer.Play(pick);
+        }
+    }
+
+    private static AnimationPlayer? FindAnimationPlayer(Node root)
+    {
+        if (root is AnimationPlayer ap) return ap;
+        foreach (Node c in root.GetChildren())
+        {
+            AnimationPlayer? found = FindAnimationPlayer(c);
+            if (found != null) return found;
+        }
+        return null;
+    }
+}
