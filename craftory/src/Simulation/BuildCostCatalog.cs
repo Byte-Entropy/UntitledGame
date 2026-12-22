@@ -18,6 +18,7 @@ public static class BuildCostCatalog
         StructureType.Splitter => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
         StructureType.Merger => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
         StructureType.PipeJunction => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
+        StructureType.PipeValve => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
 
         StructureType.ManualBloomery => new[] { new RecipeIngredient(ItemId.Ilmenite, 4), new RecipeIngredient(ItemId.Coal, 2) },
         StructureType.WaterPump => new[] { new RecipeIngredient(ItemId.Ilmenite, 4) },

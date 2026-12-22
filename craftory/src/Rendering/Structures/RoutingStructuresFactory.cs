@@ -156,4 +156,45 @@ public static class RoutingStructuresFactory
         root.AddChild(new MeshInstance3D { Name = "SinkBody", Mesh = st.Commit(), MaterialOverride = mat });
         return root;
     }
+
+    public static Node3D CreatePipeValve(Material? metalMat = null)
+    {
+        var root = new Node3D { Name = "PipeValve" };
+        Material mat = metalMat ?? MeshBuilderUtil.LoadHeavyMachineMaterial();
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color dark = new(0.22f, 0.25f, 0.28f);
+        Color steel = new(0.44f, 0.48f, 0.52f);
+        Color brass = new(0.76f, 0.58f, 0.24f);
+        Color redWheel = new(0.76f, 0.20f, 0.16f);
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.16f, 0.0f), new Vector3(1.10f, 0.32f, 1.50f), dark);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.44f, 0.0f), new Vector3(0.46f, 0.56f, 0.56f), dark);
+        MeshBuilderUtil.AddCylinderZ(st, new Vector3(0.0f, 0.72f, 0.0f), 1.52f, 0.36f, 8, steel);
+        MeshBuilderUtil.AddCylinderZ(st, new Vector3(0.0f, 0.72f, 0.78f), 0.18f, 0.46f, 8, brass);
+        MeshBuilderUtil.AddCylinderZ(st, new Vector3(0.0f, 0.72f, -0.78f), 0.18f, 0.46f, 8, brass);
+        MeshBuilderUtil.AddFrustumY(st, new Vector3(0.0f, 1.02f, 0.0f), 0.52f, 0.16f, 0.12f, 6, dark);
+
+        root.AddChild(new MeshInstance3D { Name = "ValveBody", Mesh = st.Commit(), MaterialOverride = mat });
+
+        var wheelPivot = new Node3D { Name = "ValveWheel", Position = new Vector3(0.0f, 1.56f, 0.0f) };
+        var wSt = MeshBuilderUtil.BeginFlatMesh();
+        MeshBuilderUtil.AddBox(wSt, Vector3.Zero, new Vector3(0.82f, 0.10f, 0.10f), redWheel);
+        MeshBuilderUtil.AddBox(wSt, Vector3.Zero, new Vector3(0.10f, 0.10f, 0.82f), redWheel);
+        for (int i = 0; i < 8; i++)
+        {
+            float a0 = (i / 8.0f) * Mathf.Tau;
+            float a1 = ((i + 1) / 8.0f) * Mathf.Tau;
+            MeshBuilderUtil.AddStrut(
+                wSt,
+                new Vector3(Mathf.Cos(a0) * 0.42f, 0.0f, Mathf.Sin(a0) * 0.42f),
+                new Vector3(Mathf.Cos(a1) * 0.42f, 0.0f, Mathf.Sin(a1) * 0.42f),
+                0.09f,
+                redWheel);
+        }
+        wheelPivot.AddChild(new MeshInstance3D { Mesh = wSt.Commit(), MaterialOverride = mat });
+        root.AddChild(wheelPivot);
+
+        return root;
+    }
 }

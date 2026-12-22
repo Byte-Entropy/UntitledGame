@@ -626,6 +626,14 @@ public partial class FactoryVisualManager : Node3D
                     field.Visible = working;
                 }
                 break;
+
+            case MachineKind.PipeValve:
+                if (visual.GetNodeOrNull<Node3D>("ValveWheel") is Node3D wheel)
+                {
+                    float targetRot = m.ValveOpen ? 0.0f : Mathf.Pi * 0.5f;
+                    wheel.Rotation = new Vector3(0.0f, Mathf.Lerp(wheel.Rotation.Y, targetRot, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f)), 0.0f);
+                }
+                break;
         }
 
         if (visual.GetNodeOrNull<Node3D>("ChimneySteamPuffs") is Node3D puffs)

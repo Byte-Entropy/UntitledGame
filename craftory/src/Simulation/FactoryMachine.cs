@@ -28,7 +28,8 @@ public enum MachineKind : byte
     WaterPump = 12,
     WaterTower = 13,
     StorageDepot = 14,
-    SlagSink = 15
+    SlagSink = 15,
+    PipeValve = 16
 }
 
 public sealed class FactoryMachine
@@ -98,6 +99,7 @@ public sealed class FactoryMachine
     public float PowerGenerationMw { get; }
     public bool IsPowered { get; set; }
     public int LinkedPortalId { get; set; } = -1;
+    public bool ValveOpen { get; set; } = true;
     public float ClockScale { get; private set; } = 1.0f;
 
     public float OverclockInputMultiplier => ClockScale <= 1.0f ? 1.0f : MathF.Pow(ClockScale, 1.65f);
@@ -115,7 +117,7 @@ public sealed class FactoryMachine
         ClockScale = Math.Clamp(MathF.Round(scale * 20.0f) / 20.0f, 0.25f, 2.0f);
     }
 
-    public bool SupportsClockTuning => IsMiner || SupportsRecipeSelection || Kind is MachineKind.WaterPump or MachineKind.WaterBoiler;
+    public bool SupportsClockTuning => IsMiner || SupportsRecipeSelection || Kind is MachineKind.WaterPump or MachineKind.WaterBoiler or MachineKind.PipeValve;
 
     public float CraftProgressRatio => EffectiveDurationTicks > 0
         ? Math.Clamp(CraftProgressTicks / (float)EffectiveDurationTicks, 0.0f, 1.0f)
@@ -232,6 +234,7 @@ public sealed class FactoryMachine
             MachineKind.WaterPump or MachineKind.SteamMiner or MachineKind.SteamTurbine => fluid == ItemId.Steam,
             MachineKind.ChemicalReactor => fluid is ItemId.Brine or ItemId.FreshWater or ItemId.Chlorine,
             MachineKind.PcbAssembler => fluid == ItemId.Chlorine,
+            MachineKind.PipeValve => ItemCatalog.IsFluid(fluid),
             _ => false
         };
     }
@@ -269,6 +272,15 @@ public sealed class FactoryMachine
         if (fluid == ItemId.None || FluidStorageLevel <= 0.005f) return false;
         FluidStorageLevel = Math.Max(0.0f, FluidStorageLevel - amount);
         if (FluidStorageLevel <= 0.001f) StoredFluid = ItemId.None;
+        return true;
+    }
+
+    public bool TryDrawValveFluid(float amount, out ItemId fluid)
+    {
+        fluid = FluidInputItem;
+        if (!ValveOpen || fluid == ItemId.None || FluidInputLevel <= 0.005f) return false;
+        FluidInputLevel = Math.Max(0.0f, FluidInputLevel - amount);
+        if (FluidInputLevel <= 0.001f) FluidInputItem = ItemId.None;
         return true;
     }
 
@@ -462,6 +474,23 @@ public sealed class FactoryMachine
                 {
                     State = MachineState.Idle;
                     StatusNote = $"Ready — Disposal Sink (Total: {TotalCrushed})";
+                }
+                return;
+            case MachineKind.PipeValve:
+                if (!ValveOpen)
+                {
+                    State = MachineState.Blocked;
+                    StatusNote = "Valve CLOSED — Flow Halted";
+                }
+                else if (FluidInputLevel > 0.01f && FluidInputItem != ItemId.None)
+                {
+                    State = MachineState.Working;
+                    StatusNote = $"One-Way Flow OPEN ({Math.Round(Math.Min(ClockScale, 1.0f) * 100.0f)}%)";
+                }
+                else
+                {
+                    State = MachineState.Idle;
+                    StatusNote = $"Valve OPEN — Awaiting Fluid ({Math.Round(Math.Min(ClockScale, 1.0f) * 100.0f)}%)";
                 }
                 return;
         }

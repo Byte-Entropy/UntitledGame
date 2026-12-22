@@ -91,6 +91,27 @@ public sealed class SplinePipe
                     }
                 }
             }
+            else if (m.Kind == MachineKind.PipeValve)
+            {
+                if (m.ValveOpen && m.FluidInputLevel > 0.01f && m.FluidInputItem != ItemId.None)
+                {
+                    float rateScale = Math.Clamp(m.ClockScale, 0.25f, 1.0f);
+                    if (pipe.Fluid == ItemId.None || pipe.Fluid == m.FluidInputItem)
+                    {
+                        pipe.HeadLiftMeters = Math.Max(pipe.HeadLiftMeters, 12.0f * rateScale);
+                    }
+                    if (pipe.FillRatio < 0.98f && m.TryDrawValveFluid(0.06f * rateScale, out ItemId vFluid))
+                    {
+                        if (pipe.Fluid == ItemId.None || pipe.Fluid == vFluid)
+                        {
+                            pipe.Fluid = vFluid;
+                            pipe.FillRatio = Math.Min(1.0f, pipe.FillRatio + 0.14f * rateScale);
+                            pipe.HeadLiftMeters = Math.Max(pipe.HeadLiftMeters, 12.0f * rateScale);
+                            pipe.FlowRatePerMin = MaxFlowRatePerMin * rateScale;
+                        }
+                    }
+                }
+            }
             else if (m.Kind == MachineKind.ChemicalReactor)
             {
                 if (pipe.FillRatio < 0.96f && m.FluidStorageLevel > 0.01f && m.TryDrawStoredFluid(0.03f, out ItemId chemFluid))

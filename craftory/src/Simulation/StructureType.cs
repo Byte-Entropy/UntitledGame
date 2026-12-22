@@ -27,7 +27,8 @@ public enum StructureType : byte
     WaterPump = 22,
     WaterTower = 23,
     StorageDepot = 24,
-    SlagSink = 25
+    SlagSink = 25,
+    PipeValve = 26
 }
 
 public enum BuildMode : byte
@@ -96,6 +97,7 @@ public sealed class PlacedStructure
         StructureType.WaterTower => MachineKind.WaterTower,
         StructureType.StorageDepot => MachineKind.StorageDepot,
         StructureType.SlagSink => MachineKind.SlagSink,
+        StructureType.PipeValve => MachineKind.PipeValve,
         _ => MachineKind.ManualBloomery
     };
 
@@ -127,6 +129,7 @@ public sealed class PlacedStructure
         StructureType.WaterTower => "Water Tower Reservoir",
         StructureType.StorageDepot => "Storage Depot (256)",
         StructureType.SlagSink => "Slag Crusher / Sink",
+        StructureType.PipeValve => "One-Way Pipe Valve",
         _ => "Structure"
     };
 

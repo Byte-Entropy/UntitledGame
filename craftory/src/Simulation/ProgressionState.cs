@@ -55,12 +55,12 @@ public sealed class ProgressionState
     {
         StructureType.Floor or StructureType.Wall or StructureType.Roof or StructureType.Stairs
             or StructureType.Belt or StructureType.FluidPipe or StructureType.SupportPole
+            or StructureType.Splitter or StructureType.Merger or StructureType.PipeJunction or StructureType.PipeValve
             or StructureType.ManualBloomery or StructureType.WaterBoiler or StructureType.SteamMiner
             or StructureType.WaterPump or StructureType.WaterTower
             or StructureType.StorageDepot or StructureType.SlagSink => 0,
 
-        StructureType.Splitter or StructureType.Merger or StructureType.PipeJunction
-            or StructureType.Smelter or StructureType.ElectricMiner or StructureType.PcbAssembler
+        StructureType.Smelter or StructureType.ElectricMiner or StructureType.PcbAssembler
             or StructureType.SteamTurbine or StructureType.PowerPylon => 1,
 
         StructureType.ChemicalReactor => 2,

@@ -146,6 +146,10 @@ public static class StructureMeshFactory
                 size = new Vector3(3.3f, 3.2f, 3.3f);
                 offset = new Vector3(0.0f, 1.6f, 0.0f);
                 break;
+            case StructureType.PipeValve:
+                size = new Vector3(1.2f, 1.8f, 1.8f);
+                offset = new Vector3(0.0f, 0.9f, 0.0f);
+                break;
             default:
                 size = new Vector3(CellSize, FloorThickness, CellSize);
                 offset = new Vector3(0.0f, FloorThickness * 0.5f, 0.0f);

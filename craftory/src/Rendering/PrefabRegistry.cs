@@ -79,6 +79,7 @@ public static class PrefabRegistry
             StructureType.WaterTower => WaterBoilerFactory.CreateWaterTower(metalMat),
             StructureType.StorageDepot => RoutingStructuresFactory.CreateStorageDepot(metalMat),
             StructureType.SlagSink => RoutingStructuresFactory.CreateSlagSink(metalMat),
+            StructureType.PipeValve => RoutingStructuresFactory.CreatePipeValve(metalMat),
             _ => RoutingStructuresFactory.CreateSupportPole(1.15f, metalMat)
         };
 
@@ -111,6 +112,7 @@ public static class PrefabRegistry
             StructureType.SteamTurbine => 3.55f,
             StructureType.StorageDepot => 3.05f,
             StructureType.SlagSink => 3.35f,
+            StructureType.PipeValve => 1.85f,
             _ => 3.40f
         };
 
@@ -223,85 +225,90 @@ public static class PrefabRegistry
                 break;
 
             case StructureType.SteamMiner:
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.92f, -2.35f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 4.65f, 1.48f), Mathf.Pi);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.92f, -2.35f), 0.0f, type);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 4.65f, 1.48f), Mathf.Pi, type);
                 break;
 
             case StructureType.ElectricMiner:
             case StructureType.LaserOpticMiner:
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.92f, -2.35f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.92f, -2.35f), 0.0f, type);
                 break;
 
             case StructureType.WaterBoiler:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.78f, 2.58f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(1.48f, 0.92f, -2.38f), 0.0f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 6.26f, 1.35f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.78f, 2.58f), 0.0f, type);
+                AddPort(root, "Port_PipeIn_0", new Vector3(1.48f, 0.92f, -2.38f), 0.0f, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 6.26f, 1.35f), 0.0f, type);
                 break;
 
             case StructureType.WaterPump:
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.15f, 1.72f), Mathf.Pi);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 1.15f, -1.72f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.15f, 1.72f), Mathf.Pi, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 1.15f, -1.72f), 0.0f, type);
                 break;
 
             case StructureType.WaterTower:
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.05f, 2.52f), Mathf.Pi);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 1.05f, -2.52f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.05f, 2.52f), Mathf.Pi, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 1.05f, -2.52f), 0.0f, type);
                 break;
 
             case StructureType.SteamTurbine:
-                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.05f, 2.95f), Mathf.Pi);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 5.15f, -0.85f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 1.05f, 2.95f), Mathf.Pi, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 5.15f, -0.85f), 0.0f, type);
                 break;
 
             case StructureType.ManualBloomery:
-                AddPort(root, "Port_BeltIn_0", new Vector3(-0.82f, 0.72f, 2.25f), 0.0f);
-                AddPort(root, "Port_BeltIn_1", new Vector3(0.82f, 0.72f, 2.25f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f);
-                AddPort(root, "Port_BeltOut_1", new Vector3(2.25f, 0.72f, 0.0f), -Mathf.Pi * 0.5f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 4.86f, 0.0f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-0.82f, 0.72f, 2.25f), 0.0f, type);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.82f, 0.72f, 2.25f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_1", new Vector3(2.25f, 0.72f, 0.0f), -Mathf.Pi * 0.5f, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 4.86f, 0.0f), 0.0f, type);
                 break;
 
             case StructureType.Smelter:
-                AddPort(root, "Port_BeltIn_0", new Vector3(-1.25f, 0.88f, 3.72f), 0.0f);
-                AddPort(root, "Port_BeltIn_1", new Vector3(1.25f, 0.88f, 3.72f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -3.72f), 0.0f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(-1.45f, 8.10f, 1.05f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-1.25f, 0.88f, 3.72f), 0.0f, type);
+                AddPort(root, "Port_BeltIn_1", new Vector3(1.25f, 0.88f, 3.72f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -3.72f), 0.0f, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(-1.45f, 8.10f, 1.05f), 0.0f, type);
                 break;
 
             case StructureType.PortalGate:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.78f, 1.85f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.78f, -1.85f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.78f, 1.85f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.78f, -1.85f), 0.0f, type);
                 break;
 
             case StructureType.ChemicalReactor:
-                AddPort(root, "Port_BeltIn_0", new Vector3(-1.85f, 0.88f, 5.22f), 0.0f);
-                AddPort(root, "Port_BeltIn_1", new Vector3(0.0f, 0.88f, 5.22f), 0.0f);
-                AddPort(root, "Port_BeltIn_2", new Vector3(1.85f, 0.88f, 5.22f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 2.35f), -Mathf.Pi * 0.5f);
-                AddPort(root, "Port_PipeOut_0", new Vector3(-3.65f, 1.05f, -2.35f), Mathf.Pi * 0.5f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-1.85f, 0.88f, 5.22f), 0.0f, type);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.0f, 0.88f, 5.22f), 0.0f, type);
+                AddPort(root, "Port_BeltIn_2", new Vector3(1.85f, 0.88f, 5.22f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f, type);
+                AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 2.35f), -Mathf.Pi * 0.5f, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(-3.65f, 1.05f, -2.35f), Mathf.Pi * 0.5f, type);
                 break;
 
             case StructureType.PcbAssembler:
-                AddPort(root, "Port_BeltIn_0", new Vector3(-1.85f, 0.88f, 5.22f), 0.0f);
-                AddPort(root, "Port_BeltIn_1", new Vector3(0.0f, 0.88f, 5.22f), 0.0f);
-                AddPort(root, "Port_BeltIn_2", new Vector3(1.85f, 0.88f, 5.22f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f);
-                AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 0.0f), -Mathf.Pi * 0.5f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-1.85f, 0.88f, 5.22f), 0.0f, type);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.0f, 0.88f, 5.22f), 0.0f, type);
+                AddPort(root, "Port_BeltIn_2", new Vector3(1.85f, 0.88f, 5.22f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f, type);
+                AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 0.0f), -Mathf.Pi * 0.5f, type);
                 break;
 
             case StructureType.StorageDepot:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 2.25f), 0.0f);
-                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 2.25f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f, type);
                 break;
 
             case StructureType.SlagSink:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 1.75f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 1.75f), 0.0f, type);
+                break;
+
+            case StructureType.PipeValve:
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.72f, 0.92f), Mathf.Pi, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 0.72f, -0.92f), 0.0f, type);
                 break;
         }
     }
 
-    private static void AddPort(Node3D root, string name, Vector3 pos, float yawRad)
+    private static void AddPort(Node3D root, string name, Vector3 pos, float yawRad, StructureType ownerType = StructureType.Floor)
     {
         root.AddChild(new Marker3D
         {
@@ -316,10 +323,22 @@ public static class PrefabRegistry
         bool isPipeOut = name.StartsWith("Port_PipeOut");
         if (!isBeltIn && !isBeltOut && !isPipeIn && !isPipeOut) return;
 
-        Color col = isBeltIn ? new Color(0.79f, 0.45f, 0.23f)
-            : isBeltOut ? new Color(0.40f, 0.66f, 0.44f)
-            : isPipeIn ? new Color(0.30f, 0.64f, 0.66f)
-            : new Color(0.83f, 0.85f, 0.83f);
+        Color col;
+        if (isBeltIn) col = new Color(0.84f, 0.48f, 0.22f);
+        else if (isBeltOut) col = new Color(0.38f, 0.74f, 0.44f);
+        else if (isPipeIn)
+        {
+            bool steamIn = ownerType is StructureType.SteamMiner or StructureType.SteamTurbine or StructureType.WaterPump;
+            col = steamIn ? new Color(0.90f, 0.94f, 0.95f) : new Color(0.20f, 0.68f, 0.88f);
+        }
+        else
+        {
+            bool waterOut = ownerType is StructureType.WaterPump or StructureType.WaterTower;
+            bool chemOut = ownerType == StructureType.ChemicalReactor;
+            col = waterOut ? new Color(0.18f, 0.72f, 0.92f)
+                : chemOut ? new Color(0.30f, 0.80f, 0.46f)
+                : new Color(0.92f, 0.95f, 0.96f);
+        }
 
         var st = MeshBuilderUtil.BeginFlatMesh();
         float tipZ = (isBeltIn || isPipeIn) ? -0.22f : 0.22f;

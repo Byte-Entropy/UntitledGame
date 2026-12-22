@@ -89,6 +89,18 @@ public static class SplineLogisticsMeshBuilder
 
                 AddFlatQuad(st, p0 + o0a, p0 + o0b, p1 + o1b, p1 + o1a, noUv, c);
             }
+
+            if (i % 3 == 1 && !isFlange)
+            {
+                Vector3 fwd = (p1 - p0).Normalized();
+                Vector3 mid = (p0 + p1) * 0.5f + u0 * (rad + 0.03f);
+                Vector3 tip = mid + fwd * 0.24f;
+                Vector3 wingL = mid - fwd * 0.14f - r0 * 0.18f;
+                Vector3 wingR = mid - fwd * 0.14f + r0 * 0.18f;
+                Color brassArrow = new(0.80f, 0.62f, 0.24f);
+                MeshBuilderUtil.AddTri(st, wingL, tip, wingR, brassArrow);
+                MeshBuilderUtil.AddTri(st, wingR, tip, wingL, brassArrow);
+            }
         }
 
         return st.Commit();

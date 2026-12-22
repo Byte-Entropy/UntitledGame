@@ -240,6 +240,10 @@ public static class IndustrialTheme
                 $"<polygon points='3,5 21,5 17,13 7,13' fill='none' stroke='#c89b3c' stroke-width='1.8'/>" +
                 $"<rect x='6' y='13' width='12' height='7' fill='{hex}' stroke='#d4d8d4' stroke-width='1.4'/>" +
                 $"<line x1='9' y1='8' x2='15' y2='11' stroke='#b84a46' stroke-width='1.8'/>",
+            Craftory.Simulation.StructureType.PipeValve =>
+                $"<line x1='2' y1='15' x2='22' y2='15' stroke='{hex}' stroke-width='3.2'/>" +
+                $"<line x1='12' y1='6' x2='12' y2='15' stroke='#d4d8d4' stroke-width='2.0'/>" +
+                $"<circle cx='12' cy='6' r='4' fill='none' stroke='#b84a46' stroke-width='2.0'/>",
             _ =>
                 $"<rect x='4' y='4' width='16' height='16' fill='none' stroke='{hex}' stroke-width='1.8'/>"
         };

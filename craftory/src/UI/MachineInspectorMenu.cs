@@ -45,6 +45,7 @@ public partial class MachineInspectorMenu : CanvasLayer
     private Button _slagBtn = null!;
     private Button _collectBtn = null!;
     private Button _flushPipeBtn = null!;
+    private Button _valveToggleBtn = null!;
     private bool _isOpen;
 
     public bool IsOpen => _isOpen;
@@ -178,6 +179,7 @@ public partial class MachineInspectorMenu : CanvasLayer
         _loadInputBtn.Visible = false;
         _slagBtn.Visible = false;
         _collectBtn.Visible = false;
+        _valveToggleBtn.Visible = false;
         _flushPipeBtn.Visible = true;
     }
 
@@ -349,6 +351,11 @@ public partial class MachineInspectorMenu : CanvasLayer
 
         _slagBtn.Visible = m.Kind == MachineKind.ManualBloomery && m.SlagCount > 0;
         _collectBtn.Visible = m.OutputCount > 0;
+        _valveToggleBtn.Visible = m.Kind == MachineKind.PipeValve;
+        if (m.Kind == MachineKind.PipeValve)
+        {
+            _valveToggleBtn.Text = m.ValveOpen ? "CLOSE VALVE" : "OPEN VALVE";
+        }
     }
 
     private bool CanLoadAnyIngredientFromPlayer(FactoryMachine m)
@@ -597,6 +604,15 @@ public partial class MachineInspectorMenu : CanvasLayer
             if (taken > 0) _player.AddItem(item, taken);
         };
         actions.AddChild(_collectBtn);
+
+        _valveToggleBtn = CreateActionBtn("CLOSE VALVE", IndustrialTheme.SignalFluid);
+        _valveToggleBtn.Pressed += () =>
+        {
+            if (_machine == null) return;
+            _machine.ValveOpen = !_machine.ValveOpen;
+            Craftory.Audio.IndustrialAudioManager.PlayUiClick();
+        };
+        actions.AddChild(_valveToggleBtn);
 
         _flushPipeBtn = CreateActionBtn("FLUSH PIPE", IndustrialTheme.SignalWarn);
         _flushPipeBtn.Visible = false;
