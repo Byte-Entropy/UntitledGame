@@ -7,7 +7,7 @@ using Godot;
 
 namespace Craftory.Rendering;
 
-public partial class CompanionDog : Node3D
+public partial class CompanionDog : CharacterBody3D
 {
     public const float MaxHealth = 60.0f;
 
@@ -36,14 +36,18 @@ public partial class CompanionDog : Node3D
 
     public override void _Ready()
     {
+        SetMeta("companion_dog", true);
+        FloorMaxAngle = Mathf.DegToRad(56.0f);
+        FloorSnapLength = 0.35f;
+
         BuildVisual();
-        BuildInteractCollider();
+        BuildPhysicsCollider();
 
         if (_player != null)
         {
             Vector3 p = _player.GlobalPosition + new Vector3(2.4f, 0.0f, 2.0f);
             float gy = _terrain != null ? _terrain.SampleHeightAtWorld(p.X, p.Z) : p.Y;
-            GlobalPosition = new Vector3(p.X, gy, p.Z);
+            GlobalPosition = new Vector3(p.X, gy + 0.5f, p.Z);
         }
     }
 
@@ -90,17 +94,38 @@ public partial class CompanionDog : Node3D
         }
     }
 
-    public override void _Process(double delta)
+    public override void _PhysicsProcess(double delta)
     {
         if (_player == null || _terrain == null) return;
         float dt = (float)delta;
         _bobTime += dt;
 
+        Vector3 vel = Velocity;
+        float wl = _terrain.Generator?.WaterLevel ?? InfiniteWorldGenerator.DefaultWaterLevel;
+        bool inWater = GlobalPosition.Y < wl - 0.15f;
+
+        if (inWater)
+        {
+            vel.Y = Mathf.Lerp(vel.Y, Mathf.Clamp((wl - 0.25f - GlobalPosition.Y) * 6.0f, -3.0f, 4.5f), Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+        }
+        else if (!IsOnFloor())
+        {
+            vel.Y -= 22.0f * dt;
+        }
+        else if (vel.Y < 0.0f)
+        {
+            vel.Y = 0.0f;
+        }
+
         if (IsSleeping)
         {
             Health = Mathf.Min(MaxHealth, Health + 5.0f * dt);
-            _visualRoot.Scale = _visualRoot.Scale.Lerp(new Vector3(1.1f, 0.48f, 1.15f), Mathf.Clamp(dt * 6.0f, 0.0f, 1.0f));
-            TryPlayAnim("Death", "Sleep", "Idle");
+            vel.X = 0.0f;
+            vel.Z = 0.0f;
+            Velocity = vel;
+            MoveAndSlide();
+            _visualRoot.Scale = _visualRoot.Scale.Lerp(new Vector3(1.05f, 0.55f, 1.10f), Mathf.Clamp(dt * 6.0f, 0.0f, 1.0f));
+            TryPlayAnim("death", "sleep", "idle");
             if (Health >= MaxHealth - 0.1f)
             {
                 Health = MaxHealth;
@@ -122,15 +147,20 @@ public partial class CompanionDog : Node3D
         {
             Vector3 snap = targetPos - _player.GlobalTransform.Basis.Z * -2.6f;
             float gy = _terrain.SampleHeightAtWorld(snap.X, snap.Z);
-            GlobalPosition = new Vector3(snap.X, gy, snap.Z);
+            GlobalPosition = new Vector3(snap.X, Mathf.Max(gy, targetPos.Y) + 0.5f, snap.Z);
+            Velocity = Vector3.Zero;
             return;
         }
 
         if (IsSitting)
         {
-            _visualRoot.Scale = _visualRoot.Scale.Lerp(new Vector3(1.0f, 0.78f, 1.0f), Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+            vel.X = 0.0f;
+            vel.Z = 0.0f;
+            Velocity = vel;
+            MoveAndSlide();
+            _visualRoot.Scale = _visualRoot.Scale.Lerp(new Vector3(1.0f, 0.82f, 1.0f), Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
             _visualRoot.Position = _visualRoot.Position.Lerp(Vector3.Zero, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
-            TryPlayAnim("Idle", "Sit", "Idle");
+            TryPlayAnim("idle", "sit", "eat");
             return;
         }
 
@@ -140,20 +170,34 @@ public partial class CompanionDog : Node3D
         {
             float speed = dist > 9.5f ? 10.5f : 6.4f;
             Vector3 dir = toPlayer / dist;
-            Vector3 next = GlobalPosition + dir * (speed * dt);
-            float gy = _terrain.SampleHeightAtWorld(next.X, next.Z);
-            float wl = _terrain.Generator?.WaterLevel ?? InfiniteWorldGenerator.DefaultWaterLevel;
-            GlobalPosition = new Vector3(next.X, Mathf.Max(gy, wl - 0.15f), next.Z);
+            vel.X = dir.X * speed;
+            vel.Z = dir.Z * speed;
+
+            if (IsOnFloor() && IsOnWall())
+            {
+                vel.Y = 7.2f;
+            }
+
+            Velocity = vel;
+            MoveAndSlide();
 
             float targetYaw = Mathf.Atan2(dir.X, dir.Z);
             Rotation = new Vector3(0.0f, Mathf.LerpAngle(Rotation.Y, targetYaw, Mathf.Clamp(dt * 9.0f, 0.0f, 1.0f)), 0.0f);
-            _visualRoot.Position = new Vector3(0.0f, Mathf.Abs(Mathf.Sin(_bobTime * (speed > 8.0f ? 14.0f : 9.0f))) * 0.12f, 0.0f);
-            TryPlayAnim(speed > 8.0f ? "Gallop" : "Walk", "Run", "Walk");
+            if (_animPlayer == null)
+            {
+                _visualRoot.Position = new Vector3(0.0f, Mathf.Abs(Mathf.Sin(_bobTime * (speed > 8.0f ? 14.0f : 9.0f))) * 0.12f, 0.0f);
+            }
+            TryPlayAnim(speed > 8.0f ? "gallop" : "walk", "run", "walk");
         }
         else
         {
+            vel.X = Mathf.Lerp(vel.X, 0.0f, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
+            vel.Z = Mathf.Lerp(vel.Z, 0.0f, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
+            Velocity = vel;
+            MoveAndSlide();
+
             _visualRoot.Position = _visualRoot.Position.Lerp(Vector3.Zero, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
-            TryPlayAnim("Idle", "Idle_2", "Idle");
+            TryPlayAnim("idle", "idle_2", "idle");
             UpdateOrePointing(dt);
         }
 
@@ -250,6 +294,7 @@ public partial class CompanionDog : Node3D
             model.Scale = new Vector3(0.42f, 0.42f, 0.42f);
             _visualRoot.AddChild(model);
             _animPlayer = FindAnimationPlayer(model);
+            ConfigureLoopingAnimations(_animPlayer);
         }
         else
         {
@@ -292,31 +337,54 @@ public partial class CompanionDog : Node3D
         _visualRoot.AddChild(_carriedItemVisual);
     }
 
-    private void BuildInteractCollider()
+    private void BuildPhysicsCollider()
     {
-        var body = new StaticBody3D { Name = "DogInteractBody" };
-        body.SetMeta("companion_dog", true);
-        body.AddChild(new CollisionShape3D
+        AddChild(new CollisionShape3D
         {
-            Position = new Vector3(0.0f, 0.50f, 0.0f),
-            Shape = new BoxShape3D { Size = new Vector3(0.9f, 1.0f, 1.2f) }
+            Name = "DogCollider",
+            Position = new Vector3(0.0f, 0.46f, 0.0f),
+            Shape = new CapsuleShape3D { Radius = 0.36f, Height = 0.92f }
         });
-        AddChild(body);
     }
 
-    private void TryPlayAnim(string primary, string alt1, string alt2)
+    private void TryPlayAnim(string key1, string key2, string key3)
     {
-        if (_animPlayer == null) return;
-        string? pick = _animPlayer.HasAnimation(primary) ? primary
-            : _animPlayer.HasAnimation(alt1) ? alt1
-            : _animPlayer.HasAnimation(alt2) ? alt2 : null;
-        if (pick != null && _animPlayer.CurrentAnimation != pick)
+        PlayFuzzyAnimation(_animPlayer, key1, key2, key3);
+    }
+
+    public static void ConfigureLoopingAnimations(AnimationPlayer? ap)
+    {
+        if (ap == null) return;
+        foreach (string name in ap.GetAnimationList())
         {
-            _animPlayer.Play(pick);
+            Animation? anim = ap.GetAnimation(name);
+            if (anim == null) continue;
+            bool oneShot = name.Contains("death", StringComparison.OrdinalIgnoreCase);
+            anim.LoopMode = oneShot ? Animation.LoopModeEnum.None : Animation.LoopModeEnum.Linear;
         }
     }
 
-    private static AnimationPlayer? FindAnimationPlayer(Node root)
+    public static void PlayFuzzyAnimation(AnimationPlayer? ap, string key1, string key2, string key3)
+    {
+        if (ap == null) return;
+        string? pick = FindMatchingAnim(ap, key1) ?? FindMatchingAnim(ap, key2) ?? FindMatchingAnim(ap, key3);
+        if (pick != null && ap.CurrentAnimation != pick)
+        {
+            ap.Play(pick, customBlend: 0.15);
+        }
+    }
+
+    private static string? FindMatchingAnim(AnimationPlayer ap, string keyword)
+    {
+        string[] list = ap.GetAnimationList();
+        for (int i = 0; i < list.Length; i++)
+        {
+            if (list[i].Contains(keyword, StringComparison.OrdinalIgnoreCase)) return list[i];
+        }
+        return null;
+    }
+
+    public static AnimationPlayer? FindAnimationPlayer(Node root)
     {
         if (root is AnimationPlayer ap) return ap;
         foreach (Node c in root.GetChildren())

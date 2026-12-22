@@ -2,9 +2,9 @@
 
 ; Lagoon - warm green pond water. Cloudy procedural foam, softer specular.
 
-[ext_resource type="Shader" path="res://Shaders/EA_CoolWater.gdshader" id="1_shader"]
-[ext_resource type="Texture2D" path="res://Textures/EA_Water_Normal.tres" id="2_nmap"]
-[ext_resource type="Texture2D" path="res://Textures/EA_Foam_Voronoi.tres" id="3_foam"]
+[ext_resource type="Shader" path="res://assets/external/Water/Shaders/EA_CoolWater.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/external/Water/Textures/EA_Water_Normal.tres" id="2_nmap"]
+[ext_resource type="Texture2D" path="res://assets/external/Water/Textures/EA_Foam_Voronoi.tres" id="3_foam"]
 
 [resource]
 render_priority = 0

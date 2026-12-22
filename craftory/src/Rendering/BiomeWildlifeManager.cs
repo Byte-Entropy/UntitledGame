@@ -14,6 +14,7 @@ public partial class BiomeWildlifeManager : Node3D
     {
         public int Id;
         public Node3D Node = null!;
+        public AnimationPlayer? Anim;
         public TerrainBiome HomeBiome;
         public bool Hostile;
         public float Health;
@@ -150,6 +151,11 @@ public partial class BiomeWildlifeManager : Node3D
                 {
                     a.WanderDir = -a.WanderDir;
                 }
+                CompanionDog.PlayFuzzyAnimation(a.Anim, speed > 4.5f ? "gallop" : "walk", "run", "walk");
+            }
+            else
+            {
+                CompanionDog.PlayFuzzyAnimation(a.Anim, "idle", "eat", "idle");
             }
         }
     }
@@ -175,10 +181,14 @@ public partial class BiomeWildlifeManager : Node3D
         node.Position = new Vector3(wx, gy, wz);
         AddChild(node);
 
+        AnimationPlayer? anim = CompanionDog.FindAnimationPlayer(node);
+        CompanionDog.ConfigureLoopingAnimations(anim);
+
         _agents.Add(new WildlifeAgent
         {
             Id = id,
             Node = node,
+            Anim = anim,
             HomeBiome = b,
             Hostile = hostile,
             Health = hostile ? 50.0f : 30.0f,

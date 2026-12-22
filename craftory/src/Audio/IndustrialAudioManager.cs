@@ -131,7 +131,15 @@ public partial class IndustrialAudioManager : Node
     {
         if (ResourceLoader.Exists(path) && GD.Load<AudioStream>(path) is AudioStream ext)
         {
-            if (ext is AudioStreamWav wav) wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+            if (ext is AudioStreamWav rawWav)
+            {
+                var wav = (AudioStreamWav)rawWav.Duplicate();
+                wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+                wav.LoopBegin = 0;
+                int totalFrames = (int)(wav.GetLength() * wav.MixRate);
+                if (totalFrames > 0) wav.LoopEnd = totalFrames;
+                return wav;
+            }
             return ext;
         }
         return fallback;
@@ -171,9 +179,9 @@ public partial class IndustrialAudioManager : Node
             {
                 Name = $"MachineLoop_{machineId}",
                 Stream = GetLoopFor(kind),
-                MaxDistance = MaxLoopDistance,
-                UnitSize = 5.5f,
-                VolumeDb = -13.0f,
+                MaxDistance = 42.0f,
+                UnitSize = 9.0f,
+                VolumeDb = -6.5f,
                 AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance
             };
             AddChild(player);
@@ -184,7 +192,7 @@ public partial class IndustrialAudioManager : Node
         if (!player.Playing)
         {
             player.PitchScale = 0.96f + (machineId % 7) * 0.014f;
-            player.Play((float)(Random.Shared.NextDouble() * 1.2));
+            player.Play();
         }
     }
 
