@@ -93,8 +93,8 @@ public static class StructureMeshFactory
                 offset = new Vector3(0.0f, 2.45f, 0.0f);
                 break;
             case StructureType.WaterBoiler:
-                size = new Vector3(3.8f, 4.2f, 5.2f);
-                offset = new Vector3(0.0f, 2.1f, 0.0f);
+                size = new Vector3(3.8f, 6.3f, 5.2f);
+                offset = new Vector3(0.0f, 3.15f, 0.0f);
                 break;
             case StructureType.WaterPump:
                 size = new Vector3(3.2f, 3.6f, 3.2f);

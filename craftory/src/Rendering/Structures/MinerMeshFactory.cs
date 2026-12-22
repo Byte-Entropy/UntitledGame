@@ -30,6 +30,8 @@ public static class MinerMeshFactory
         Color tankSteel = new(0.42f, 0.45f, 0.49f);
 
         Vector3 crown = new(0.0f, 4.65f, 0.0f);
+        MeshBuilderUtil.AddBox(frameSt, new Vector3(0.0f, 0.16f, 0.0f), new Vector3(4.80f, 0.32f, 4.80f), ironDark);
+        MeshBuilderUtil.AddBox(frameSt, new Vector3(0.0f, -0.55f, 0.0f), new Vector3(4.40f, 1.10f, 4.40f), ironDark);
         Vector3[] midPoints = new Vector3[3];
         for (int i = 0; i < 3; i++)
         {
@@ -117,6 +119,8 @@ public static class MinerMeshFactory
         Color darkSteel = new(0.24f, 0.27f, 0.30f);
         Color copperCoil = new(0.68f, 0.40f, 0.22f);
 
+        MeshBuilderUtil.AddBox(bodySt, new Vector3(0.0f, 0.16f, 0.0f), new Vector3(4.60f, 0.32f, 4.60f), darkSteel);
+        MeshBuilderUtil.AddBox(bodySt, new Vector3(0.0f, -0.55f, 0.0f), new Vector3(4.20f, 1.10f, 4.20f), darkSteel);
         MeshBuilderUtil.AddBox(bodySt, new Vector3(-1.55f, 1.10f, -1.55f), new Vector3(0.54f, 2.20f, 0.54f), darkSteel);
         MeshBuilderUtil.AddBox(bodySt, new Vector3(1.55f, 1.10f, -1.55f), new Vector3(0.54f, 2.20f, 0.54f), darkSteel);
         MeshBuilderUtil.AddBox(bodySt, new Vector3(-1.55f, 1.10f, 1.55f), new Vector3(0.54f, 2.20f, 0.54f), darkSteel);
@@ -178,6 +182,8 @@ public static class MinerMeshFactory
         Color titaniumDark = new(0.25f, 0.29f, 0.34f);
         Color goldTrim = new(0.78f, 0.62f, 0.22f);
 
+        MeshBuilderUtil.AddBox(gantrySt, new Vector3(0.0f, 0.16f, 0.0f), new Vector3(4.90f, 0.32f, 4.60f), titaniumDark);
+        MeshBuilderUtil.AddBox(gantrySt, new Vector3(0.0f, -0.55f, 0.0f), new Vector3(4.50f, 1.10f, 4.20f), titaniumDark);
         MeshBuilderUtil.AddBox(gantrySt, new Vector3(-1.95f, 0.27f, 0.0f), new Vector3(0.88f, 0.54f, 3.85f), titaniumDark);
         MeshBuilderUtil.AddBox(gantrySt, new Vector3(1.95f, 0.27f, 0.0f), new Vector3(0.88f, 0.54f, 3.85f), titaniumDark);
 

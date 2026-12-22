@@ -186,7 +186,9 @@ public partial class InteractionHud : CanvasLayer
         if (_buildController != null && _buildController.IsBuildModeActive)
         {
             string piece = PlacedStructure.GetDisplayName(_buildController.SelectedType).ToUpperInvariant();
-            string mode = PlacedStructure.GetModeName(_buildController.CurrentBuildMode).ToUpperInvariant();
+            string mode = (_buildController.SelectedType == StructureType.Stairs && _buildController.CurrentBuildMode == BuildMode.Horizontal)
+                ? "DIAGONAL"
+                : PlacedStructure.GetModeName(_buildController.CurrentBuildMode).ToUpperInvariant();
             string wheelKey = KeybindConfig.GetKeyName(GameAction.BuildWheel);
             string modeKey = KeybindConfig.GetKeyName(GameAction.BuildMode);
             string disKey = KeybindConfig.GetKeyName(GameAction.DismantleMode);

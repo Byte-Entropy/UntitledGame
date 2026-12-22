@@ -106,7 +106,11 @@ public static class WaterBoilerFactory
         Color brass = new(0.74f, 0.58f, 0.24f);
 
         var st = MeshBuilderUtil.BeginFlatMesh();
-        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.22f, 0.0f), new Vector3(3.20f, 0.44f, 3.20f), dark);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.22f, 0.0f), new Vector3(4.40f, 0.44f, 4.40f), dark);
+        MeshBuilderUtil.AddBox(st, new Vector3(-2.05f, 0.56f, -2.05f), new Vector3(0.24f, 0.28f, 0.24f), brass);
+        MeshBuilderUtil.AddBox(st, new Vector3(2.05f, 0.56f, -2.05f), new Vector3(0.24f, 0.28f, 0.24f), brass);
+        MeshBuilderUtil.AddBox(st, new Vector3(-2.05f, 0.56f, 2.05f), new Vector3(0.24f, 0.28f, 0.24f), brass);
+        MeshBuilderUtil.AddBox(st, new Vector3(2.05f, 0.56f, 2.05f), new Vector3(0.24f, 0.28f, 0.24f), brass);
         MeshBuilderUtil.AddFrustumY(st, new Vector3(0.0f, -2.40f, 0.0f), 2.95f, 0.42f, 0.36f, 6, copper);
         MeshBuilderUtil.AddFrustumY(st, new Vector3(0.0f, 0.44f, 0.0f), 2.45f, 0.78f, 0.72f, 8, steel);
         MeshBuilderUtil.AddFrustumY(st, new Vector3(0.0f, 1.25f, 0.0f), 0.18f, 0.86f, 0.86f, 8, brass);

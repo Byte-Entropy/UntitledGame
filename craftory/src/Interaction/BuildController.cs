@@ -728,12 +728,15 @@ public partial class BuildController : Node3D
         bool isBelt = _selectedType == StructureType.Belt;
         Camera3D cam = _player.ActiveCamera;
         Vector3 origin = cam.GlobalPosition;
-        Vector3 end = origin - cam.GlobalTransform.Basis.Z * BuildReach;
+        Vector3 rayDir = -cam.GlobalTransform.Basis.Z;
+        Vector3 end = origin + rayDir * BuildReach;
         var query = PhysicsRayQueryParameters3D.Create(origin, end);
         query.Exclude = new Godot.Collections.Array<Rid> { _player.GetRid() };
 
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count == 0)
+        ConnectionPort? rayPort = FindPortNearLookRay(origin, rayDir, BuildReach, isBelt, _splineStartActive ? _splineStartPortId : -1);
+
+        if (hit.Count == 0 && rayPort == null)
         {
             _splineGhost.Visible = false;
             _portHighlightMesh.Visible = false;
@@ -741,8 +744,8 @@ public partial class BuildController : Node3D
             return;
         }
 
-        Vector3 hitPos = hit["position"].AsVector3();
-        ConnectionPort? snapped = _simRunner.World.Ports.FindNearestCompatiblePort(
+        Vector3 hitPos = hit.Count > 0 ? hit["position"].AsVector3() : new Vector3(rayPort!.X, rayPort.Y, rayPort.Z);
+        ConnectionPort? snapped = rayPort ?? _simRunner.World.Ports.FindNearestCompatiblePort(
             hitPos.X, hitPos.Y, hitPos.Z,
             isBelt,
             lookingForEnd: _splineStartActive,
@@ -1247,10 +1250,21 @@ public partial class BuildController : Node3D
             if (hitStruct != null && hitStruct.Type == StructureType.Floor)
             {
                 Vector3 structCenter = new((hitStruct.GridX + 0.5f) * tile, hitStruct.BaseY, (hitStruct.GridZ + 0.5f) * tile);
-                (int ox, int oz) = PickEdgeOffset(hitPos - structCenter, hitNormal);
-                gx = hitStruct.GridX + ox;
-                gz = hitStruct.GridZ + oz;
-                baseY = hitStruct.BaseY;
+                Vector3 localHit = hitPos - structCenter;
+                bool centerTop = hitNormal.Y > 0.70f && Mathf.Abs(localHit.X) < tile * 0.30f && Mathf.Abs(localHit.Z) < tile * 0.30f;
+                if (centerTop)
+                {
+                    gx = hitStruct.GridX;
+                    gz = hitStruct.GridZ;
+                    baseY = hitStruct.BaseY + StructureMeshFactory.FloorThickness;
+                }
+                else
+                {
+                    (int ox, int oz) = PickEdgeOffset(localHit, hitNormal);
+                    gx = hitStruct.GridX + ox;
+                    gz = hitStruct.GridZ + oz;
+                    baseY = hitStruct.BaseY;
+                }
             }
             else
             {
@@ -1260,6 +1274,32 @@ public partial class BuildController : Node3D
                 float groundY = _terrain.SampleHeightAtWorld(wx, wz);
                 baseY = hardSnap ? Mathf.Round(groundY * 2.0f) / 2.0f : Mathf.Round(groundY * 4.0f) / 4.0f;
                 if (_terrain.IsWaterAtWorld(wx, wz)) validRule = false;
+            }
+        }
+        else if (_selectedType == StructureType.Stairs)
+        {
+            if (hitStruct != null && hitStruct.Type == StructureType.Stairs)
+            {
+                yaw = hitStruct.YawSteps;
+                (int fwdX, int fwdZ) = YawToGridStep(yaw);
+                bool goUp = hitPos.Y >= hitStruct.BaseY + StructureMeshFactory.WallHeight * 0.45f;
+                gx = hitStruct.GridX + (goUp ? fwdX : -fwdX);
+                gz = hitStruct.GridZ + (goUp ? fwdZ : -fwdZ);
+                baseY = hitStruct.BaseY + (goUp ? StructureMeshFactory.WallHeight : -StructureMeshFactory.WallHeight);
+            }
+            else if (hitStruct != null && (hitStruct.Type == StructureType.Floor || hitStruct.Type == StructureType.Roof))
+            {
+                gx = hitStruct.GridX;
+                gz = hitStruct.GridZ;
+                float thick = hitStruct.Type == StructureType.Floor ? StructureMeshFactory.FloorThickness : StructureMeshFactory.RoofThickness;
+                baseY = hitStruct.BaseY + thick;
+            }
+            else
+            {
+                (gx, gz) = _terrain.WorldToGrid(hitPos.X, hitPos.Z);
+                float wx = (gx + 0.5f) * tile;
+                float wz = (gz + 0.5f) * tile;
+                baseY = Mathf.Round(_terrain.SampleHeightAtWorld(wx, wz) * 4.0f) / 4.0f;
             }
         }
         else if (_selectedType == StructureType.Wall)
@@ -1339,6 +1379,15 @@ public partial class BuildController : Node3D
         Vector3 finalWorldPos = new((gx + 0.5f) * tile, baseY, (gz + 0.5f) * tile);
         if (validRule && _selectedType is StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner)
         {
+            MineralDeposit? snappedNode = FindClosestDeposit(finalWorldPos, 7.0f);
+            if (snappedNode != null)
+            {
+                float ny = _terrain.SampleHeightAtWorld(snappedNode.WorldX, snappedNode.WorldZ);
+                finalWorldPos = new Vector3(snappedNode.WorldX, ny, snappedNode.WorldZ);
+                (gx, gz) = _terrain.WorldToGrid(snappedNode.WorldX, snappedNode.WorldZ);
+                baseY = ny;
+                occupied = IsOccupied(_selectedType, gx, gz, baseY, yaw);
+            }
             validRule = CanPlaceMinerOnNode(finalWorldPos);
         }
 
@@ -1394,6 +1443,20 @@ public partial class BuildController : Node3D
 
         if (_buildMode == BuildMode.Horizontal)
         {
+            if (_selectedType == StructureType.Stairs)
+            {
+                (int fwdX, int fwdZ) = YawToGridStep(start.YawSteps);
+                int proj = (end.GridX - start.GridX) * fwdX + (end.GridZ - start.GridZ) * fwdZ;
+                int stairSteps = Mathf.Min(Mathf.Abs(proj), 10);
+                int sign = proj >= 0 ? 1 : -1;
+                for (int i = 0; i <= stairSteps; i++)
+                {
+                    AddGridCandidate(tile, start.GridX + fwdX * sign * i, start.GridZ + fwdZ * sign * i,
+                        start.BaseY + sign * i * StructureMeshFactory.WallHeight, start.YawSteps);
+                }
+                return;
+            }
+
             int dx = end.GridX - start.GridX;
             int dz = end.GridZ - start.GridZ;
             int steps;
@@ -1432,9 +1495,7 @@ public partial class BuildController : Node3D
         else if (_buildMode == BuildMode.Vertical)
         {
             if (_selectedType != StructureType.Wall && _selectedType != StructureType.Floor) return;
-            float stepH = _selectedType == StructureType.Floor
-                ? StructureMeshFactory.FloorThickness
-                : StructureMeshFactory.WallHeight;
+            float stepH = StructureMeshFactory.WallHeight;
             int count = Mathf.Clamp(Mathf.RoundToInt((end.BaseY - start.BaseY) / stepH), 0, 10);
             for (int i = 0; i <= count; i++)
             {
@@ -1542,10 +1603,18 @@ public partial class BuildController : Node3D
             });
         }
 
-        Shape3D colShape = StructureMeshFactory.CreateColliderShape(data.Type, out Vector3 colOffset);
         var body = new StaticBody3D { Name = "Collider" };
         body.SetMeta("structure_id", data.Id);
-        body.AddChild(new CollisionShape3D { Position = colOffset, Shape = colShape });
+        if (data.Type == StructureType.WaterPump)
+        {
+            body.AddChild(new CollisionShape3D { Position = new Vector3(0.0f, 0.22f, 0.0f), Shape = new BoxShape3D { Size = new Vector3(4.4f, 0.44f, 4.4f) } });
+            body.AddChild(new CollisionShape3D { Position = new Vector3(0.0f, 1.85f, 0.0f), Shape = new BoxShape3D { Size = new Vector3(1.75f, 3.1f, 1.75f) } });
+        }
+        else
+        {
+            Shape3D colShape = StructureMeshFactory.CreateColliderShape(data.Type, out Vector3 colOffset);
+            body.AddChild(new CollisionShape3D { Position = colOffset, Shape = colShape });
+        }
         root.AddChild(body);
 
         return root;
@@ -2060,6 +2129,63 @@ public partial class BuildController : Node3D
     {
         if (Mathf.Abs(localPos.Z) >= Mathf.Abs(localPos.X)) return localPos.Z <= 0.0f ? 0 : 2;
         return localPos.X < 0.0f ? 1 : 3;
+    }
+
+    private static (int fx, int fz) YawToGridStep(int yawSteps) => (((yawSteps % 4) + 4) % 4) switch
+    {
+        0 => (0, -1),
+        1 => (-1, 0),
+        2 => (0, 1),
+        _ => (1, 0)
+    };
+
+    private MineralDeposit? FindClosestDeposit(Vector3 worldPos, float maxRadius)
+    {
+        if (_terrain == null) return null;
+        MineralDeposit? best = null;
+        float bestSq = maxRadius * maxRadius;
+        foreach (MineralDeposit d in _terrain.GetLoadedDeposits())
+        {
+            float dx = d.WorldX - worldPos.X;
+            float dz = d.WorldZ - worldPos.Z;
+            float dSq = dx * dx + dz * dz;
+            if (dSq <= bestSq)
+            {
+                bestSq = dSq;
+                best = d;
+            }
+        }
+        return best;
+    }
+
+    private ConnectionPort? FindPortNearLookRay(Vector3 origin, Vector3 rayDir, float maxDist, bool isBelt, int excludePortId)
+    {
+        if (_simRunner == null) return null;
+        ConnectionPort? best = null;
+        float bestPerpSq = 1.25f * 1.25f;
+
+        foreach (ConnectionPort p in _simRunner.World.Ports.AllPorts.Values)
+        {
+            if (p.PortId == excludePortId) continue;
+            bool compat = isBelt
+                ? p.Type is PortType.BeltIn or PortType.BeltOut or PortType.Pole
+                : p.Type is PortType.PipeIn or PortType.PipeOut or PortType.PipeBi or PortType.Pole;
+            if (!compat) continue;
+            if (p.Type != PortType.Pole && p.ConnectedSplineId > 0) continue;
+
+            Vector3 pPos = new(p.X, p.Y, p.Z);
+            Vector3 toP = pPos - origin;
+            float proj = toP.Dot(rayDir);
+            if (proj < 0.8f || proj > maxDist) continue;
+
+            float perpSq = (toP - rayDir * proj).LengthSquared();
+            if (perpSq < bestPerpSq)
+            {
+                bestPerpSq = perpSq;
+                best = p;
+            }
+        }
+        return best;
     }
 
     private static int DirToYawSteps(Vector3 dir)
