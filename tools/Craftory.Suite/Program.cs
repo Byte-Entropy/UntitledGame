@@ -56,6 +56,10 @@ public static class Program
         {
             RegressionTests.RunAll(log);
         }
+        if (mode is "bench" or "all")
+        {
+            BenchmarkRunner.RunAll(log);
+        }
 
         log.Summary();
         return log.ErrorCount == 0 ? 0 : 1;
