@@ -142,7 +142,7 @@ public partial class PlayerController : CharacterBody3D
     public bool IsInvulnerable => _fsm.IsInvulnerable;
     public bool IsInWater { get; private set; }
     public float OceanFogIntensity { get; private set; }
-    public float BiomeHazardExposure => _biomeHazardExposure;
+    public float BiomeHazardExposure => Mathf.Abs(_biomeHazardExposure);
     public TerrainBiome ActiveBiomeHazard { get; private set; } = TerrainBiome.Plains;
     public PlayerState FsmState => _fsm.State;
     public Camera3D ActiveCamera => _camera;
@@ -761,38 +761,62 @@ public partial class PlayerController : CharacterBody3D
         if (_terrain?.Generator == null) return;
 
         BiomeSample sample = _terrain.Generator.SampleBiome(GlobalPosition.X, GlobalPosition.Z);
-        bool harsh = sample.Biome != TerrainBiome.Plains && sample.Harshness > 0.15f;
-
-        if (harsh)
+        int era = _simRunner?.World.Progression.CurrentEra ?? 0;
+        float mitigation = era switch
         {
-            ActiveBiomeHazard = sample.Biome;
-            int era = _simRunner?.World.Progression.CurrentEra ?? 0;
-            float mitigation = era switch
-            {
-                0 => 1.0f,
-                1 => 0.78f,
-                2 => 0.56f,
-                3 => 0.34f,
-                _ => 0.18f
-            };
-            float rate = (0.045f + sample.Harshness * 0.075f) * mitigation;
-            _biomeHazardExposure = Mathf.Min(1.0f, _biomeHazardExposure + rate * dt);
+            0 => 1.0f,
+            1 => 0.78f,
+            2 => 0.56f,
+            3 => 0.34f,
+            _ => 0.18f
+        };
 
-            if (_biomeHazardExposure >= 0.999f)
+        bool isHot = (sample.Biome == TerrainBiome.Volcanic || sample.Biome == TerrainBiome.SaltFlats) && sample.Harshness > 0.15f;
+        bool isCold = sample.Biome == TerrainBiome.Mountains && sample.Harshness > 0.15f;
+
+        if (isHot)
+        {
+            if (IsInWater && _biomeHazardExposure > 0.25f)
             {
-                _biomeHazardDamageTimer += dt;
-                if (_biomeHazardDamageTimer >= 1.5f)
-                {
-                    _biomeHazardDamageTimer = 0.0f;
-                    TakeDamage(6.0f);
-                }
+                _biomeHazardExposure = Mathf.Max(0.25f, _biomeHazardExposure - 0.35f * dt);
+            }
+            else if (!IsInWater || _biomeHazardExposure < 0.25f)
+            {
+                float rate = (0.045f + sample.Harshness * 0.075f) * mitigation;
+                float cap = IsInWater ? 0.25f : 1.0f;
+                _biomeHazardExposure = Mathf.Min(cap, _biomeHazardExposure + rate * dt);
+            }
+        }
+        else if (isCold)
+        {
+            float rate = (0.045f + sample.Harshness * 0.075f) * mitigation;
+            if (IsInWater) rate *= 2.4f;
+            if (_biomeHazardExposure > 0.0f) rate *= 1.35f;
+            _biomeHazardExposure = Mathf.Max(-1.0f, _biomeHazardExposure - rate * dt);
+        }
+        else
+        {
+            float coolStep = (IsInWater ? 0.40f : 0.24f) * dt;
+            if (_biomeHazardExposure > 0.0f) _biomeHazardExposure = Mathf.Max(0.0f, _biomeHazardExposure - coolStep);
+            else if (_biomeHazardExposure < 0.0f) _biomeHazardExposure = Mathf.Min(0.0f, _biomeHazardExposure + coolStep);
+        }
+
+        if (_biomeHazardExposure < -0.01f) ActiveBiomeHazard = TerrainBiome.Mountains;
+        else if (_biomeHazardExposure > 0.01f) ActiveBiomeHazard = sample.Biome == TerrainBiome.SaltFlats ? TerrainBiome.SaltFlats : TerrainBiome.Volcanic;
+        else ActiveBiomeHazard = TerrainBiome.Plains;
+
+        if (Mathf.Abs(_biomeHazardExposure) >= 0.999f)
+        {
+            _biomeHazardDamageTimer += dt;
+            if (_biomeHazardDamageTimer >= 1.5f)
+            {
+                _biomeHazardDamageTimer = 0.0f;
+                TakeDamage(6.0f);
             }
         }
         else
         {
-            _biomeHazardExposure = Mathf.Max(0.0f, _biomeHazardExposure - 0.24f * dt);
             _biomeHazardDamageTimer = 0.0f;
-            if (_biomeHazardExposure <= 0.001f) ActiveBiomeHazard = TerrainBiome.Plains;
         }
     }
 

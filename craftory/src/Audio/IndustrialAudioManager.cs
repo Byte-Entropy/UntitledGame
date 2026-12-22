@@ -59,6 +59,25 @@ public partial class IndustrialAudioManager : Node
 
         _birdPlayer = new AudioStreamPlayer { Name = "NatureBirdChirp", Stream = _birdChirp, VolumeDb = -20.5f };
         AddChild(_birdPlayer);
+
+        EnsureMasterBusCompressor();
+    }
+
+    private static void EnsureMasterBusCompressor()
+    {
+        int count = AudioServer.GetBusEffectCount(0);
+        for (int i = 0; i < count; i++)
+        {
+            if (AudioServer.GetBusEffect(0, i) is AudioEffectCompressor) return;
+        }
+        AudioServer.AddBusEffect(0, new AudioEffectCompressor
+        {
+            Threshold = -14.0f,
+            Ratio = 3.0f,
+            AttackUs = 12000.0f,
+            ReleaseMs = 140.0f,
+            Gain = 1.5f
+        });
     }
 
     public override void _Process(double delta)

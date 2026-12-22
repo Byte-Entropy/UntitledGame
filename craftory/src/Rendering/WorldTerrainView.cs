@@ -79,6 +79,14 @@ public partial class WorldTerrainView : Node3D
     private Node3D? _chunksRoot;
     private Node3D? _beaconsRoot;
     private Node3D? _cloudsRoot;
+    private MultiMeshInstance3D? _weatherInst;
+    private MultiMesh? _weatherMm;
+    private Vector3[] _weatherOffsets = Array.Empty<Vector3>();
+    private float _weatherCycleTimer;
+    private bool _plainsRaining = true;
+    private StandardMaterial3D _rainMat = null!;
+    private StandardMaterial3D _snowMat = null!;
+    private StandardMaterial3D _ashMat = null!;
 
     private ShaderMaterial _waterMaterial = null!;
     private ShaderMaterial _grassMaterial = null!;
@@ -168,6 +176,21 @@ public partial class WorldTerrainView : Node3D
                 {
                     ApplyMaskToMultiMesh(rockInst.Multimesh, worldCenter.X, worldCenter.Z, propHalf);
                 }
+                if (chunkNode.GetNodeOrNull<Node3D>("NaturePropColliders") is Node3D propCols)
+                {
+                    foreach (Node c in propCols.GetChildren())
+                    {
+                        if (c is Node3D n && n.HasMeta("prop_x") && n.HasMeta("prop_z"))
+                        {
+                            float px = n.GetMeta("prop_x").AsSingle();
+                            float pz = n.GetMeta("prop_z").AsSingle();
+                            if (Mathf.Abs(px - worldCenter.X) <= propHalf && Mathf.Abs(pz - worldCenter.Z) <= propHalf)
+                            {
+                                n.QueueFree();
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -224,6 +247,7 @@ public partial class WorldTerrainView : Node3D
         }
 
         UpdateCloudDrift((float)delta, focusPos);
+        UpdateWeatherParticles((float)delta, focusPos);
     }
 
     private void RequestEditorRebuild()
@@ -265,6 +289,7 @@ public partial class WorldTerrainView : Node3D
         if (!Engine.IsEditorHint())
         {
             BuildCloudSkyLayer();
+            BuildWeatherSystem();
         }
 
         if (Engine.IsEditorHint())
@@ -504,6 +529,114 @@ public partial class WorldTerrainView : Node3D
         }
     }
 
+    private void BuildWeatherSystem()
+    {
+        if (_weatherInst != null && IsInstanceValid(_weatherInst)) _weatherInst.QueueFree();
+
+        const int count = 220;
+        _weatherOffsets = new Vector3[count];
+        var rng = new Random(_seed ^ 0x7713);
+        for (int i = 0; i < count; i++)
+        {
+            _weatherOffsets[i] = new Vector3(
+                ((float)rng.NextDouble() - 0.5f) * 32.0f,
+                (float)rng.NextDouble() * 18.0f,
+                ((float)rng.NextDouble() - 0.5f) * 32.0f);
+        }
+
+        _weatherMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.34f, 0.06f) },
+            InstanceCount = count
+        };
+
+        _rainMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.66f, 0.78f, 0.84f, 0.52f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        _snowMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.94f, 0.96f, 0.98f, 0.82f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        _ashMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.92f, 0.44f, 0.16f, 0.72f),
+            EmissionEnabled = true,
+            Emission = new Color(0.96f, 0.42f, 0.12f),
+            EmissionEnergyMultiplier = 1.6f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+
+        _weatherInst = new MultiMeshInstance3D
+        {
+            Name = "BiomeWeatherParticles",
+            Multimesh = _weatherMm,
+            MaterialOverride = _rainMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        AddChild(_weatherInst);
+    }
+
+    private void UpdateWeatherParticles(float dt, Vector3 focusPos)
+    {
+        if (_weatherInst == null || _weatherMm == null || Generator == null) return;
+
+        _weatherCycleTimer += dt;
+        if (_weatherCycleTimer >= 75.0f)
+        {
+            _weatherCycleTimer = 0.0f;
+            _plainsRaining = !_plainsRaining;
+        }
+
+        TerrainBiome b = Generator.SampleBiome(focusPos.X, focusPos.Z).Biome;
+        bool active = b == TerrainBiome.Mountains || b == TerrainBiome.Volcanic || (b == TerrainBiome.Plains && _plainsRaining);
+        _weatherInst.Visible = active;
+        if (!active) return;
+
+        float fallSpeed;
+        Vector3 scale;
+        float sway;
+        if (b == TerrainBiome.Mountains)
+        {
+            _weatherInst.MaterialOverride = _snowMat;
+            fallSpeed = 2.6f;
+            scale = new Vector3(1.8f, 0.42f, 1.8f);
+            sway = 1.1f;
+        }
+        else if (b == TerrainBiome.Volcanic)
+        {
+            _weatherInst.MaterialOverride = _ashMat;
+            fallSpeed = -1.4f;
+            scale = new Vector3(1.5f, 0.38f, 1.5f);
+            sway = 0.9f;
+        }
+        else
+        {
+            _weatherInst.MaterialOverride = _rainMat;
+            fallSpeed = 16.5f;
+            scale = new Vector3(0.55f, 1.45f, 0.55f);
+            sway = 0.15f;
+        }
+
+        Basis scaledBasis = Basis.Identity.Scaled(scale);
+        for (int i = 0; i < _weatherOffsets.Length; i++)
+        {
+            Vector3 o = _weatherOffsets[i];
+            o.Y -= fallSpeed * dt;
+            o.X += Mathf.Sin(_cloudDriftTime * 1.6f + i) * sway * dt;
+            if (o.Y < -1.0f) o.Y += 18.0f;
+            else if (o.Y > 17.5f) o.Y -= 18.0f;
+            _weatherOffsets[i] = o;
+            _weatherMm.SetInstanceTransform(i, new Transform3D(scaledBasis, focusPos + o));
+        }
+    }
+
     private void AddChunkNatureProps(Node3D chunkNode, WorldChunkData data)
     {
         if (Generator == null) return;
@@ -562,6 +695,9 @@ public partial class WorldTerrainView : Node3D
             }
         }
 
+        var propColliders = new Node3D { Name = "NaturePropColliders" };
+        chunkNode.AddChild(propColliders);
+
         if (trees.Count > 0)
         {
             var mm = new MultiMesh
@@ -570,7 +706,15 @@ public partial class WorldTerrainView : Node3D
                 Mesh = _sharedTreeMesh,
                 InstanceCount = trees.Count
             };
-            for (int i = 0; i < trees.Count; i++) mm.SetInstanceTransform(i, trees[i]);
+            for (int i = 0; i < trees.Count; i++)
+            {
+                mm.SetInstanceTransform(i, trees[i]);
+                var tb = new StaticBody3D { Position = trees[i].Origin + Vector3.Up * 1.6f };
+                tb.SetMeta("prop_x", trees[i].Origin.X);
+                tb.SetMeta("prop_z", trees[i].Origin.Z);
+                tb.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.42f, Height = 3.2f } });
+                propColliders.AddChild(tb);
+            }
             chunkNode.AddChild(new MultiMeshInstance3D
             {
                 Name = "PlainsTrees",
@@ -588,7 +732,15 @@ public partial class WorldTerrainView : Node3D
                 Mesh = _sharedBoulderMesh,
                 InstanceCount = boulders.Count
             };
-            for (int i = 0; i < boulders.Count; i++) mm.SetInstanceTransform(i, boulders[i]);
+            for (int i = 0; i < boulders.Count; i++)
+            {
+                mm.SetInstanceTransform(i, boulders[i]);
+                var bb = new StaticBody3D { Position = boulders[i].Origin + Vector3.Up * 0.45f };
+                bb.SetMeta("prop_x", boulders[i].Origin.X);
+                bb.SetMeta("prop_z", boulders[i].Origin.Z);
+                bb.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = 0.85f } });
+                propColliders.AddChild(bb);
+            }
             chunkNode.AddChild(new MultiMeshInstance3D
             {
                 Name = "Boulders",
