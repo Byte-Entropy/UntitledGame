@@ -78,10 +78,14 @@ public partial class WorldTerrainView : Node3D
     private Node3D? _playerNode;
     private Node3D? _chunksRoot;
     private Node3D? _beaconsRoot;
+    private Node3D? _cloudsRoot;
 
     private ShaderMaterial _waterMaterial = null!;
     private ShaderMaterial _grassMaterial = null!;
     private ArrayMesh _sharedGrassTuft = null!;
+    private ArrayMesh _sharedTreeMesh = null!;
+    private ArrayMesh _sharedBoulderMesh = null!;
+    private float _cloudDriftTime;
 
     private int _lastPlayerCx = int.MinValue;
     private int _lastPlayerCz = int.MinValue;
@@ -206,6 +210,8 @@ public partial class WorldTerrainView : Node3D
             _lastPlayerCz = pcz;
             StreamChunksAround(pcx, pcz);
         }
+
+        UpdateCloudDrift((float)delta, focusPos);
     }
 
     private void RequestEditorRebuild()
@@ -233,6 +239,8 @@ public partial class WorldTerrainView : Node3D
         _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/lowpoly_water.gdshader") };
         _grassMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/plains_grass.gdshader") };
         _sharedGrassTuft = PlainsGrassRenderer.BuildGrassTuftMesh();
+        _sharedTreeMesh = BuildLowPolyTreeMesh();
+        _sharedBoulderMesh = BuildLowPolyBoulderMesh();
 
         Generator = new InfiniteWorldGenerator(_seed, _tileSize, _waterLevel);
 
@@ -241,6 +249,11 @@ public partial class WorldTerrainView : Node3D
 
         _beaconsRoot = new Node3D { Name = "ScannerBeacons" };
         AddChild(_beaconsRoot);
+
+        if (!Engine.IsEditorHint())
+        {
+            BuildCloudSkyLayer();
+        }
 
         if (Engine.IsEditorHint())
         {
@@ -384,6 +397,11 @@ public partial class WorldTerrainView : Node3D
             chunkNode.AddChild(MineralDepositView.CreateDepositNode(d, Generator, _worldMaterial, createColliders));
         }
 
+        if (includeGrass)
+        {
+            AddChunkNatureProps(chunkNode, data);
+        }
+
         _chunksRoot.AddChild(chunkNode);
         _activeChunks[key] = chunkNode;
     }
@@ -410,6 +428,172 @@ public partial class WorldTerrainView : Node3D
                 Position = new Vector3(deposit.WorldX, deposit.WorldY + 4.8f, deposit.WorldZ)
             });
         }
+    }
+
+    private void BuildCloudSkyLayer()
+    {
+        if (_cloudsRoot != null && IsInstanceValid(_cloudsRoot)) _cloudsRoot.QueueFree();
+        _cloudsRoot = new Node3D { Name = "CloudSkyLayer" };
+        AddChild(_cloudsRoot);
+
+        var cloudMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.88f, 0.90f, 0.87f, 0.82f),
+            EmissionEnabled = true,
+            Emission = new Color(0.75f, 0.78f, 0.74f),
+            EmissionEnergyMultiplier = 0.25f,
+            Roughness = 0.95f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha
+        };
+
+        var rng = new Random(_seed ^ 0x51A7);
+        for (int i = 0; i < 28; i++)
+        {
+            var st = Structures.MeshBuilderUtil.BeginFlatMesh();
+            Color col = new(0.90f, 0.92f, 0.89f);
+            float baseR = 5.5f + (float)rng.NextDouble() * 5.0f;
+            Structures.MeshBuilderUtil.AddFacetedCloud(st, Vector3.Zero, baseR, i * 13 + 7, col);
+            Structures.MeshBuilderUtil.AddFacetedCloud(st, new Vector3(baseR * 0.95f, -0.5f, 0.8f), baseR * 0.72f, i * 29 + 3, col * 0.96f);
+            Structures.MeshBuilderUtil.AddFacetedCloud(st, new Vector3(-baseR * 0.85f, -0.4f, -0.6f), baseR * 0.68f, i * 41 + 11, col * 0.95f);
+
+            float angle = (i / 28.0f) * Mathf.Tau + (float)rng.NextDouble() * 0.25f;
+            float dist = 35.0f + (float)rng.NextDouble() * 190.0f;
+            float y = 66.0f + (float)rng.NextDouble() * 18.0f;
+
+            var mi = new MeshInstance3D
+            {
+                Name = $"Cloud_{i}",
+                Position = new Vector3(Mathf.Cos(angle) * dist, y, Mathf.Sin(angle) * dist),
+                Scale = new Vector3(1.55f, 0.45f, 1.15f),
+                Mesh = st.Commit(),
+                MaterialOverride = cloudMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            _cloudsRoot.AddChild(mi);
+        }
+    }
+
+    private void UpdateCloudDrift(float dt, Vector3 focusPos)
+    {
+        if (_cloudsRoot == null || !IsInstanceValid(_cloudsRoot)) return;
+        _cloudDriftTime += dt;
+        _cloudsRoot.Position = new Vector3(focusPos.X, 0.0f, focusPos.Z);
+        foreach (Node child in _cloudsRoot.GetChildren())
+        {
+            if (child is Node3D c)
+            {
+                Vector3 p = c.Position;
+                p.X += 1.45f * dt;
+                p.Z += 0.35f * dt;
+                if (p.X > 220.0f) p.X -= 440.0f;
+                if (p.Z > 220.0f) p.Z -= 440.0f;
+                c.Position = p;
+            }
+        }
+    }
+
+    private void AddChunkNatureProps(Node3D chunkNode, WorldChunkData data)
+    {
+        if (Generator == null) return;
+        var trees = new List<Transform3D>();
+        var boulders = new List<Transform3D>();
+
+        int hash = data.ChunkX * 73856093 ^ data.ChunkZ * 19349663 ^ _seed;
+        var rng = new Random(hash);
+        float span = _chunkSize * _tileSize;
+        float baseX = data.ChunkX * span;
+        float baseZ = data.ChunkZ * span;
+
+        for (int i = 0; i < 22; i++)
+        {
+            float wx = baseX + (float)rng.NextDouble() * span;
+            float wz = baseZ + (float)rng.NextDouble() * span;
+            if (wx * wx + wz * wz < 22.0f * 22.0f) continue;
+
+            float h = Generator.SampleHeight(wx, wz);
+            if (h < Generator.WaterLevel + 0.65f) continue;
+
+            bool nearDeposit = false;
+            foreach (MineralDeposit d in data.Deposits)
+            {
+                float dx = d.WorldX - wx;
+                float dz = d.WorldZ - wz;
+                if (dx * dx + dz * dz < 11.0f * 11.0f) { nearDeposit = true; break; }
+            }
+            if (nearDeposit) continue;
+
+            TerrainBiome biome = Generator.SampleBiome(wx, wz).Biome;
+            float yaw = (float)rng.NextDouble() * Mathf.Tau;
+            if (biome == TerrainBiome.Plains && i < 14)
+            {
+                float sc = 0.85f + (float)rng.NextDouble() * 0.65f;
+                Basis b = Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)).Scaled(new Vector3(sc, sc * (0.9f + (float)rng.NextDouble() * 0.35f), sc));
+                trees.Add(new Transform3D(b, new Vector3(wx, h - 0.15f, wz)));
+            }
+            else if (biome is TerrainBiome.Plains or TerrainBiome.Mountains)
+            {
+                float sc = 0.65f + (float)rng.NextDouble() * 0.95f;
+                Basis b = Basis.FromEuler(new Vector3((float)rng.NextDouble() * 0.3f, yaw, (float)rng.NextDouble() * 0.3f)).Scaled(new Vector3(sc, sc * 0.72f, sc));
+                boulders.Add(new Transform3D(b, new Vector3(wx, h - 0.12f, wz)));
+            }
+        }
+
+        if (trees.Count > 0)
+        {
+            var mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = _sharedTreeMesh,
+                InstanceCount = trees.Count
+            };
+            for (int i = 0; i < trees.Count; i++) mm.SetInstanceTransform(i, trees[i]);
+            chunkNode.AddChild(new MultiMeshInstance3D
+            {
+                Name = "PlainsTrees",
+                Multimesh = mm,
+                MaterialOverride = _worldMaterial,
+                VisibilityRangeEnd = 145.0f
+            });
+        }
+
+        if (boulders.Count > 0)
+        {
+            var mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = _sharedBoulderMesh,
+                InstanceCount = boulders.Count
+            };
+            for (int i = 0; i < boulders.Count; i++) mm.SetInstanceTransform(i, boulders[i]);
+            chunkNode.AddChild(new MultiMeshInstance3D
+            {
+                Name = "Boulders",
+                Multimesh = mm,
+                MaterialOverride = _worldMaterial,
+                VisibilityRangeEnd = 135.0f
+            });
+        }
+    }
+
+    private static ArrayMesh BuildLowPolyTreeMesh()
+    {
+        var st = Structures.MeshBuilderUtil.BeginFlatMesh();
+        Color trunk = new(0.32f, 0.23f, 0.16f);
+        Color leafDark = new(0.18f, 0.34f, 0.19f);
+        Color leafMid = new(0.24f, 0.42f, 0.22f);
+        Structures.MeshBuilderUtil.AddFrustumY(st, Vector3.Zero, 1.8f, 0.28f, 0.16f, 5, trunk);
+        Structures.MeshBuilderUtil.AddFrustumY(st, new Vector3(0.0f, 1.55f, 0.0f), 2.8f, 1.65f, 0.18f, 5, leafDark);
+        Structures.MeshBuilderUtil.AddFrustumY(st, new Vector3(0.0f, 3.25f, 0.0f), 2.3f, 1.20f, 0.04f, 5, leafMid);
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildLowPolyBoulderMesh()
+    {
+        var st = Structures.MeshBuilderUtil.BeginFlatMesh();
+        Color rock = new(0.40f, 0.42f, 0.39f);
+        Structures.MeshBuilderUtil.AddFacetedCloud(st, new Vector3(0.0f, 0.45f, 0.0f), 0.95f, 97, rock);
+        Structures.MeshBuilderUtil.AddFacetedCloud(st, new Vector3(0.65f, 0.28f, 0.35f), 0.52f, 131, rock * 0.92f);
+        return st.Commit();
     }
 
     private static ShaderMaterial CreateDefaultMaterial()

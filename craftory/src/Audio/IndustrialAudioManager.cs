@@ -21,9 +21,14 @@ public partial class IndustrialAudioManager : Node
     private AudioStreamWav _pipeFlush = null!;
     private AudioStreamWav _uiClick = null!;
     private AudioStreamWav _steamBoost = null!;
+    private AudioStreamWav _windLoop = null!;
+    private AudioStreamWav _birdChirp = null!;
 
     private AudioStreamPlayer _sfxPlayer = null!;
     private AudioStreamPlayer _uiPlayer = null!;
+    private AudioStreamPlayer _windPlayer = null!;
+    private AudioStreamPlayer _birdPlayer = null!;
+    private float _birdTimer = 5.5f;
     private readonly Dictionary<int, AudioStreamPlayer3D> _machinePlayers = new();
 
     public override void _Ready()
@@ -39,12 +44,33 @@ public partial class IndustrialAudioManager : Node
         _pipeFlush = BuildPipeFlush();
         _uiClick = BuildUiClick();
         _steamBoost = BuildSteamBoost();
+        _windLoop = BuildWindAmbienceLoop();
+        _birdChirp = BuildBirdChirp();
 
         _sfxPlayer = new AudioStreamPlayer { Name = "IndustrialSfxPlayer", VolumeDb = -10.5f };
         AddChild(_sfxPlayer);
 
         _uiPlayer = new AudioStreamPlayer { Name = "IndustrialUiPlayer", VolumeDb = -13.5f };
         AddChild(_uiPlayer);
+
+        _windPlayer = new AudioStreamPlayer { Name = "NatureWindAmbience", Stream = _windLoop, VolumeDb = -21.0f };
+        AddChild(_windPlayer);
+        _windPlayer.Play();
+
+        _birdPlayer = new AudioStreamPlayer { Name = "NatureBirdChirp", Stream = _birdChirp, VolumeDb = -20.5f };
+        AddChild(_birdPlayer);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (GetTree().Paused) return;
+        _birdTimer -= (float)delta;
+        if (_birdTimer <= 0.0f)
+        {
+            _birdTimer = 6.5f + (float)Random.Shared.NextDouble() * 8.5f;
+            _birdPlayer.PitchScale = 0.85f + (float)Random.Shared.NextDouble() * 0.35f;
+            _birdPlayer.Play();
+        }
     }
 
     public override void _ExitTree()
@@ -283,6 +309,53 @@ public partial class IndustrialAudioManager : Node
             lp += (n - lp) * 0.30f;
             float whoosh = lp * 0.65f + Mathf.Sin(t * Mathf.Tau * (180.0f + t * 420.0f)) * 0.20f;
             WriteSample(data, i, Mathf.Clamp(whoosh * env * 0.75f, -1.0f, 1.0f));
+        }
+        return WrapWav(data, loop: false);
+    }
+
+    private static AudioStreamWav BuildWindAmbienceLoop()
+    {
+        int count = SampleRate * 4;
+        byte[] data = new byte[count * 2];
+        var rng = new Random(808);
+        float lp1 = 0.0f;
+        float lp2 = 0.0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            float swell = 0.55f + 0.45f * Mathf.Sin(t * Mathf.Tau * 0.25f);
+            float cutoff = 0.025f + swell * 0.035f;
+            lp1 += (n - lp1) * cutoff;
+            lp2 += (lp1 - lp2) * 0.08f;
+            WriteSample(data, i, Mathf.Clamp(lp2 * 2.4f * swell, -1.0f, 1.0f));
+        }
+        return WrapWav(data, loop: true);
+    }
+
+    private static AudioStreamWav BuildBirdChirp()
+    {
+        int count = (int)(SampleRate * 0.34f);
+        byte[] data = new byte[count * 2];
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)SampleRate;
+            float s = 0.0f;
+            if (t < 0.11f)
+            {
+                float u = t / 0.11f;
+                float env = Mathf.Sin(u * Mathf.Pi);
+                float freq = Mathf.Lerp(2450.0f, 3350.0f, u);
+                s = Mathf.Sin(t * Mathf.Tau * freq) * env * 0.38f;
+            }
+            else if (t > 0.16f && t < 0.30f)
+            {
+                float u = (t - 0.16f) / 0.14f;
+                float env = Mathf.Sin(u * Mathf.Pi);
+                float freq = Mathf.Lerp(3200.0f, 2250.0f, u) + Mathf.Sin(u * Mathf.Tau * 3.0f) * 140.0f;
+                s = Mathf.Sin(t * Mathf.Tau * freq) * env * 0.34f;
+            }
+            WriteSample(data, i, Mathf.Clamp(s, -1.0f, 1.0f));
         }
         return WrapWav(data, loop: false);
     }

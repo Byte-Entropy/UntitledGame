@@ -21,11 +21,12 @@
 [ext_resource type="Script" path="res://src/UI/CompassRadarHud.cs" id="20_radar"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
-sky_top_color = Color(0.36, 0.43, 0.45, 1)
-sky_horizon_color = Color(0.45, 0.50, 0.47, 1)
+sky_top_color = Color(0.30, 0.44, 0.56, 1)
+sky_horizon_color = Color(0.56, 0.62, 0.58, 1)
 ground_bottom_color = Color(0.24, 0.27, 0.24, 1)
-ground_horizon_color = Color(0.45, 0.50, 0.47, 1)
-sun_angle_max = 18.0
+ground_horizon_color = Color(0.50, 0.55, 0.51, 1)
+sun_angle_max = 26.0
+sun_curve = 0.08
 
 [sub_resource type="Sky" id="Sky_overcast"]
 sky_material = SubResource("ProceduralSkyMaterial_overcast")
@@ -34,9 +35,17 @@ sky_material = SubResource("ProceduralSkyMaterial_overcast")
 background_mode = 2
 sky = SubResource("Sky_overcast")
 ambient_light_source = 2
-ambient_light_color = Color(0.56, 0.62, 0.58, 1)
-ambient_light_energy = 0.42
+ambient_light_color = Color(0.58, 0.64, 0.60, 1)
+ambient_light_energy = 0.48
 tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.32
+glow_bloom = 0.12
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0042
+volumetric_fog_albedo = Color(0.68, 0.72, 0.68, 1)
+volumetric_fog_anisotropy = 0.68
+volumetric_fog_length = 110.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_world"]
 render_priority = 0
@@ -57,8 +66,8 @@ environment = SubResource("Environment_votv")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1573676743]
 transform = Transform3D(0.819152, -0.32899, 0.470108, 0, 0.819152, 0.573576, -0.573576, -0.469846, 0.67101, 0, 30, 0)
-light_color = Color(0.98, 0.94, 0.86, 1)
-light_energy = 1.2
+light_color = Color(1.0, 0.94, 0.82, 1)
+light_energy = 1.45
 shadow_enabled = true
 
 [node name="WorldTerrain" type="Node3D" parent="." unique_id=761853254]
