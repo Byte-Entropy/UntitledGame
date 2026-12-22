@@ -39,13 +39,8 @@ ambient_light_color = Color(0.58, 0.64, 0.60, 1)
 ambient_light_energy = 0.48
 tonemap_mode = 2
 glow_enabled = true
-glow_intensity = 0.32
-glow_bloom = 0.12
-volumetric_fog_enabled = true
-volumetric_fog_density = 0.0042
-volumetric_fog_albedo = Color(0.68, 0.72, 0.68, 1)
-volumetric_fog_anisotropy = 0.68
-volumetric_fog_length = 110.0
+glow_intensity = 0.28
+glow_bloom = 0.10
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_world"]
 render_priority = 0

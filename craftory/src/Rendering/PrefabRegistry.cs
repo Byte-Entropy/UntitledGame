@@ -116,12 +116,16 @@ public static class PrefabRegistry
             _ => 3.40f
         };
 
+        Vector3 lightPos = type == StructureType.WaterPump
+            ? new Vector3(0.95f, 3.36f, 0.0f)
+            : new Vector3(0.0f, y, 0.0f);
+
         var collarSt = MeshBuilderUtil.BeginFlatMesh();
         MeshBuilderUtil.AddFrustumY(collarSt, Vector3.Zero, 0.14f, 0.28f, 0.24f, 6, new Color(0.22f, 0.25f, 0.28f));
         root.AddChild(new MeshInstance3D
         {
             Name = "StatusCollar",
-            Position = new Vector3(0.0f, y - 0.12f, 0.0f),
+            Position = lightPos + new Vector3(0.0f, -0.12f, 0.0f),
             Mesh = collarSt.Commit(),
             MaterialOverride = MeshBuilderUtil.LoadHeavyMachineMaterial(),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
@@ -142,7 +146,7 @@ public static class PrefabRegistry
         root.AddChild(new MeshInstance3D
         {
             Name = "StatusLight",
-            Position = new Vector3(0.0f, y + 0.02f, 0.0f),
+            Position = lightPos + new Vector3(0.0f, 0.02f, 0.0f),
             Mesh = domeSt.Commit(),
             MaterialOverride = mat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off

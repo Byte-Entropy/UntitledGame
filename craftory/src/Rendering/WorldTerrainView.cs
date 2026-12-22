@@ -19,7 +19,7 @@ public partial class WorldTerrainView : Node3D
     [Export] public NodePath? PlayerPath { get; set; }
     [Export] public int LoadRadiusChunks { get; set; } = 3;
     [Export] public int UnloadRadiusChunks { get; set; } = 4;
-    [Export] public int MaxCommitsPerFrame { get; set; } = 2;
+    [Export] public int MaxCommitsPerFrame { get; set; } = 1;
 
     [Export]
     public int ChunkSize
@@ -527,18 +527,7 @@ public partial class WorldTerrainView : Node3D
         if (_cloudsRoot == null || !IsInstanceValid(_cloudsRoot)) return;
         _cloudDriftTime += dt;
         _cloudsRoot.Position = new Vector3(focusPos.X, 0.0f, focusPos.Z);
-        foreach (Node child in _cloudsRoot.GetChildren())
-        {
-            if (child is Node3D c)
-            {
-                Vector3 p = c.Position;
-                p.X += 1.45f * dt;
-                p.Z += 0.35f * dt;
-                if (p.X > 220.0f) p.X -= 440.0f;
-                if (p.Z > 220.0f) p.Z -= 440.0f;
-                c.Position = p;
-            }
-        }
+        _cloudsRoot.RotateY(0.006f * dt);
     }
 
     private void BuildWeatherSystem()

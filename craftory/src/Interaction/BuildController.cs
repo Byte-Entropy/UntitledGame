@@ -60,6 +60,7 @@ public partial class BuildController : Node3D
     private bool _anchorActive;
     private PlacementCandidate _anchorPoint;
     private int _hoveredStructureId = -1;
+    private int _inlineTargetSplineId = -1;
 
     private bool _splineStartActive;
     private Vector3 _splineStartPos;
@@ -1147,7 +1148,11 @@ public partial class BuildController : Node3D
         if (_buildMode == BuildMode.Single)
         {
             PlacementCandidate c = _currentPreview[0];
-            if (c.Valid && TryConsumeBuildCost(_selectedType)) SpawnStructure(c);
+            if (c.Valid && TryConsumeBuildCost(_selectedType))
+            {
+                if (_inlineTargetSplineId > 0) SpawnAddonInlineOnSpline(c, _inlineTargetSplineId);
+                else SpawnStructure(c);
+            }
             return;
         }
 
@@ -1279,6 +1284,32 @@ public partial class BuildController : Node3D
         float baseY;
         int yaw = _yawSteps;
         bool validRule = true;
+        _inlineTargetSplineId = -1;
+
+        if (hitStruct != null && _simRunner != null && IsInlineAddonMatch(_selectedType, hitStruct.Type))
+        {
+            CubicHermiteSpline? targetSpline = hitStruct.Type == StructureType.Belt
+                ? (_simRunner.World.SplineBelts.TryGetValue(hitStruct.Id, out SplineBelt? sb) ? sb.Spline : null)
+                : (_simRunner.World.SplinePipes.TryGetValue(hitStruct.Id, out SplinePipe? sp) ? sp.Spline : null);
+            if (targetSpline != null && targetSpline.TotalLength >= 3.2f)
+            {
+                SplineSample sample = SampleClosestPointOnSpline(targetSpline, hitPos);
+                float portHeight = _selectedType is StructureType.PipeValve or StructureType.PipeJunction ? 0.72f : 0.34f;
+                Vector3 snapPos = new(sample.X, sample.Y - portHeight, sample.Z);
+                var (igx, igz) = _terrain.WorldToGrid(snapPos.X, snapPos.Z);
+                int inlineYaw = DirToYawSteps(new Vector3(sample.Tx, 0.0f, sample.Tz));
+                _inlineTargetSplineId = hitStruct.Id;
+                return new PlacementCandidate
+                {
+                    WorldPos = snapPos,
+                    GridX = igx,
+                    GridZ = igz,
+                    BaseY = snapPos.Y,
+                    YawSteps = inlineYaw,
+                    Valid = true
+                };
+            }
+        }
 
         if (_selectedType == StructureType.Floor)
         {
@@ -2172,6 +2203,146 @@ public partial class BuildController : Node3D
     {
         if (Mathf.Abs(localPos.Z) >= Mathf.Abs(localPos.X)) return localPos.Z <= 0.0f ? 0 : 2;
         return localPos.X < 0.0f ? 1 : 3;
+    }
+
+    private static bool IsInlineAddonMatch(StructureType addon, StructureType target)
+    {
+        if (target == StructureType.Belt) return addon is StructureType.Splitter or StructureType.Merger;
+        if (target == StructureType.FluidPipe) return addon is StructureType.PipeValve or StructureType.PipeJunction;
+        return false;
+    }
+
+    private static SplineSample SampleClosestPointOnSpline(CubicHermiteSpline spline, Vector3 worldPos)
+    {
+        const int steps = 20;
+        float bestSq = float.MaxValue;
+        SplineSample best = spline.EvaluateAtT(0.5f);
+        for (int i = 3; i <= steps - 3; i++)
+        {
+            SplineSample s = spline.EvaluateAtT(i / (float)steps);
+            float dx = s.X - worldPos.X;
+            float dy = s.Y - worldPos.Y;
+            float dz = s.Z - worldPos.Z;
+            float dSq = dx * dx + dy * dy + dz * dz;
+            if (dSq < bestSq)
+            {
+                bestSq = dSq;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private void SpawnAddonInlineOnSpline(PlacementCandidate c, int oldSplineId)
+    {
+        if (_simRunner == null || !_placed.TryGetValue(oldSplineId, out var oldEntry))
+        {
+            SpawnStructure(c);
+            return;
+        }
+
+        bool isBelt = oldEntry.data.Type == StructureType.Belt;
+        int fromPortId = -1;
+        int toPortId = -1;
+        CubicHermiteSpline? oldSpline = null;
+        ItemId savedFluid = ItemId.None;
+        float savedFill = 0.0f;
+        var savedItems = new List<ItemId>();
+
+        if (isBelt && _simRunner.World.SplineBelts.TryGetValue(oldSplineId, out SplineBelt? ob))
+        {
+            fromPortId = ob.FromPortId;
+            toPortId = ob.ToPortId;
+            oldSpline = ob.Spline;
+            ob.ClearItems(savedItems);
+        }
+        else if (!isBelt && _simRunner.World.SplinePipes.TryGetValue(oldSplineId, out SplinePipe? op))
+        {
+            fromPortId = op.PortAId;
+            toPortId = op.PortBId;
+            oldSpline = op.Spline;
+            savedFluid = op.Fluid;
+            savedFill = op.FillRatio;
+        }
+
+        UnregisterSimulationEntity(oldEntry.data);
+        oldEntry.node.QueueFree();
+        _placed.Remove(oldSplineId);
+
+        int addonId = _nextId;
+        SpawnStructure(c);
+
+        if (oldSpline == null) return;
+
+        ConnectionPort? addonIn = null;
+        ConnectionPort? addonOut = null;
+        foreach (ConnectionPort p in _simRunner.World.Ports.AllPorts.Values)
+        {
+            if (p.OwnerStructureId != addonId) continue;
+            if (isBelt)
+            {
+                if (p.Type == PortType.BeltIn && addonIn == null) addonIn = p;
+                else if (p.Type == PortType.BeltOut && addonOut == null) addonOut = p;
+            }
+            else
+            {
+                if (p.Type == PortType.PipeIn && addonIn == null) addonIn = p;
+                else if (p.Type == PortType.PipeOut && addonOut == null) addonOut = p;
+                else if (p.Type == PortType.PipeBi)
+                {
+                    if (addonOut == null) addonOut = p;
+                    else if (addonIn == null) addonIn = p;
+                }
+            }
+        }
+
+        if (addonIn == null || addonOut == null) return;
+
+        SplineSample s0 = oldSpline.EvaluateAtT(0.0f);
+        SplineSample s1 = oldSpline.EvaluateAtT(1.0f);
+        Vector3 p0 = new(s0.X, s0.Y, s0.Z);
+        Vector3 p1 = new(s1.X, s1.Y, s1.Z);
+        Vector3 d0 = new Vector3(s0.Tx, s0.Ty, s0.Tz).Normalized();
+        Vector3 d1 = new Vector3(s1.Tx, s1.Ty, s1.Tz).Normalized();
+        Vector3 inPos = new(addonIn.X, addonIn.Y, addonIn.Z);
+        Vector3 outPos = new(addonOut.X, addonOut.Y, addonOut.Z);
+
+        if (p0.DistanceSquaredTo(outPos) < p0.DistanceSquaredTo(inPos) && addonIn.Type == PortType.PipeBi)
+        {
+            (addonIn, addonOut) = (addonOut, addonIn);
+            (inPos, outPos) = (outPos, inPos);
+        }
+
+        StructureType splineType = isBelt ? StructureType.Belt : StructureType.FluidPipe;
+        if (p0.DistanceTo(inPos) >= 0.45f)
+        {
+            int idA = _nextId;
+            var curveA = CubicHermiteSpline.FromEndpoints(
+                p0.X, p0.Y, p0.Z, d0.X, d0.Y, d0.Z,
+                inPos.X, inPos.Y, inPos.Z, addonIn.DirX, addonIn.DirY, addonIn.DirZ);
+            SpawnSplineStructure(splineType, curveA, fromPortId, addonIn.PortId);
+            if (!isBelt && savedFluid != ItemId.None && _simRunner.World.SplinePipes.TryGetValue(idA, out SplinePipe? pa))
+            {
+                pa.Fluid = savedFluid;
+                pa.FillRatio = savedFill;
+            }
+        }
+        if (outPos.DistanceTo(p1) >= 0.45f)
+        {
+            int idB = _nextId;
+            var curveB = CubicHermiteSpline.FromEndpoints(
+                outPos.X, outPos.Y, outPos.Z, addonOut.DirX, addonOut.DirY, addonOut.DirZ,
+                p1.X, p1.Y, p1.Z, d1.X, d1.Y, d1.Z);
+            SpawnSplineStructure(splineType, curveB, addonOut.PortId, toPortId);
+            if (!isBelt && savedFluid != ItemId.None && _simRunner.World.SplinePipes.TryGetValue(idB, out SplinePipe? pb))
+            {
+                pb.Fluid = savedFluid;
+                pb.FillRatio = savedFill;
+            }
+        }
+
+        for (int i = 0; i < savedItems.Count; i++) _player?.AddItem(savedItems[i], 1);
+        ActionToast?.Invoke($"INSERTED {PlacedStructure.GetDisplayName(c.Valid ? _selectedType : StructureType.Floor).ToUpperInvariant()} INLINE");
     }
 
     private static (int fx, int fz) YawToGridStep(int yawSteps) => (((yawSteps % 4) + 4) % 4) switch

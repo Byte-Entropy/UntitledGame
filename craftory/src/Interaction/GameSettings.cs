@@ -21,6 +21,9 @@ public static class GameSettings
 
     public static void ApplyAll(SceneTree tree)
     {
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
+        Engine.MaxFps = 90;
+
         RenderingServer.GlobalShaderParameterSet("fluid_xray_enabled", FluidXRayEnabled);
         RenderingServer.GlobalShaderParameterSet("fluid_xray_radius", FluidXRayRadius);
         RenderingServer.GlobalShaderParameterSet("pixelated_mode", PixelatedShaderEnabled);
