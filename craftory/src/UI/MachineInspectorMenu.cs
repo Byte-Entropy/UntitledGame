@@ -217,6 +217,18 @@ public partial class MachineInspectorMenu : CanvasLayer
         _progressPctLabel.Text = $"{Mathf.RoundToInt(bar01 * 100.0f),3}%";
         _progressGauge.SetValue(bar01, m.Kind is MachineKind.WaterBoiler or MachineKind.SteamTurbine ? IndustrialTheme.SignalFluid : IndustrialTheme.SignalSolid);
 
+        SimulationRunner? sim = GetNodeOrNull<SimulationRunner>("../SimulationRunner");
+        if (sim != null && m.Kind is MachineKind.PowerPylon or MachineKind.LaserRelay)
+        {
+            PowerNetwork pwr = sim.World.Power;
+            float load01 = pwr.TotalGeneratedMw > 0.01f
+                ? Mathf.Clamp(pwr.TotalDemandMw / pwr.TotalGeneratedMw, 0.0f, 1.0f)
+                : (pwr.TotalDemandMw > 0.01f ? 1.0f : 0.0f);
+            _progressCaption.Text = "POWER GRID LOAD";
+            _progressPctLabel.Text = $"{Mathf.RoundToInt(load01 * 100.0f),3}%";
+            _progressGauge.SetValue(load01, load01 > 0.95f ? IndustrialTheme.SignalWarn : IndustrialTheme.SignalOk);
+        }
+
         bool showStorage = m.Kind is MachineKind.WaterTower or MachineKind.WaterPump;
         float fluid01 = showStorage ? m.FluidStorageLevel : m.FluidInputLevel;
         ItemId fluidId = showStorage ? m.StoredFluid : m.FluidInputItem;
@@ -313,6 +325,14 @@ public partial class MachineInspectorMenu : CanvasLayer
                 ? $"{(m.IsPowered ? "ENERGIZED" : "NO POWER")} ({m.EffectivePowerDrawMw:F1} MW)"
                 : "STEAM / MECHANICAL";
         sb.Append($"POWER : {pwrStr}");
+
+        if (sim != null && m.Kind is MachineKind.SteamTurbine or MachineKind.PowerPylon or MachineKind.LaserRelay)
+        {
+            PowerNetwork pwr = sim.World.Power;
+            float loadPct = pwr.TotalGeneratedMw > 0.01f ? (pwr.TotalDemandMw / pwr.TotalGeneratedMw) * 100.0f : (pwr.TotalDemandMw > 0.01f ? 999.0f : 0.0f);
+            string gridState = pwr.SatisfactionRatio >= 0.99f ? "STABLE" : (pwr.SatisfactionRatio > 0.25f ? "STRAINED" : "BROWNOUT");
+            sb.Append($"\nGRID  : GEN {pwr.TotalGeneratedMw:F0} MW  |  DEMAND {pwr.TotalDemandMw:F1} MW  |  LOAD {Mathf.Min(loadPct, 999f):F0}% ({gridState})");
+        }
         _detailsLabel.Text = sb.ToString();
 
         int playerCoal = _player?.GetItemCount(ItemId.Coal) ?? 0;

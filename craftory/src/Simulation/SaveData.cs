@@ -16,6 +16,7 @@ public sealed class CraftorySaveData
     public List<SavedStructure> Structures { get; set; } = new();
     public List<SavedSpline> Splines { get; set; } = new();
     public List<SavedMachine> Machines { get; set; } = new();
+    public List<string> DiscoveredChunks { get; set; } = new();
 }
 
 public sealed class SavedStructure

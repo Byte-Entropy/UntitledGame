@@ -309,5 +309,42 @@ public static class PrefabRegistry
             Position = pos,
             Rotation = new Vector3(0.0f, yawRad, 0.0f)
         });
+
+        bool isBeltIn = name.StartsWith("Port_BeltIn");
+        bool isBeltOut = name.StartsWith("Port_BeltOut");
+        bool isPipeIn = name.StartsWith("Port_PipeIn");
+        bool isPipeOut = name.StartsWith("Port_PipeOut");
+        if (!isBeltIn && !isBeltOut && !isPipeIn && !isPipeOut) return;
+
+        Color col = isBeltIn ? new Color(0.79f, 0.45f, 0.23f)
+            : isBeltOut ? new Color(0.40f, 0.66f, 0.44f)
+            : isPipeIn ? new Color(0.30f, 0.64f, 0.66f)
+            : new Color(0.83f, 0.85f, 0.83f);
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        float tipZ = (isBeltIn || isPipeIn) ? -0.22f : 0.22f;
+        float baseZ = -tipZ * 0.7f;
+        MeshBuilderUtil.AddTri(
+            st,
+            new Vector3(-0.22f, 0.02f, baseZ),
+            new Vector3(0.0f, 0.02f, tipZ),
+            new Vector3(0.22f, 0.02f, baseZ),
+            col);
+        MeshBuilderUtil.AddTri(
+            st,
+            new Vector3(0.22f, 0.02f, baseZ),
+            new Vector3(0.0f, 0.02f, tipZ),
+            new Vector3(-0.22f, 0.02f, baseZ),
+            col);
+
+        root.AddChild(new MeshInstance3D
+        {
+            Name = $"PortChevron_{name}",
+            Position = pos + new Vector3(0.0f, 0.56f, 0.0f),
+            Rotation = new Vector3(0.0f, yawRad, 0.0f),
+            Mesh = st.Commit(),
+            MaterialOverride = MeshBuilderUtil.CreateEmissiveMaterial(col, 1.15f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
     }
 }

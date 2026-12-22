@@ -29,6 +29,75 @@ public partial class WorldMapMenu : CanvasLayer
 
     public bool IsOpen => _isOpen;
 
+    public List<string> ExportDiscoveredChunks()
+    {
+        var list = new List<string>(_discoveredChunkTiles.Count);
+        foreach (var key in _discoveredChunkTiles.Keys)
+        {
+            list.Add($"{key.cx},{key.cz}");
+        }
+        return list;
+    }
+
+    public void ImportDiscoveredChunks(List<string>? chunks)
+    {
+        _discoveredChunkTiles.Clear();
+        _lastPlayerCx = int.MinValue;
+        _lastPlayerCz = int.MinValue;
+        if (chunks == null || _terrain?.Generator == null) return;
+
+        float chunkSpan = _terrain.ChunkSize * _terrain.TileSize;
+        for (int i = 0; i < chunks.Count; i++)
+        {
+            string[] parts = chunks[i].Split(',');
+            if (parts.Length == 2 && int.TryParse(parts[0], out int cx) && int.TryParse(parts[1], out int cz))
+            {
+                BakeSingleChunkTile(cx, cz, chunkSpan);
+            }
+        }
+        _mapCanvas?.QueueRedraw();
+    }
+
+    private void BakeSingleChunkTile(int cx, int cz, float chunkSpan)
+    {
+        if (_terrain?.Generator == null) return;
+        var key = (cx, cz);
+        if (_discoveredChunkTiles.ContainsKey(key)) return;
+
+        InfiniteWorldGenerator gen = _terrain.Generator;
+        const int res = 6;
+        var grid = new Color[res, res];
+        float baseX = cx * chunkSpan;
+        float baseZ = cz * chunkSpan;
+        float step = chunkSpan / res;
+
+        for (int gz = 0; gz < res; gz++)
+        {
+            for (int gx = 0; gx < res; gx++)
+            {
+                float wx = baseX + (gx + 0.5f) * step;
+                float wz = baseZ + (gz + 0.5f) * step;
+                float h = gen.SampleHeight(wx, wz);
+                if (h < gen.WaterLevel)
+                {
+                    grid[gx, gz] = new Color(0.18f, 0.44f, 0.48f);
+                }
+                else
+                {
+                    TerrainBiome b = gen.SampleBiome(wx, wz).Biome;
+                    grid[gx, gz] = b switch
+                    {
+                        TerrainBiome.Plains => new Color(0.28f, 0.44f, 0.28f),
+                        TerrainBiome.Mountains => new Color(0.46f, 0.48f, 0.52f),
+                        TerrainBiome.SaltFlats => new Color(0.68f, 0.64f, 0.52f),
+                        _ => new Color(0.42f, 0.24f, 0.20f)
+                    };
+                }
+            }
+        }
+        _discoveredChunkTiles[key] = grid;
+    }
+
     public override void _Ready()
     {
         Layer = 9;

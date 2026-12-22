@@ -90,6 +90,9 @@ public partial class SaveManager : Node
 
         _builder.ExportToSave(data);
 
+        Craftory.UI.WorldMapMenu? mapMenu = GetNodeOrNull<Craftory.UI.WorldMapMenu>("../WorldMapMenu");
+        if (mapMenu != null) data.DiscoveredChunks = mapMenu.ExportDiscoveredChunks();
+
         try
         {
             string fullPath = ProjectSettings.GlobalizePath(SaveFilePath);
@@ -137,6 +140,9 @@ public partial class SaveManager : Node
             _player.RestoreInventory(inv);
             _player.GlobalPosition = new Vector3(data.PlayerX, data.PlayerY, data.PlayerZ);
             _player.Rotation = new Vector3(0.0f, data.PlayerYaw, 0.0f);
+
+            Craftory.UI.WorldMapMenu? mapMenu = GetNodeOrNull<Craftory.UI.WorldMapMenu>("../WorldMapMenu");
+            mapMenu?.ImportDiscoveredChunks(data.DiscoveredChunks);
 
             AutosaveEnabled = true;
             _autosaveTimer = 0.0f;
