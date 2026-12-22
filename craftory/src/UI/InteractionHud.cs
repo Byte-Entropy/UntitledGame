@@ -191,7 +191,12 @@ public partial class InteractionHud : CanvasLayer
             }
             else
             {
-                ShowGenericPrompt($"B_{piece}_{mode}", "BUILD", IndustrialTheme.Brass, $"{piece} [{mode}]",
+                string extra = !string.IsNullOrEmpty(_buildController.PylonLinkStatus)
+                    ? $" · {_buildController.PylonLinkStatus}"
+                    : "";
+                Color badgeCol = _buildController.PylonOutOfRange ? IndustrialTheme.SignalWarn : IndustrialTheme.Brass;
+                string badgeTxt = _buildController.PylonOutOfRange ? "NO LINK" : "BUILD";
+                ShowGenericPrompt($"B_{piece}_{mode}_{extra}", badgeTxt, badgeCol, $"{piece} [{mode}]{extra}",
                     ("LMB", "PLACE"), ("SCROLL", "ROT"), ("MMB", "COPY"), (wheelKey, "WHEEL"), (modeKey, "MODE"), (disKey, "DEL"), (buildKey, "EXIT"));
             }
             return;

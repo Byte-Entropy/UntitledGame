@@ -108,6 +108,8 @@ public partial class BuildController : Node3D
     public float DismantleProgress => Mathf.Clamp(_dismantleHoldTimer / DismantleDuration, 0.0f, 1.0f);
     public bool HasHoveredStructure => _hoveredStructureId > 0;
     public bool IsAnchoring => _anchorActive || _splineStartActive;
+    public string PylonLinkStatus { get; private set; } = "";
+    public bool PylonOutOfRange { get; private set; }
 
     private struct PlacementCandidate
     {
@@ -1706,10 +1708,13 @@ public partial class BuildController : Node3D
             _prefabGhostRoot.Visible = true;
             ApplyGhostMaterialRecursive(_prefabGhostRoot, c.Valid ? _ghostValidMaterial : _ghostInvalidMaterial);
             UpdateLaserPreviewBeam(c.WorldPos);
+            UpdatePylonPreviewCable(c.WorldPos);
             return;
         }
 
         _laserPreviewBeam.Visible = false;
+        PylonLinkStatus = "";
+        PylonOutOfRange = false;
 
         if (_prefabGhostRoot != null && IsInstanceValid(_prefabGhostRoot)) _prefabGhostRoot.Visible = false;
 
@@ -1809,6 +1814,67 @@ public partial class BuildController : Node3D
         for (int i = 0; i < _ghostPool.Count; i++) _ghostPool[i].Visible = false;
         if (_prefabGhostRoot != null && IsInstanceValid(_prefabGhostRoot)) _prefabGhostRoot.Visible = false;
         _laserPreviewBeam.Visible = false;
+        PylonLinkStatus = "";
+        PylonOutOfRange = false;
+    }
+
+    private void UpdatePylonPreviewCable(Vector3 candidatePos)
+    {
+        if (_selectedType != StructureType.PowerPylon || _simRunner == null)
+        {
+            PylonLinkStatus = "";
+            PylonOutOfRange = false;
+            return;
+        }
+
+        Vector3 from = candidatePos + new Vector3(0.0f, 6.25f, 0.0f);
+        float bestDist = float.MaxValue;
+        FactoryMachine? nearest = null;
+        float nearestRange = PowerNetwork.PylonLinkRadius;
+
+        foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+        {
+            if (m.Kind is not (MachineKind.PowerPylon or MachineKind.LaserRelay or MachineKind.SteamTurbine)) continue;
+            float range = m.Kind == MachineKind.SteamTurbine ? PowerNetwork.PylonMachineRadius : PowerNetwork.PylonLinkRadius;
+            float yOff = m.Kind == MachineKind.PowerPylon ? 6.25f : (m.Kind == MachineKind.LaserRelay ? 4.60f : 2.80f);
+            Vector3 p = new(m.WorldX, m.WorldY + yOff, m.WorldZ);
+            float d = from.DistanceTo(p);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                nearest = m;
+                nearestRange = range;
+            }
+        }
+
+        if (nearest == null)
+        {
+            PylonLinkStatus = "FIRST PYLON — PLACE NEAR STEAM TURBINE (35m)";
+            PylonOutOfRange = false;
+            _laserPreviewBeam.Visible = false;
+            return;
+        }
+
+        bool inRange = bestDist <= nearestRange;
+        PylonOutOfRange = !inRange;
+        PylonLinkStatus = inRange
+            ? $"GRID LINKED ({bestDist:F0}m / {nearestRange:F0}m)"
+            : $"OUT OF RANGE ({bestDist:F0}m / MAX {nearestRange:F0}m)";
+
+        float nyOff = nearest.Kind == MachineKind.PowerPylon ? 6.25f : (nearest.Kind == MachineKind.LaserRelay ? 4.60f : 2.80f);
+        Vector3 to = new(nearest.WorldX, nearest.WorldY + nyOff, nearest.WorldZ);
+        Vector3 diff = to - from;
+        float len = diff.Length();
+        if (len > 0.2f)
+        {
+            Vector3 up = diff / len;
+            Vector3 refAxis = Mathf.Abs(up.Y) > 0.95f ? Vector3.Right : Vector3.Up;
+            Vector3 right = refAxis.Cross(up).Normalized();
+            Vector3 fwd = up.Cross(right).Normalized();
+            _laserPreviewBeam.GlobalTransform = new Transform3D(new Basis(right, up * len, fwd), (from + to) * 0.5f);
+            _laserPreviewBeam.MaterialOverride = inRange ? _laserPreviewClearMat : _laserPreviewBlockedMat;
+            _laserPreviewBeam.Visible = true;
+        }
     }
 
     private void UpdateLaserPreviewBeam(Vector3 candidatePos)

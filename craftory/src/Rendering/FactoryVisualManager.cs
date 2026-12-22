@@ -29,10 +29,14 @@ public partial class FactoryVisualManager : Node3D
     private readonly Dictionary<int, Node3D> _pipeNodes = new();
     private readonly Dictionary<ItemId, StandardMaterial3D> _fluidMaterials = new();
     private readonly Dictionary<long, (MeshInstance3D mesh, Vector3 a, Vector3 b, bool clear, bool energized)> _laserBeams = new();
+    private readonly Dictionary<long, MeshInstance3D> _pylonCables = new();
     private Node3D _laserBeamsRoot = null!;
+    private Node3D _pylonCablesRoot = null!;
     private StandardMaterial3D _laserActiveMat = null!;
     private StandardMaterial3D _laserStandbyMat = null!;
     private StandardMaterial3D _laserBlockedMat = null!;
+    private StandardMaterial3D _cablePoweredMat = null!;
+    private StandardMaterial3D _cableIdleMat = null!;
     private float _laserLosTimer;
     private float _animTime;
     private Vector3 _xrayPos = new(0.0f, -9999.0f, 0.0f);
@@ -50,9 +54,24 @@ public partial class FactoryVisualManager : Node3D
 
         _laserBeamsRoot = new Node3D { Name = "OpticalLaserBeams" };
         AddChild(_laserBeamsRoot);
+        _pylonCablesRoot = new Node3D { Name = "PylonSlackCables" };
+        AddChild(_pylonCablesRoot);
         _laserActiveMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.22f, 0.94f, 1.0f), 3.6f, 0.84f);
         _laserStandbyMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.28f, 0.68f, 0.74f), 1.2f, 0.30f);
         _laserBlockedMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.84f, 0.24f, 0.22f), 2.2f, 0.56f);
+        _cablePoweredMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.18f, 0.20f, 0.22f),
+            EmissionEnabled = true,
+            Emission = new Color(0.45f, 0.34f, 0.14f),
+            EmissionEnergyMultiplier = 0.55f,
+            Roughness = 0.75f
+        };
+        _cableIdleMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.15f, 0.17f, 0.19f),
+            Roughness = 0.88f
+        };
 
         var worldShader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader");
         var sharedItemMat = new ShaderMaterial { Shader = worldShader };
@@ -107,6 +126,7 @@ public partial class FactoryVisualManager : Node3D
         RenderSplineBeltItems(focus);
         UpdateFluidXRayCutaway(dt);
         UpdateOpticalLaserBeams(dt);
+        UpdatePylonSlackCables();
     }
 
     public bool TryFindNearestActiveLaserBeam(Vector3 playerPos, float maxDist, out Vector3 a, out Vector3 b)
@@ -222,6 +242,82 @@ public partial class FactoryVisualManager : Node3D
             if (IsInstanceValid(_laserBeams[k].mesh)) _laserBeams[k].mesh.QueueFree();
             _laserBeams.Remove(k);
         }
+    }
+
+    private void UpdatePylonSlackCables()
+    {
+        if (_simRunner == null || _laserLosTimer > 0.01f) return;
+
+        var nodes = new List<FactoryMachine>();
+        foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+        {
+            if (m.Kind is MachineKind.PowerPylon or MachineKind.LaserRelay) nodes.Add(m);
+        }
+
+        var activeKeys = new HashSet<long>();
+        float maxSq = PowerNetwork.PylonLinkRadius * PowerNetwork.PylonLinkRadius;
+
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            for (int j = i + 1; j < nodes.Count; j++)
+            {
+                FactoryMachine a = nodes[i];
+                FactoryMachine b = nodes[j];
+                if (a.Kind == MachineKind.LaserRelay && b.Kind == MachineKind.LaserRelay) continue;
+
+                Vector3 pA = new(a.WorldX, a.WorldY + (a.Kind == MachineKind.PowerPylon ? 6.25f : 4.60f), a.WorldZ);
+                Vector3 pB = new(b.WorldX, b.WorldY + (b.Kind == MachineKind.PowerPylon ? 6.25f : 4.60f), b.WorldZ);
+                float dSq = pA.DistanceSquaredTo(pB);
+                if (dSq > maxSq || dSq < 1.0f) continue;
+
+                long key = PowerNetwork.MakePairKey(a.StructureId, b.StructureId);
+                activeKeys.Add(key);
+                bool powered = _simRunner.World.Power.IsMachinePowered(a.StructureId) || _simRunner.World.Power.IsMachinePowered(b.StructureId);
+
+                if (!_pylonCables.TryGetValue(key, out MeshInstance3D? cable) || !IsInstanceValid(cable))
+                {
+                    cable = new MeshInstance3D
+                    {
+                        Name = $"PylonCable_{a.StructureId}_{b.StructureId}",
+                        Mesh = BuildSlackCableMesh(pA, pB, 0.055f),
+                        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                    };
+                    _pylonCablesRoot.AddChild(cable);
+                    _pylonCables[key] = cable;
+                }
+                cable.MaterialOverride = powered ? _cablePoweredMat : _cableIdleMat;
+            }
+        }
+
+        var stale = new List<long>();
+        foreach (long k in _pylonCables.Keys)
+        {
+            if (!activeKeys.Contains(k)) stale.Add(k);
+        }
+        foreach (long k in stale)
+        {
+            if (IsInstanceValid(_pylonCables[k])) _pylonCables[k].QueueFree();
+            _pylonCables.Remove(k);
+        }
+    }
+
+    public static ArrayMesh BuildSlackCableMesh(Vector3 from, Vector3 to, float thickness)
+    {
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color col = new(0.24f, 0.26f, 0.28f);
+        const int segs = 10;
+        float dist = from.DistanceTo(to);
+        float sag = Mathf.Clamp(dist * 0.055f, 0.35f, 2.2f);
+        Vector3 prev = from;
+        for (int i = 1; i <= segs; i++)
+        {
+            float t = i / (float)segs;
+            Vector3 p = from.Lerp(to, t);
+            p.Y -= 4.0f * t * (1.0f - t) * sag;
+            MeshBuilderUtil.AddStrut(st, prev, p, thickness, col);
+            prev = p;
+        }
+        return st.Commit();
     }
 
     private static void OrientBeamMesh(MeshInstance3D mesh, Vector3 from, Vector3 to, float radius)
