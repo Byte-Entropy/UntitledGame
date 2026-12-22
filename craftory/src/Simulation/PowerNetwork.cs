@@ -15,10 +15,27 @@ public sealed class PowerNetwork
 
     private readonly HashSet<int> _poweredMachineIds = new();
     private readonly List<(int fromId, int toId)> _activeLaserLinks = new();
+    private readonly HashSet<long> _obstructedLaserPairs = new();
 
     public IReadOnlyList<(int fromId, int toId)> ActiveLaserLinks => _activeLaserLinks;
 
     public bool IsMachinePowered(int structureId) => _poweredMachineIds.Contains(structureId);
+
+    public static long MakePairKey(int a, int b)
+    {
+        int lo = a < b ? a : b;
+        int hi = a < b ? b : a;
+        return ((long)lo << 32) | (uint)hi;
+    }
+
+    public void SetLaserLinkObstructed(int idA, int idB, bool obstructed)
+    {
+        long key = MakePairKey(idA, idB);
+        if (obstructed) _obstructedLaserPairs.Add(key);
+        else _obstructedLaserPairs.Remove(key);
+    }
+
+    public bool IsLaserLinkObstructed(int idA, int idB) => _obstructedLaserPairs.Contains(MakePairKey(idA, idB));
 
     public void Step(SimulationWorld world)
     {
@@ -82,15 +99,16 @@ public sealed class PowerNetwork
                 FactoryMachine other = pylons[p];
                 if (energizedNodes.Contains(other.StructureId)) continue;
 
-                float maxDist = (cur.Kind == MachineKind.LaserRelay && other.Kind == MachineKind.LaserRelay)
-                    ? LaserRelayRange
-                    : PylonLinkRadius;
+                bool isLaserPair = cur.Kind == MachineKind.LaserRelay && other.Kind == MachineKind.LaserRelay;
+                if (isLaserPair && IsLaserLinkObstructed(cur.StructureId, other.StructureId)) continue;
+
+                float maxDist = isLaserPair ? LaserRelayRange : PylonLinkRadius;
 
                 if (DistSq(cur, other) <= maxDist * maxDist)
                 {
                     energizedNodes.Add(other.StructureId);
                     queue.Enqueue(other);
-                    if (cur.Kind == MachineKind.LaserRelay && other.Kind == MachineKind.LaserRelay)
+                    if (isLaserPair)
                     {
                         _activeLaserLinks.Add((cur.StructureId, other.StructureId));
                     }

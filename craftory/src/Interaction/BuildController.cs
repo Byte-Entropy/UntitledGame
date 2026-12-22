@@ -41,6 +41,9 @@ public partial class BuildController : Node3D
     private Node3D _structuresRoot = null!;
     private MeshInstance3D _splineGhost = null!;
     private MeshInstance3D _portHighlightMesh = null!;
+    private MeshInstance3D _laserPreviewBeam = null!;
+    private StandardMaterial3D _laserPreviewClearMat = null!;
+    private StandardMaterial3D _laserPreviewBlockedMat = null!;
 
     private readonly List<MeshInstance3D> _ghostPool = new();
     private Node3D? _prefabGhostRoot;
@@ -202,6 +205,17 @@ public partial class BuildController : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         AddChild(_splineGhost);
+
+        _laserPreviewClearMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.24f, 0.94f, 1.0f), 2.8f, 0.65f);
+        _laserPreviewBlockedMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.86f, 0.24f, 0.22f), 2.4f, 0.65f);
+        _laserPreviewBeam = new MeshInstance3D
+        {
+            Name = "LaserPreviewBeam",
+            Mesh = new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.08f, Height = 1.0f, RadialSegments = 6 },
+            Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        AddChild(_laserPreviewBeam);
 
         _portHighlightMesh = new MeshInstance3D
         {
@@ -1691,8 +1705,11 @@ public partial class BuildController : Node3D
             _prefabGhostRoot.Rotation = new Vector3(0.0f, c.YawSteps * Mathf.Pi * 0.5f, 0.0f);
             _prefabGhostRoot.Visible = true;
             ApplyGhostMaterialRecursive(_prefabGhostRoot, c.Valid ? _ghostValidMaterial : _ghostInvalidMaterial);
+            UpdateLaserPreviewBeam(c.WorldPos);
             return;
         }
+
+        _laserPreviewBeam.Visible = false;
 
         if (_prefabGhostRoot != null && IsInstanceValid(_prefabGhostRoot)) _prefabGhostRoot.Visible = false;
 
@@ -1791,6 +1808,67 @@ public partial class BuildController : Node3D
     {
         for (int i = 0; i < _ghostPool.Count; i++) _ghostPool[i].Visible = false;
         if (_prefabGhostRoot != null && IsInstanceValid(_prefabGhostRoot)) _prefabGhostRoot.Visible = false;
+        _laserPreviewBeam.Visible = false;
+    }
+
+    private void UpdateLaserPreviewBeam(Vector3 candidatePos)
+    {
+        if (_selectedType != StructureType.LaserRelay || _simRunner == null)
+        {
+            _laserPreviewBeam.Visible = false;
+            return;
+        }
+
+        Vector3 from = candidatePos + new Vector3(0.0f, 5.25f, 0.0f);
+        float bestSq = PowerNetwork.LaserRelayRange * PowerNetwork.LaserRelayRange;
+        FactoryMachine? nearest = null;
+        foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+        {
+            if (m.Kind != MachineKind.LaserRelay) continue;
+            Vector3 p = new(m.WorldX, m.WorldY + 5.25f, m.WorldZ);
+            float dSq = from.DistanceSquaredTo(p);
+            if (dSq > 4.0f && dSq < bestSq)
+            {
+                bestSq = dSq;
+                nearest = m;
+            }
+        }
+
+        if (nearest == null)
+        {
+            _laserPreviewBeam.Visible = false;
+            return;
+        }
+
+        Vector3 to = new(nearest.WorldX, nearest.WorldY + 5.25f, nearest.WorldZ);
+        Vector3 dir = (to - from).Normalized();
+        var query = PhysicsRayQueryParameters3D.Create(from + dir * 1.45f, to - dir * 1.45f);
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        bool blocked = false;
+        if (hit.Count > 0)
+        {
+            if (!(hit["collider"].Obj is Node col && col.HasMeta("structure_id") && (int)col.GetMeta("structure_id") == nearest.StructureId))
+            {
+                blocked = true;
+                to = (Vector3)hit["position"];
+            }
+        }
+
+        Vector3 diff = to - from;
+        float len = diff.Length();
+        if (len < 0.2f)
+        {
+            _laserPreviewBeam.Visible = false;
+            return;
+        }
+
+        Vector3 up = diff / len;
+        Vector3 refAxis = Mathf.Abs(up.Y) > 0.95f ? Vector3.Right : Vector3.Up;
+        Vector3 right = refAxis.Cross(up).Normalized();
+        Vector3 fwd = up.Cross(right).Normalized();
+        _laserPreviewBeam.GlobalTransform = new Transform3D(new Basis(right, up * len, fwd), (from + to) * 0.5f);
+        _laserPreviewBeam.MaterialOverride = blocked ? _laserPreviewBlockedMat : _laserPreviewClearMat;
+        _laserPreviewBeam.Visible = true;
     }
 
     private void BuildAlignmentGuides()

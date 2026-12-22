@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Craftory.Audio;
 using Craftory.Interaction;
 using Craftory.Rendering.Items;
+using Craftory.Rendering.Structures;
 using Craftory.Simulation;
 using Godot;
 
@@ -27,6 +28,12 @@ public partial class FactoryVisualManager : Node3D
     private readonly Dictionary<int, Node3D> _machineNodes = new();
     private readonly Dictionary<int, Node3D> _pipeNodes = new();
     private readonly Dictionary<ItemId, StandardMaterial3D> _fluidMaterials = new();
+    private readonly Dictionary<long, (MeshInstance3D mesh, Vector3 a, Vector3 b, bool clear, bool energized)> _laserBeams = new();
+    private Node3D _laserBeamsRoot = null!;
+    private StandardMaterial3D _laserActiveMat = null!;
+    private StandardMaterial3D _laserStandbyMat = null!;
+    private StandardMaterial3D _laserBlockedMat = null!;
+    private float _laserLosTimer;
     private float _animTime;
     private Vector3 _xrayPos = new(0.0f, -9999.0f, 0.0f);
     private bool _xrayActive;
@@ -40,6 +47,12 @@ public partial class FactoryVisualManager : Node3D
 
         _audio = new IndustrialAudioManager { Name = "IndustrialAudioManager" };
         AddChild(_audio);
+
+        _laserBeamsRoot = new Node3D { Name = "OpticalLaserBeams" };
+        AddChild(_laserBeamsRoot);
+        _laserActiveMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.22f, 0.94f, 1.0f), 3.6f, 0.84f);
+        _laserStandbyMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.28f, 0.68f, 0.74f), 1.2f, 0.30f);
+        _laserBlockedMat = MeshBuilderUtil.CreateEmissiveMaterial(new Color(0.84f, 0.24f, 0.22f), 2.2f, 0.56f);
 
         var worldShader = GD.Load<Shader>("res://shaders/lowpoly_world.gdshader");
         var sharedItemMat = new ShaderMaterial { Shader = worldShader };
@@ -93,6 +106,141 @@ public partial class FactoryVisualManager : Node3D
         UpdatePipeFluidVisuals(focus);
         RenderSplineBeltItems(focus);
         UpdateFluidXRayCutaway(dt);
+        UpdateOpticalLaserBeams(dt);
+    }
+
+    public bool TryFindNearestActiveLaserBeam(Vector3 playerPos, float maxDist, out Vector3 a, out Vector3 b)
+    {
+        a = Vector3.Zero;
+        b = Vector3.Zero;
+        float bestDistSq = maxDist * maxDist;
+        bool found = false;
+
+        foreach (var entry in _laserBeams.Values)
+        {
+            if (!entry.clear || !entry.energized) continue;
+            Vector3 ab = entry.b - entry.a;
+            float lenSq = ab.LengthSquared();
+            if (lenSq < 1.0f) continue;
+            float t = Mathf.Clamp((playerPos - entry.a).Dot(ab) / lenSq, 0.0f, 1.0f);
+            Vector3 closest = entry.a + ab * t;
+            float dSq = closest.DistanceSquaredTo(playerPos);
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                a = entry.a;
+                b = entry.b;
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    private void UpdateOpticalLaserBeams(float dt)
+    {
+        _laserLosTimer += dt;
+        if (_laserLosTimer < 0.22f || _simRunner == null) return;
+        _laserLosTimer = 0.0f;
+
+        var relays = new List<FactoryMachine>();
+        foreach (FactoryMachine m in _simRunner.World.Machines.Values)
+        {
+            if (m.Kind == MachineKind.LaserRelay) relays.Add(m);
+        }
+
+        var activeKeys = new HashSet<long>();
+        var space = GetWorld3D().DirectSpaceState;
+        float maxRangeSq = PowerNetwork.LaserRelayRange * PowerNetwork.LaserRelayRange;
+
+        for (int i = 0; i < relays.Count; i++)
+        {
+            for (int j = i + 1; j < relays.Count; j++)
+            {
+                FactoryMachine ra = relays[i];
+                FactoryMachine rb = relays[j];
+                Vector3 posA = new(ra.WorldX, ra.WorldY + 5.25f, ra.WorldZ);
+                Vector3 posB = new(rb.WorldX, rb.WorldY + 5.25f, rb.WorldZ);
+                Vector3 diff = posB - posA;
+                float distSq = diff.LengthSquared();
+                if (distSq > maxRangeSq || distSq < 4.0f) continue;
+
+                long key = PowerNetwork.MakePairKey(ra.StructureId, rb.StructureId);
+                activeKeys.Add(key);
+
+                float dist = Mathf.Sqrt(distSq);
+                Vector3 dir = diff / dist;
+                Vector3 rayFrom = posA + dir * 1.45f;
+                Vector3 rayTo = posB - dir * 1.45f;
+
+                var query = PhysicsRayQueryParameters3D.Create(rayFrom, rayTo);
+                var hit = space.IntersectRay(query);
+                bool obstructed = false;
+                Vector3 endPos = posB;
+                if (hit.Count > 0)
+                {
+                    bool selfHit = false;
+                    if (hit["collider"].Obj is Node col && col.HasMeta("structure_id"))
+                    {
+                        int sid = (int)col.GetMeta("structure_id");
+                        if (sid == ra.StructureId || sid == rb.StructureId) selfHit = true;
+                    }
+                    if (!selfHit)
+                    {
+                        obstructed = true;
+                        endPos = (Vector3)hit["position"];
+                    }
+                }
+
+                _simRunner.World.Power.SetLaserLinkObstructed(ra.StructureId, rb.StructureId, obstructed);
+                bool energized = !obstructed && (_simRunner.World.Power.IsMachinePowered(ra.StructureId) || _simRunner.World.Power.IsMachinePowered(rb.StructureId));
+
+                if (!_laserBeams.TryGetValue(key, out var existing) || !IsInstanceValid(existing.mesh))
+                {
+                    var beamNode = new MeshInstance3D
+                    {
+                        Name = $"LaserBeam_{ra.StructureId}_{rb.StructureId}",
+                        Mesh = new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.09f, Height = 1.0f, RadialSegments = 6 },
+                        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                    };
+                    _laserBeamsRoot.AddChild(beamNode);
+                    existing = (beamNode, posA, endPos, !obstructed, energized);
+                }
+
+                OrientBeamMesh(existing.mesh, posA, endPos, obstructed ? 0.07f : (energized ? 0.11f : 0.06f));
+                existing.mesh.MaterialOverride = obstructed ? _laserBlockedMat : (energized ? _laserActiveMat : _laserStandbyMat);
+                _laserBeams[key] = (existing.mesh, posA, endPos, !obstructed, energized);
+            }
+        }
+
+        var stale = new List<long>();
+        foreach (long k in _laserBeams.Keys)
+        {
+            if (!activeKeys.Contains(k)) stale.Add(k);
+        }
+        foreach (long k in stale)
+        {
+            if (IsInstanceValid(_laserBeams[k].mesh)) _laserBeams[k].mesh.QueueFree();
+            _laserBeams.Remove(k);
+        }
+    }
+
+    private static void OrientBeamMesh(MeshInstance3D mesh, Vector3 from, Vector3 to, float radius)
+    {
+        Vector3 diff = to - from;
+        float len = diff.Length();
+        if (len < 0.05f)
+        {
+            mesh.Visible = false;
+            return;
+        }
+        mesh.Visible = true;
+        Vector3 mid = (from + to) * 0.5f;
+        Vector3 up = diff / len;
+        Vector3 refAxis = Mathf.Abs(up.Y) > 0.95f ? Vector3.Right : Vector3.Up;
+        Vector3 right = refAxis.Cross(up).Normalized();
+        Vector3 fwd = up.Cross(right).Normalized();
+        var basis = new Basis(right * radius * 10.0f, up * len, fwd * radius * 10.0f);
+        mesh.GlobalTransform = new Transform3D(basis, mid);
     }
 
     private void UpdatePipeFluidVisuals(Vector3 focus)
