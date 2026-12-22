@@ -7,7 +7,7 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        string mode = "test";
+        string mode = "all";
         string level = "all";
         string? repoRoot = null;
         bool noLogFile = false;
@@ -59,6 +59,10 @@ public static class Program
         if (mode is "bench" or "all")
         {
             BenchmarkRunner.RunAll(log);
+        }
+        if (mode is "audit" or "all")
+        {
+            IntegrityAuditor.RunAll(log, repoRoot);
         }
 
         log.Summary();
