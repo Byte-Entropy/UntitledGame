@@ -36,6 +36,9 @@ public partial class MachineInspectorMenu : CanvasLayer
     private OptionButton _recipeSelect = null!;
     private List<RecipeDef> _availableRecipes = new();
 
+    private CutCornerPanel _clockWell = null!;
+    private Label _clockInfoLabel = null!;
+
     private Button _pumpBtn = null!;
     private Button _coalBtn = null!;
     private Button _loadInputBtn = null!;
@@ -158,6 +161,7 @@ public partial class MachineInspectorMenu : CanvasLayer
         _noteLabel.Text = $"MEDIUM: {ItemCatalog.GetDisplayName(_pipe.Fluid).ToUpperInvariant()}";
 
         _recipeWell.Visible = false;
+        _clockWell.Visible = false;
         _progressBlock.Visible = false;
 
         _fluidCaption.Text = "PIPE FILL LEVEL";
@@ -235,26 +239,81 @@ public partial class MachineInspectorMenu : CanvasLayer
         }
         _fluidGauge.SetValue(fluid01, IndustrialTheme.SignalFluid);
 
-        var inSb = new StringBuilder();
-        foreach (var kvp in m.InputBuffers)
+        _clockWell.Visible = m.SupportsClockTuning;
+        if (m.SupportsClockTuning)
         {
-            if (kvp.Value <= 0) continue;
-            if (inSb.Length > 0) inSb.Append(", ");
-            inSb.Append($"{kvp.Value}x {ItemCatalog.GetDisplayName(kvp.Key).ToUpperInvariant()}");
+            int pct = Mathf.RoundToInt(m.ClockScale * 100.0f);
+            float inMult = m.OverclockInputMultiplier;
+            _clockInfoLabel.Text = m.ClockScale > 1.001f
+                ? $"CLOCK: {pct,3}%   IN COST: {inMult:F2}x (OVERCLOCK)"
+                : $"CLOCK: {pct,3}%   IN COST: 1.00x (OPTIMAL)";
+            _clockInfoLabel.AddThemeColorOverride("font_color", m.ClockScale > 1.001f ? IndustrialTheme.SignalSolid : IndustrialTheme.Brass);
         }
-        string inStr = inSb.Length > 0 ? inSb.ToString() : "EMPTY";
-        string outStr = m.OutputCount > 0 ? $"{m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem).ToUpperInvariant()}" : "EMPTY";
+
+        float cyclesPerMin = 1200.0f / Mathf.Max(2, m.EffectiveDurationTicks);
+        var sb = new StringBuilder();
+
+        if (m.IsMiner)
+        {
+            string oreName = ItemCatalog.GetDisplayName(m.ExtractionSource).ToUpperInvariant();
+            sb.AppendLine($"[OUT] {oreName} : {cyclesPerMin,5:F1}/min   (BUF: {m.OutputCount,2}/{FactoryMachine.MaxBuffer})");
+        }
+        else if (m.Kind == MachineKind.WaterPump)
+        {
+            string fOut = ItemCatalog.GetDisplayName(m.FluidOutput).ToUpperInvariant();
+            sb.AppendLine($"[OUT] {fOut} : {60.0f * m.ClockScale,5:F0} m³/min   (+14m LIFT)");
+        }
+        else if (m.SupportsRecipeSelection && m.GetActiveRecipe() is RecipeDef rec)
+        {
+            sb.AppendLine("[IN]  MATERIAL BALANCE (HAVE / NEED / DELTA):");
+            for (int i = 0; i < rec.Inputs.Length; i++)
+            {
+                RecipeIngredient ing = rec.Inputs[i];
+                string iName = ItemCatalog.GetDisplayName(ing.Item).ToUpperInvariant();
+                if (m.Kind == MachineKind.ManualBloomery && ing.Item == ItemId.Coal)
+                {
+                    int delta = m.FuelCount - 1;
+                    string dStr = delta >= 0 ? $"+{delta}" : $"{delta}";
+                    sb.AppendLine($"  • {iName,-14} IN:{m.FuelCount,2}  NEED: 1  Δ:{dStr,3}  ({cyclesPerMin:F1}/m)");
+                }
+                else if (ItemCatalog.IsFluid(ing.Item))
+                {
+                    int havePct = m.FluidInputItem == ing.Item ? Mathf.RoundToInt(m.FluidInputLevel * 100.0f) : 0;
+                    int needPct = Mathf.RoundToInt(12.0f * m.OverclockInputMultiplier);
+                    int delta = havePct - needPct;
+                    string dStr = delta >= 0 ? $"+{delta}%" : $"{delta}%";
+                    sb.AppendLine($"  • {iName,-14} IN:{havePct,2}% NEED:{needPct,2}% Δ:{dStr,4}");
+                }
+                else
+                {
+                    int have = m.GetInputBufferCount(ing.Item);
+                    int need = m.GetScaledIngredientCount(ing.Count);
+                    int delta = have - need;
+                    string dStr = delta >= 0 ? $"+{delta}" : $"{delta}";
+                    sb.AppendLine($"  • {iName,-14} IN:{have,2}  NEED:{need,2}  Δ:{dStr,3}  ({need * cyclesPerMin:F1}/m)");
+                }
+            }
+            string outStr = m.OutputCount > 0 ? $"{m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem).ToUpperInvariant()}" : "EMPTY";
+            string outRate = rec.Outputs.Length > 0 ? $"{rec.Outputs[0].Count * cyclesPerMin:F1}/m" : "";
+            sb.AppendLine($"[OUT] {outStr}  ({outRate})");
+            if (m.Kind == MachineKind.ManualBloomery)
+            {
+                sb.AppendLine($"[SLAG] {m.SlagCount,2}/6  (SIDE BELT OUT OR [F] CLEAR)");
+            }
+        }
+        else
+        {
+            string outStr = m.OutputCount > 0 ? $"{m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem).ToUpperInvariant()}" : "EMPTY";
+            sb.AppendLine($"[OUT] {outStr}   |   FUEL: {m.FuelCount,2} COAL");
+        }
+
         string pwrStr = m.PowerGenerationMw > 0.0f
             ? $"+{m.PowerGenerationMw:F0} MW"
             : m.PowerDrawMw > 0.0f
-                ? $"{(m.IsPowered ? "ENERGIZED" : "NO POWER")} ({m.PowerDrawMw:F0} MW)"
+                ? $"{(m.IsPowered ? "ENERGIZED" : "NO POWER")} ({m.EffectivePowerDrawMw:F1} MW)"
                 : "STEAM / MECHANICAL";
-
-        _detailsLabel.Text =
-            $"INPUTS : {inStr}\n" +
-            $"OUTPUT : {outStr}\n" +
-            $"FUEL   : {m.FuelCount,2} COAL   |   SLAG : {m.SlagCount,2}\n" +
-            $"POWER  : {pwrStr}";
+        sb.Append($"POWER : {pwrStr}");
+        _detailsLabel.Text = sb.ToString();
 
         int playerCoal = _player?.GetItemCount(ItemId.Coal) ?? 0;
 
@@ -388,6 +447,46 @@ public partial class MachineInspectorMenu : CanvasLayer
         recipeRow.AddChild(_recipeSelect);
         _recipeWell.AddContent(recipeRow);
         vb.AddChild(_recipeWell);
+
+        _clockWell = new CutCornerPanel
+        {
+            Chamfer = 6.0f,
+            FillColor = IndustrialTheme.RecessedWell,
+            BorderColor = IndustrialTheme.AgedBrass,
+            IsRecessed = true,
+            ShowRivets = false,
+            ShowBrushedLines = false,
+            PaddingH = 10,
+            PaddingV = 7,
+            Visible = false
+        };
+        var clockCol = new VBoxContainer();
+        clockCol.AddThemeConstantOverride("separation", 6);
+        _clockInfoLabel = IndustrialTheme.CreateMonoLabel("CLOCK: 100%   IN COST: 1.00x", 12, IndustrialTheme.Brass);
+        clockCol.AddChild(_clockInfoLabel);
+
+        var clockBtns = new HBoxContainer();
+        clockBtns.AddThemeConstantOverride("separation", 6);
+        void AddClockBtn(string txt, float deltaOrReset, bool isReset = false)
+        {
+            var b = CreateActionBtn(txt, isReset ? IndustrialTheme.Brass : IndustrialTheme.AgedBrass);
+            b.CustomMinimumSize = new Vector2(0, 26);
+            b.Pressed += () =>
+            {
+                if (_machine == null) return;
+                _machine.SetClockScale(isReset ? 1.0f : _machine.ClockScale + deltaOrReset);
+                Craftory.Audio.IndustrialAudioManager.PlayUiClick();
+            };
+            clockBtns.AddChild(b);
+        }
+        AddClockBtn("-25%", -0.25f);
+        AddClockBtn("-5%", -0.05f);
+        AddClockBtn("100%", 1.0f, isReset: true);
+        AddClockBtn("+5%", 0.05f);
+        AddClockBtn("+25%", 0.25f);
+        clockCol.AddChild(clockBtns);
+        _clockWell.AddContent(clockCol);
+        vb.AddChild(_clockWell);
 
         var gaugeWell = new CutCornerPanel
         {

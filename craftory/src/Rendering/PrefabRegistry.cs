@@ -252,6 +252,7 @@ public static class PrefabRegistry
             case StructureType.ManualBloomery:
                 AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 2.25f), 0.0f);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f);
+                AddPort(root, "Port_BeltOut_1", new Vector3(2.25f, 0.72f, 0.0f), -Mathf.Pi * 0.5f);
                 AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 4.86f, 0.0f), 0.0f);
                 break;
 
@@ -277,6 +278,7 @@ public static class PrefabRegistry
                 AddPort(root, "Port_BeltIn_0", new Vector3(-1.25f, 0.88f, 5.22f), 0.0f);
                 AddPort(root, "Port_BeltIn_1", new Vector3(1.25f, 0.88f, 5.22f), 0.0f);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f);
+                AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 0.0f), -Mathf.Pi * 0.5f);
                 break;
         }
     }

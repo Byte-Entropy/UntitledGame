@@ -130,6 +130,7 @@ public static class ProcessingMachineFactory
         MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 5.25f, -2.65f), new Vector3(5.90f, 0.48f, 0.72f), darkTrim);
 
         MeshBuilderUtil.AddBox(st, new Vector3(-2.45f, 3.45f, 0.0f), new Vector3(0.88f, 1.45f, 1.85f), darkTrim);
+        MeshBuilderUtil.AddCylinderZ(st, new Vector3(3.38f, 1.05f, 0.0f), 0.65f, 0.34f, 6, new Color(0.72f, 0.56f, 0.26f));
 
         root.AddChild(new MeshInstance3D
         {

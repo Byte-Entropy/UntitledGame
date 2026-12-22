@@ -93,9 +93,27 @@ public sealed class FactoryMachine
     public float PowerGenerationMw { get; }
     public bool IsPowered { get; set; }
     public int LinkedPortalId { get; set; } = -1;
+    public float ClockScale { get; private set; } = 1.0f;
 
-    public float CraftProgressRatio => CraftDurationTicks > 0
-        ? Math.Clamp(CraftProgressTicks / (float)CraftDurationTicks, 0.0f, 1.0f)
+    public float OverclockInputMultiplier => ClockScale <= 1.0f ? 1.0f : MathF.Pow(ClockScale, 1.65f);
+
+    public float EffectivePowerDrawMw => PowerDrawMw <= 0.0f
+        ? 0.0f
+        : PowerDrawMw * (ClockScale <= 1.0f ? MathF.Pow(ClockScale, 1.35f) : MathF.Pow(ClockScale, 1.85f));
+
+    public int EffectiveDurationTicks => Math.Max(2, (int)Math.Round(CraftDurationTicks / ClockScale));
+
+    public int GetScaledIngredientCount(int baseCount) => Math.Max(1, (int)Math.Ceiling(baseCount * OverclockInputMultiplier));
+
+    public void SetClockScale(float scale)
+    {
+        ClockScale = Math.Clamp(MathF.Round(scale * 20.0f) / 20.0f, 0.25f, 2.0f);
+    }
+
+    public bool SupportsClockTuning => IsMiner || SupportsRecipeSelection || Kind is MachineKind.WaterPump or MachineKind.WaterBoiler;
+
+    public float CraftProgressRatio => EffectiveDurationTicks > 0
+        ? Math.Clamp(CraftProgressTicks / (float)EffectiveDurationTicks, 0.0f, 1.0f)
         : 0.0f;
 
     public bool IsMiner => Kind is MachineKind.SteamMiner or MachineKind.ElectricMiner or MachineKind.LaserOpticMiner;
@@ -338,6 +356,13 @@ public sealed class FactoryMachine
         return cleared;
     }
 
+    public bool TryPullSlag()
+    {
+        if (SlagCount <= 0) return false;
+        SlagCount--;
+        return true;
+    }
+
     public void RestoreState(
         string? selectedRecipeId,
         Dictionary<ItemId, int>? inputBuffers,
@@ -349,9 +374,11 @@ public sealed class FactoryMachine
         float fluidInputLevel,
         ItemId storedFluid,
         float fluidStorageLevel,
-        float boilerPressure)
+        float boilerPressure,
+        float clockScale = 1.0f)
     {
         if (!string.IsNullOrEmpty(selectedRecipeId)) SetRecipe(selectedRecipeId);
+        SetClockScale(clockScale <= 0.01f ? 1.0f : clockScale);
         _inputBuffers.Clear();
         if (inputBuffers != null)
         {
@@ -539,7 +566,7 @@ public sealed class FactoryMachine
         State = MachineState.Working;
         StatusNote = $"Extracting {ItemCatalog.GetDisplayName(ExtractionSource)}";
         CraftProgressTicks++;
-        if (CraftProgressTicks >= CraftDurationTicks)
+        if (CraftProgressTicks >= EffectiveDurationTicks)
         {
             CraftProgressTicks = 0;
             OutputItem = ExtractionSource;
@@ -622,7 +649,7 @@ public sealed class FactoryMachine
         }
 
         CraftProgressTicks++;
-        if (CraftProgressTicks >= CraftDurationTicks)
+        if (CraftProgressTicks >= EffectiveDurationTicks)
         {
             CraftProgressTicks = 0;
             for (int i = 0; i < recipe.Outputs.Length; i++)
@@ -656,16 +683,21 @@ public sealed class FactoryMachine
 
             if (ItemCatalog.IsFluid(ing.Item))
             {
-                if (FluidInputItem != ing.Item || FluidInputLevel < 0.12f)
+                float needFluid = 0.12f * OverclockInputMultiplier;
+                if (FluidInputItem != ing.Item || FluidInputLevel < needFluid)
                 {
                     missing = $"Needs {ItemCatalog.GetDisplayName(ing.Item)} (PipeIn)";
                     return false;
                 }
             }
-            else if (GetInputBufferCount(ing.Item) < ing.Count)
+            else
             {
-                missing = $"Needs {ing.Count}x {ItemCatalog.GetDisplayName(ing.Item)}";
-                return false;
+                int needed = GetScaledIngredientCount(ing.Count);
+                if (GetInputBufferCount(ing.Item) < needed)
+                {
+                    missing = $"Needs {needed}x {ItemCatalog.GetDisplayName(ing.Item)}";
+                    return false;
+                }
             }
         }
         missing = "";
@@ -681,11 +713,12 @@ public sealed class FactoryMachine
 
             if (ItemCatalog.IsFluid(ing.Item))
             {
-                FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.12f);
+                FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.12f * OverclockInputMultiplier);
             }
             else
             {
-                int rem = Math.Max(0, GetInputBufferCount(ing.Item) - ing.Count);
+                int needed = GetScaledIngredientCount(ing.Count);
+                int rem = Math.Max(0, GetInputBufferCount(ing.Item) - needed);
                 if (rem == 0) _inputBuffers.Remove(ing.Item);
                 else _inputBuffers[ing.Item] = rem;
             }

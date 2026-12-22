@@ -250,19 +250,26 @@ public sealed class SimulationWorld
         for (int i = 0; i < _machineList.Count; i++)
         {
             FactoryMachine m = _machineList[i];
-            if (m.OutputCount <= 0 || m.OutputItem == ItemId.None) continue;
+            bool hasProduct = m.OutputCount > 0 && m.OutputItem != ItemId.None;
+            bool hasSlag = m.Kind == MachineKind.ManualBloomery && m.SlagCount > 0;
+            if (!hasProduct && !hasSlag) continue;
 
+            int outIdx = 0;
             foreach (ConnectionPort port in Ports.AllPorts.Values)
             {
                 if (port.OwnerStructureId != m.StructureId || port.Type != PortType.BeltOut) continue;
-                if (port.ConnectedSplineId > 0 && _splineBelts.TryGetValue(port.ConnectedSplineId, out SplineBelt? belt))
+                int curIdx = outIdx++;
+                if (port.ConnectedSplineId > 0 && _splineBelts.TryGetValue(port.ConnectedSplineId, out SplineBelt? belt) && belt.CanAcceptAtEntry())
                 {
-                    if (belt.CanAcceptAtEntry())
+                    if (curIdx == 0 && hasProduct)
                     {
                         ItemId item = m.TryPullOutput();
                         if (item != ItemId.None) belt.TryInsertAtEntry(item);
                     }
-                    break;
+                    else if (curIdx == 1 && hasSlag)
+                    {
+                        if (m.TryPullSlag()) belt.TryInsertAtEntry(ItemId.Slag);
+                    }
                 }
             }
         }

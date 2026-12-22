@@ -376,7 +376,8 @@ public partial class BuildController : Node3D
                     FluidInputLevel = m.FluidInputLevel,
                     StoredFluid = m.StoredFluid.ToString(),
                     FluidStorageLevel = m.FluidStorageLevel,
-                    BoilerPressure = m.BoilerPressure
+                    BoilerPressure = m.BoilerPressure,
+                    ClockScale = m.ClockScale
                 };
                 foreach (var buf in m.InputBuffers)
                 {
@@ -472,7 +473,8 @@ public partial class BuildController : Node3D
                     sm.FluidInputLevel,
                     storedFluid,
                     sm.FluidStorageLevel,
-                    sm.BoilerPressure);
+                    sm.BoilerPressure,
+                    sm.ClockScale);
             }
         }
     }

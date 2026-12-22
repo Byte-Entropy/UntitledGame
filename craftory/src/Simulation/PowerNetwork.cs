@@ -142,7 +142,7 @@ public sealed class PowerNetwork
 
             if (nearGrid)
             {
-                demandMw += m.PowerDrawMw;
+                demandMw += m.EffectivePowerDrawMw;
                 _poweredMachineIds.Add(m.StructureId);
             }
         }

@@ -65,4 +65,5 @@ public sealed class SavedMachine
     public string StoredFluid { get; set; } = "None";
     public float FluidStorageLevel { get; set; }
     public float BoilerPressure { get; set; }
+    public float ClockScale { get; set; } = 1.0f;
 }
