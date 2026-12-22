@@ -33,9 +33,10 @@ public partial class TitleMenu : Control
         _settingsPanel.Visible = true;
     }
 
-    private void LaunchGame(bool loadExisting)
+    private void LaunchGame(bool loadExisting, bool? sandboxMode = null)
     {
         SaveManager.PendingLoadOnStart = loadExisting;
+        SaveManager.PendingSandboxMode = sandboxMode;
         GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
     }
 
@@ -96,10 +97,15 @@ public partial class TitleMenu : Control
         _continueBtn.Pressed += () => LaunchGame(loadExisting: true);
         _mainPanel.AddChild(_continueBtn);
 
-        var newBtn = new Button { Text = "NEW GAME", CustomMinimumSize = new Vector2(0, 42) };
-        IndustrialTheme.StyleIndustrialButton(newBtn, IndustrialTheme.Brass);
-        newBtn.Pressed += () => LaunchGame(loadExisting: false);
-        _mainPanel.AddChild(newBtn);
+        var campaignBtn = new Button { Text = "NEW CAMPAIGN (ERA 0)", CustomMinimumSize = new Vector2(0, 42) };
+        IndustrialTheme.StyleIndustrialButton(campaignBtn, IndustrialTheme.Brass);
+        campaignBtn.Pressed += () => LaunchGame(loadExisting: false, sandboxMode: false);
+        _mainPanel.AddChild(campaignBtn);
+
+        var sandboxBtn = new Button { Text = "NEW SANDBOX (ALL UNLOCKED)", CustomMinimumSize = new Vector2(0, 38) };
+        IndustrialTheme.StyleIndustrialButton(sandboxBtn, IndustrialTheme.SignalFluid);
+        sandboxBtn.Pressed += () => LaunchGame(loadExisting: false, sandboxMode: true);
+        _mainPanel.AddChild(sandboxBtn);
 
         var settingsBtn = new Button { Text = "SETTINGS", CustomMinimumSize = new Vector2(0, 38) };
         IndustrialTheme.StyleIndustrialButton(settingsBtn);

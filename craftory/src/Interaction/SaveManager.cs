@@ -18,6 +18,7 @@ public partial class SaveManager : Node
 
     public const string SaveFilePath = "user://craftory_save.json";
     public static bool PendingLoadOnStart { get; set; }
+    public static bool? PendingSandboxMode { get; set; }
 
     private WorldTerrainView? _terrain;
     private PlayerController? _player;
@@ -38,7 +39,13 @@ public partial class SaveManager : Node
         if (PendingLoadOnStart)
         {
             PendingLoadOnStart = false;
+            PendingSandboxMode = null;
             CallDeferred(MethodName.DeferredLoad);
+        }
+        else if (PendingSandboxMode.HasValue && _simRunner != null)
+        {
+            _simRunner.World.Progression.SandboxUnlockAll = PendingSandboxMode.Value;
+            PendingSandboxMode = null;
         }
     }
 

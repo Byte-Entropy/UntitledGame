@@ -110,6 +110,55 @@ public partial class BuildController : Node3D
     public bool IsAnchoring => _anchorActive || _splineStartActive;
     public string PylonLinkStatus { get; private set; } = "";
     public bool PylonOutOfRange { get; private set; }
+    public bool IsSandboxMode => _simRunner == null || _simRunner.World.Progression.SandboxUnlockAll;
+
+    public bool CanAffordStructure(StructureType type)
+    {
+        if (IsSandboxMode || _player == null) return true;
+        RecipeIngredient[] cost = BuildCostCatalog.GetCost(type);
+        for (int i = 0; i < cost.Length; i++)
+        {
+            if (_player.GetItemCount(cost[i].Item) < cost[i].Count) return false;
+        }
+        return true;
+    }
+
+    public string GetSelectedCostPreview(out bool canAfford)
+    {
+        if (IsSandboxMode)
+        {
+            canAfford = true;
+            return "";
+        }
+        canAfford = CanAffordStructure(_selectedType);
+        return BuildCostCatalog.FormatCost(_selectedType, _player != null ? _player.GetItemCount : null);
+    }
+
+    private bool TryConsumeBuildCost(StructureType type)
+    {
+        if (IsSandboxMode || _player == null) return true;
+        if (!CanAffordStructure(type))
+        {
+            ActionToast?.Invoke($"MISSING: {BuildCostCatalog.FormatCost(type, _player.GetItemCount)}");
+            return false;
+        }
+        RecipeIngredient[] cost = BuildCostCatalog.GetCost(type);
+        for (int i = 0; i < cost.Length; i++)
+        {
+            _player.TryConsumeItem(cost[i].Item, cost[i].Count);
+        }
+        return true;
+    }
+
+    private void RefundBuildCost(StructureType type)
+    {
+        if (IsSandboxMode || _player == null) return;
+        RecipeIngredient[] cost = BuildCostCatalog.GetCost(type);
+        for (int i = 0; i < cost.Length; i++)
+        {
+            _player.AddItem(cost[i].Item, cost[i].Count);
+        }
+    }
 
     private struct PlacementCandidate
     {
@@ -817,6 +866,7 @@ public partial class BuildController : Node3D
         }
 
         if (_previewSpline == null || !_previewSplineValid) return;
+        if (!TryConsumeBuildCost(_selectedType)) return;
 
         if (_autoStartPoleId > 0 && _placed.TryGetValue(_autoStartPoleId, out var startPoleEntry))
         {
@@ -1059,7 +1109,7 @@ public partial class BuildController : Node3D
         if (_buildMode == BuildMode.Single)
         {
             PlacementCandidate c = _currentPreview[0];
-            if (c.Valid) SpawnStructure(c);
+            if (c.Valid && TryConsumeBuildCost(_selectedType)) SpawnStructure(c);
             return;
         }
 
@@ -1074,7 +1124,7 @@ public partial class BuildController : Node3D
 
         foreach (PlacementCandidate c in _currentPreview)
         {
-            if (c.Valid) SpawnStructure(c);
+            if (c.Valid && TryConsumeBuildCost(_selectedType)) SpawnStructure(c);
         }
         _anchorActive = false;
     }
@@ -1624,6 +1674,7 @@ public partial class BuildController : Node3D
         foreach (int id in targets)
         {
             if (!_placed.TryGetValue(id, out var entry)) continue;
+            RefundBuildCost(entry.data.Type);
             UnregisterSimulationEntity(entry.data);
             entry.node.QueueFree();
             _placed.Remove(id);

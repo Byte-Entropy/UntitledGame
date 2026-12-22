@@ -199,12 +199,15 @@ public partial class InteractionHud : CanvasLayer
             }
             else
             {
+                string costStr = _buildController.GetSelectedCostPreview(out bool canAfford);
                 string extra = !string.IsNullOrEmpty(_buildController.PylonLinkStatus)
                     ? $" · {_buildController.PylonLinkStatus}"
                     : "";
-                Color badgeCol = _buildController.PylonOutOfRange ? IndustrialTheme.SignalWarn : IndustrialTheme.Brass;
-                string badgeTxt = _buildController.PylonOutOfRange ? "NO LINK" : "BUILD";
-                ShowGenericPrompt($"B_{piece}_{mode}_{extra}", badgeTxt, badgeCol, $"{piece} [{mode}]{extra}",
+                if (!string.IsNullOrEmpty(costStr)) extra += $" · {costStr}";
+                bool warn = _buildController.PylonOutOfRange || !canAfford;
+                Color badgeCol = warn ? IndustrialTheme.SignalWarn : IndustrialTheme.Brass;
+                string badgeTxt = !canAfford ? "NO MATS" : (_buildController.PylonOutOfRange ? "NO LINK" : "BUILD");
+                ShowGenericPrompt($"B_{piece}_{mode}_{extra}_{canAfford}", badgeTxt, badgeCol, $"{piece} [{mode}]{extra}",
                     ("LMB", "PLACE"), ("SCROLL", "ROT"), ("MMB", "COPY"), (wheelKey, "WHEEL"), (modeKey, "MODE"), (disKey, "DEL"), (buildKey, "EXIT"));
             }
             return;
