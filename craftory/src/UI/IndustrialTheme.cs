@@ -437,17 +437,23 @@ public partial class AnalogBarGauge : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
+    private float _lastDrawnValue = -1.0f;
+
     public void SetValue(float value01, Color? color = null)
     {
         float clamped = Mathf.Clamp(value01, 0.0f, 1.0f);
-        bool changed = Mathf.Abs(clamped - Value01) > 0.002f;
         Value01 = clamped;
+        bool changed = Mathf.Abs(clamped - _lastDrawnValue) > 0.004f;
         if (color.HasValue && color.Value != FillColor)
         {
             FillColor = color.Value;
             changed = true;
         }
-        if (changed) QueueRedraw();
+        if (changed)
+        {
+            _lastDrawnValue = clamped;
+            QueueRedraw();
+        }
     }
 
     public override void _Draw()

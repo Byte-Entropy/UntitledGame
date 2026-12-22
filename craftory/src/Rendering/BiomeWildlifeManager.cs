@@ -22,6 +22,9 @@ public partial class BiomeWildlifeManager : Node3D
         public Vector3 WanderDir;
         public float WanderTimer;
         public float AttackCooldown;
+        public float FleeTimer;
+        public float CurrentSpeed;
+        public int TurnBias = 1;
     }
 
     private const int MaxWildlife = 12;
@@ -47,7 +50,7 @@ public partial class BiomeWildlifeManager : Node3D
             WildlifeAgent a = _agents[i];
             if (a.Id != id) continue;
             a.Health -= dmg;
-            IndustrialAudioManager.PlayPlaceClank();
+            a.FleeTimer = 3.5f;
             if (a.Health <= 0.0f)
             {
                 if (IsInstanceValid(a.Node)) a.Node.QueueFree();
@@ -62,6 +65,7 @@ public partial class BiomeWildlifeManager : Node3D
     public override void _Process(double delta)
     {
         if (_player == null || _terrain?.Generator == null) return;
+        long t0 = FrameProfiler.Begin();
         float dt = (float)delta;
 
         _spawnTimer -= dt;
@@ -91,9 +95,10 @@ public partial class BiomeWildlifeManager : Node3D
             }
 
             if (a.AttackCooldown > 0.0f) a.AttackCooldown -= dt;
+            if (a.FleeTimer > 0.0f) a.FleeTimer -= dt;
 
             Vector3 moveDir = Vector3.Zero;
-            float speed = 2.6f;
+            float targetSpeed = 2.4f;
 
             if (a.Hostile && distSq <= 20.0f * 20.0f)
             {
@@ -103,11 +108,12 @@ public partial class BiomeWildlifeManager : Node3D
                 if (d > 1.85f)
                 {
                     moveDir = toP / d;
-                    speed = a.HomeBiome == TerrainBiome.Volcanic ? 6.8f : 5.8f;
+                    targetSpeed = a.HomeBiome == TerrainBiome.Volcanic ? 6.6f : 5.6f;
                 }
                 else if (a.AttackCooldown <= 0.0f)
                 {
                     a.AttackCooldown = 1.6f;
+                    targetSpeed = 0.0f;
                     _player.TakeDamage(a.HomeBiome == TerrainBiome.Volcanic ? 15.0f : 11.0f);
                     if (_dog != null && _dog.GlobalPosition.DistanceSquaredTo(pos) < 4.5f * 4.5f)
                     {
@@ -115,14 +121,15 @@ public partial class BiomeWildlifeManager : Node3D
                     }
                 }
             }
-            else if (!a.Hostile && distSq <= 11.0f * 11.0f)
+            else if (!a.Hostile && (distSq <= 11.5f * 11.5f || a.FleeTimer > 0.0f))
             {
+                if (distSq <= 11.5f * 11.5f) a.FleeTimer = 2.8f;
                 Vector3 away = pos - playerPos;
                 away.Y = 0.0f;
                 if (away.LengthSquared() > 0.01f)
                 {
                     moveDir = away.Normalized();
-                    speed = 6.2f;
+                    targetSpeed = a.FleeTimer > 1.1f ? 6.2f : 3.2f;
                 }
             }
             else
@@ -130,34 +137,80 @@ public partial class BiomeWildlifeManager : Node3D
                 a.WanderTimer -= dt;
                 if (a.WanderTimer <= 0.0f)
                 {
-                    a.WanderTimer = 3.0f + (float)Random.Shared.NextDouble() * 4.0f;
-                    float ang = (float)Random.Shared.NextDouble() * Mathf.Tau;
-                    a.WanderDir = new Vector3(Mathf.Cos(ang), 0.0f, Mathf.Sin(ang));
+                    a.WanderTimer = 3.5f + (float)Random.Shared.NextDouble() * 4.5f;
+                    if (Random.Shared.NextDouble() < 0.28)
+                    {
+                        a.WanderDir = Vector3.Zero;
+                    }
+                    else
+                    {
+                        float ang = (float)Random.Shared.NextDouble() * Mathf.Tau;
+                        a.WanderDir = new Vector3(Mathf.Cos(ang), 0.0f, Mathf.Sin(ang));
+                    }
                 }
                 moveDir = a.WanderDir;
+                targetSpeed = moveDir.LengthSquared() > 0.01f ? 2.2f : 0.0f;
             }
 
             if (moveDir.LengthSquared() > 0.001f)
             {
-                Vector3 next = pos + moveDir * (speed * dt);
+                moveDir = SteerAroundWaterAndStructures(pos, moveDir, a.TurnBias);
+                if (moveDir.LengthSquared() < 0.001f)
+                {
+                    a.TurnBias = -a.TurnBias;
+                    a.WanderDir = -a.WanderDir;
+                    targetSpeed = 0.0f;
+                }
+            }
+
+            a.CurrentSpeed = Mathf.Lerp(a.CurrentSpeed, targetSpeed, Mathf.Clamp(dt * 4.5f, 0.0f, 1.0f));
+
+            if (moveDir.LengthSquared() > 0.001f && a.CurrentSpeed > 0.25f)
+            {
+                Vector3 next = pos + moveDir * (a.CurrentSpeed * dt);
                 float gy = _terrain.SampleHeightAtWorld(next.X, next.Z);
-                if (gy >= _terrain.WaterLevel + 0.1f)
+                if (gy >= _terrain.WaterLevel + 0.15f)
                 {
                     a.Node.GlobalPosition = new Vector3(next.X, gy, next.Z);
                     float yaw = Mathf.Atan2(moveDir.X, moveDir.Z);
-                    a.Node.Rotation = new Vector3(0.0f, Mathf.LerpAngle(a.Node.Rotation.Y, yaw, Mathf.Clamp(dt * 7.0f, 0.0f, 1.0f)), 0.0f);
+                    a.Node.Rotation = new Vector3(0.0f, Mathf.LerpAngle(a.Node.Rotation.Y, yaw, Mathf.Clamp(dt * 6.5f, 0.0f, 1.0f)), 0.0f);
                 }
-                else
-                {
-                    a.WanderDir = -a.WanderDir;
-                }
-                CompanionDog.PlayFuzzyAnimation(a.Anim, speed > 4.5f ? "gallop" : "walk", "run", "walk");
+                bool gallop = a.CurrentSpeed > 4.2f;
+                float animSpd = Mathf.Clamp(a.CurrentSpeed / (gallop ? 4.8f : 2.2f), 0.75f, 2.0f);
+                CompanionDog.PlayFuzzyAnimation(a.Anim, gallop ? "gallop" : "walk", "run", "walk", animSpd);
             }
             else
             {
-                CompanionDog.PlayFuzzyAnimation(a.Anim, "idle", "eat", "idle");
+                CompanionDog.PlayFuzzyAnimation(a.Anim, "idle", "eat", "idle", 1.0f);
             }
         }
+        FrameProfiler.EndWildlife(t0);
+    }
+
+    private Vector3 SteerAroundWaterAndStructures(Vector3 pos, Vector3 desiredDir, int bias)
+    {
+        if (_terrain == null) return desiredDir;
+        var space = GetWorld3D().DirectSpaceState;
+        float[] angles = { 0.0f, bias * 0.85f, -bias * 0.85f, bias * 1.55f, -bias * 1.55f, Mathf.Pi };
+
+        for (int i = 0; i < angles.Length; i++)
+        {
+            Vector3 cand = desiredDir.Rotated(Vector3.Up, angles[i]);
+            Vector3 probe = pos + cand * 2.8f;
+            float gy = _terrain.SampleHeightAtWorld(probe.X, probe.Z);
+            if (gy < _terrain.WaterLevel + 0.18f) continue;
+
+            Vector3 from = pos + Vector3.Up * 0.65f;
+            Vector3 to = from + cand * 2.4f;
+            var q = PhysicsRayQueryParameters3D.Create(from, to);
+            var hit = space.IntersectRay(q);
+            if (hit.Count > 0 && hit["collider"].Obj is Node col && col.HasMeta("structure_id"))
+            {
+                continue;
+            }
+            return cand;
+        }
+        return Vector3.Zero;
     }
 
     private void MaintainWildlifePopulation()

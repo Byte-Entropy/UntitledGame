@@ -29,6 +29,7 @@ public partial class IndustrialAudioManager : Node
     private AudioStream _uiClickStream = null!;
     private AudioStream _steamBoostStream = null!;
     private AudioStream _dogBarkStream = null!;
+    private AudioStream _animalHitStream = null!;
 
     private AudioStreamPlayer _sfxPlayer = null!;
     private AudioStreamPlayer _uiPlayer = null!;
@@ -60,18 +61,19 @@ public partial class IndustrialAudioManager : Node
         _uiClickStream = LoadExternalOrFallback(ovaniBase + "UI & Menus/Select.wav", _uiClick);
         _steamBoostStream = LoadExternalOrFallback(ovaniBase + "Steampunk/Steampunk Gas Ignite.wav", _steamBoost);
         _dogBarkStream = LoadExternalOrFallback(ovaniBase + "Community Requests/Dog Yap.wav", _dogBark);
+        _animalHitStream = LoadExternalOrFallback(ovaniBase + "Community Requests/Animal Pain.wav", _placeClank);
 
-        _sfxPlayer = new AudioStreamPlayer { Name = "IndustrialSfxPlayer", VolumeDb = -10.5f };
+        _sfxPlayer = new AudioStreamPlayer { Name = "IndustrialSfxPlayer", VolumeDb = -12.5f };
         AddChild(_sfxPlayer);
 
-        _uiPlayer = new AudioStreamPlayer { Name = "IndustrialUiPlayer", VolumeDb = -13.5f };
+        _uiPlayer = new AudioStreamPlayer { Name = "IndustrialUiPlayer", VolumeDb = -14.5f };
         AddChild(_uiPlayer);
 
-        _windPlayer = new AudioStreamPlayer { Name = "NatureWindAmbience", Stream = _windLoop, VolumeDb = -21.0f };
+        _windPlayer = new AudioStreamPlayer { Name = "NatureWindAmbience", Stream = _windLoop, VolumeDb = -29.5f };
         AddChild(_windPlayer);
         _windPlayer.Play();
 
-        _birdPlayer = new AudioStreamPlayer { Name = "NatureBirdChirp", Stream = _birdChirp, VolumeDb = -20.5f };
+        _birdPlayer = new AudioStreamPlayer { Name = "NatureBirdChirp", Stream = _birdChirp, VolumeDb = -24.5f };
         AddChild(_birdPlayer);
 
         EnsureMasterBusCompressor();
@@ -119,7 +121,9 @@ public partial class IndustrialAudioManager : Node
 
     public static void PlaySteamBoost() => Instance?.PlayOneShot(Instance._steamBoostStream, -9.5f, 0.95f, 1.08f);
 
-    public static void PlayDogBark() => Instance?.PlayOneShot(Instance._dogBarkStream, -11.0f, 0.92f, 1.12f);
+    public static void PlayDogBark() => Instance?.PlayOneShot(Instance._dogBarkStream, -13.0f, 0.92f, 1.12f);
+
+    public static void PlayAnimalHit() => Instance?.PlayOneShot(Instance._animalHitStream, -14.5f, 0.92f, 1.08f);
 
     private static AudioStream LoadExternalOrFallback(string path, AudioStream fallback)
     {

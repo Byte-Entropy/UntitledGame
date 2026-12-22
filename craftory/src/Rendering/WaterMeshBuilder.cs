@@ -96,11 +96,11 @@ public static class WaterMeshBuilder
     {
         st.SetNormal(Vector3.Up);
         st.SetColor(color);
-        st.SetUV(new Vector2(shA, dpA));
+        st.SetUV(new Vector2(a.X * 0.06f, a.Z * 0.06f));
         st.AddVertex(a);
-        st.SetUV(new Vector2(shB, dpB));
+        st.SetUV(new Vector2(b.X * 0.06f, b.Z * 0.06f));
         st.AddVertex(b);
-        st.SetUV(new Vector2(shC, dpC));
+        st.SetUV(new Vector2(c.X * 0.06f, c.Z * 0.06f));
         st.AddVertex(c);
     }
 }

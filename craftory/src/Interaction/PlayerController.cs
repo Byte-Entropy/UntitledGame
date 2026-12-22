@@ -105,6 +105,7 @@ public partial class PlayerController : CharacterBody3D
     private Vector3 _laserSurfDir;
     private Vector3 _laserSurfTarget;
     private float _portalCooldown;
+    private float _mineAttackCooldown;
     private float _shakeDuration = 0.24f;
     private float _shakeMagnitude = 0.14f;
 
@@ -386,6 +387,7 @@ public partial class PlayerController : CharacterBody3D
 
         if (_steamBoostCooldown > 0.0f) _steamBoostCooldown -= dt;
         if (_portalCooldown > 0.0f) _portalCooldown -= dt;
+        if (_mineAttackCooldown > 0.0f) _mineAttackCooldown -= dt;
 
         if (_isLaserSurfing)
         {
@@ -1278,6 +1280,7 @@ public partial class PlayerController : CharacterBody3D
 
     private void TryMineHoveredDeposit()
     {
+        if (_mineAttackCooldown > 0.0f) return;
         BuildController? builder = GetNodeOrNull<BuildController>("../BuildController");
         if (builder != null && (builder.IsBuildModeActive || builder.IsDismantleMode)) return;
 
@@ -1286,6 +1289,7 @@ public partial class PlayerController : CharacterBody3D
             int gained = HoveredDeposit.Mine(1);
             if (gained <= 0) return;
 
+            _mineAttackCooldown = 0.34f;
             ItemId item = ItemCatalog.FromOre(HoveredDeposit.Ore);
             AddItem(item, gained);
 
@@ -1304,6 +1308,7 @@ public partial class PlayerController : CharacterBody3D
         {
             if (col.HasMeta("hazard_id"))
             {
+                _mineAttackCooldown = 0.36f;
                 int hid = col.GetMeta("hazard_id").AsInt32();
                 HazardNodeSpawner? spawner = GetNodeOrNull<HazardNodeSpawner>("../HazardNodeSpawner");
                 spawner?.HitHazard(hid);
@@ -1311,10 +1316,11 @@ public partial class PlayerController : CharacterBody3D
             }
             else if (col.HasMeta("wildlife_id"))
             {
+                _mineAttackCooldown = 0.38f;
                 int wid = col.GetMeta("wildlife_id").AsInt32();
                 FactoryVisualManager? visuals = GetNodeOrNull<FactoryVisualManager>("../FactoryVisualManager");
                 visuals?.Wildlife?.HitWildlife(wid, 25.0f);
-                _footsteps.PlayStep(TerrainBiome.Mountains, isLanding: true);
+                IndustrialAudioManager.PlayAnimalHit();
             }
         }
     }

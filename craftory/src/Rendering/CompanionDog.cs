@@ -27,6 +27,8 @@ public partial class CompanionDog : CharacterBody3D
     private float _discoverTimer = 24.0f;
     private float _pointBarkTimer = 11.0f;
     private float _bobTime;
+    private float _runHoldTimer;
+    private float _curHorizSpeed;
 
     public void Initialize(PlayerController? player, WorldTerrainView? terrain)
     {
@@ -168,10 +170,14 @@ public partial class CompanionDog : CharacterBody3D
 
         if (dist > 3.2f)
         {
-            float speed = dist > 9.5f ? 10.5f : 6.4f;
+            float targetSpeed = dist > 8.5f ? 9.2f : 4.6f;
+            if (dist > 8.5f) _runHoldTimer = 0.75f;
+            else if (_runHoldTimer > 0.0f) { _runHoldTimer -= dt; targetSpeed = 7.6f; }
+
+            _curHorizSpeed = Mathf.Lerp(_curHorizSpeed, targetSpeed, Mathf.Clamp(dt * 6.5f, 0.0f, 1.0f));
             Vector3 dir = toPlayer / dist;
-            vel.X = dir.X * speed;
-            vel.Z = dir.Z * speed;
+            vel.X = dir.X * _curHorizSpeed;
+            vel.Z = dir.Z * _curHorizSpeed;
 
             if (IsOnFloor() && IsOnWall())
             {
@@ -182,22 +188,23 @@ public partial class CompanionDog : CharacterBody3D
             MoveAndSlide();
 
             float targetYaw = Mathf.Atan2(dir.X, dir.Z);
-            Rotation = new Vector3(0.0f, Mathf.LerpAngle(Rotation.Y, targetYaw, Mathf.Clamp(dt * 9.0f, 0.0f, 1.0f)), 0.0f);
-            if (_animPlayer == null)
-            {
-                _visualRoot.Position = new Vector3(0.0f, Mathf.Abs(Mathf.Sin(_bobTime * (speed > 8.0f ? 14.0f : 9.0f))) * 0.12f, 0.0f);
-            }
-            TryPlayAnim(speed > 8.0f ? "gallop" : "walk", "run", "walk");
+            Rotation = new Vector3(0.0f, Mathf.LerpAngle(Rotation.Y, targetYaw, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f)), 0.0f);
+            bool gallop = _curHorizSpeed > 5.8f;
+            float animSpeed = Mathf.Clamp(_curHorizSpeed / (gallop ? 4.2f : 2.1f), 0.9f, 2.35f);
+            TryPlayAnim(gallop ? "gallop" : "walk", "run", "walk", animSpeed);
         }
         else
         {
-            vel.X = Mathf.Lerp(vel.X, 0.0f, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
-            vel.Z = Mathf.Lerp(vel.Z, 0.0f, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
+            _runHoldTimer = 0.0f;
+            _curHorizSpeed = Mathf.Lerp(_curHorizSpeed, 0.0f, Mathf.Clamp(dt * 7.0f, 0.0f, 1.0f));
+            vel.X = Mathf.Lerp(vel.X, 0.0f, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
+            vel.Z = Mathf.Lerp(vel.Z, 0.0f, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f));
             Velocity = vel;
             MoveAndSlide();
 
             _visualRoot.Position = _visualRoot.Position.Lerp(Vector3.Zero, Mathf.Clamp(dt * 10.0f, 0.0f, 1.0f));
-            TryPlayAnim("idle", "idle_2", "idle");
+            if (_curHorizSpeed > 0.9f) TryPlayAnim("walk", "idle", "idle", Mathf.Clamp(_curHorizSpeed / 2.2f, 0.7f, 1.4f));
+            else TryPlayAnim("idle", "idle_2", "idle", 1.0f);
             UpdateOrePointing(dt);
         }
 
@@ -347,9 +354,9 @@ public partial class CompanionDog : CharacterBody3D
         });
     }
 
-    private void TryPlayAnim(string key1, string key2, string key3)
+    private void TryPlayAnim(string key1, string key2, string key3, float speedScale = 1.0f)
     {
-        PlayFuzzyAnimation(_animPlayer, key1, key2, key3);
+        PlayFuzzyAnimation(_animPlayer, key1, key2, key3, speedScale);
     }
 
     public static void ConfigureLoopingAnimations(AnimationPlayer? ap)
@@ -364,13 +371,14 @@ public partial class CompanionDog : CharacterBody3D
         }
     }
 
-    public static void PlayFuzzyAnimation(AnimationPlayer? ap, string key1, string key2, string key3)
+    public static void PlayFuzzyAnimation(AnimationPlayer? ap, string key1, string key2, string key3, float speedScale = 1.0f)
     {
         if (ap == null) return;
+        ap.SpeedScale = speedScale;
         string? pick = FindMatchingAnim(ap, key1) ?? FindMatchingAnim(ap, key2) ?? FindMatchingAnim(ap, key3);
         if (pick != null && ap.CurrentAnimation != pick)
         {
-            ap.Play(pick, customBlend: 0.15);
+            ap.Play(pick, customBlend: 0.38);
         }
     }
 

@@ -8,6 +8,8 @@ public partial class SimulationRunner : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        long t0 = FrameProfiler.Begin();
         World.Advance(delta);
+        FrameProfiler.EndSimTick(t0);
     }
 }

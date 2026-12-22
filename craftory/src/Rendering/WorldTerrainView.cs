@@ -214,6 +214,7 @@ public partial class WorldTerrainView : Node3D
     public override void _Process(double delta)
     {
         if (Engine.IsEditorHint() || Generator == null || _chunksRoot == null) return;
+        long t0 = FrameProfiler.Begin();
 
         int committed = 0;
         while (committed < MaxCommitsPerFrame && _completedChunks.TryDequeue(out WorldChunkData? data))
@@ -248,6 +249,7 @@ public partial class WorldTerrainView : Node3D
 
         UpdateCloudDrift((float)delta, focusPos);
         UpdateWeatherParticles((float)delta, focusPos);
+        FrameProfiler.EndTerrain(t0);
     }
 
     private void RequestEditorRebuild()
@@ -277,6 +279,17 @@ public partial class WorldTerrainView : Node3D
         if (ResourceLoader.Exists(extWaterMatPath) && GD.Load<ShaderMaterial>(extWaterMatPath) is ShaderMaterial extWaterMat)
         {
             _waterMaterial = (ShaderMaterial)extWaterMat.Duplicate();
+            _waterMaterial.SetShaderParameter("shallow_color", new Color(0.20f, 0.54f, 0.56f, 0.86f));
+            _waterMaterial.SetShaderParameter("deep_color", new Color(0.06f, 0.24f, 0.30f, 0.96f));
+            _waterMaterial.SetShaderParameter("water_depth", 1.2f);
+            _waterMaterial.SetShaderParameter("shore_glow_color", new Color(0.65f, 0.80f, 0.78f, 1.0f));
+            _waterMaterial.SetShaderParameter("shore_glow_width", 0.04f);
+            _waterMaterial.SetShaderParameter("specular_intensity", 0.12f);
+            _waterMaterial.SetShaderParameter("sparkle_boost", 0.06f);
+            _waterMaterial.SetShaderParameter("foam_cutoff", 0.58f);
+            _waterMaterial.SetShaderParameter("foam_depth", 0.22f);
+            _waterMaterial.SetShaderParameter("foam_color", new Color(0.76f, 0.84f, 0.82f, 0.75f));
+            _waterMaterial.SetShaderParameter("caustics_strength", 0.22f);
         }
         else
         {

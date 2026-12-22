@@ -130,6 +130,7 @@ public partial class FactoryVisualManager : Node3D
     public override void _Process(double delta)
     {
         if (_simRunner == null) return;
+        long t0 = FrameProfiler.Begin();
 
         float dt = (float)delta;
         _animTime += dt;
@@ -142,6 +143,7 @@ public partial class FactoryVisualManager : Node3D
         UpdateFluidXRayCutaway(dt);
         UpdateOpticalLaserBeams(dt);
         UpdatePylonSlackCables();
+        FrameProfiler.EndFactoryVis(t0);
     }
 
     public bool TryFindNearestActiveLaserBeam(Vector3 playerPos, float maxDist, out Vector3 a, out Vector3 b)
