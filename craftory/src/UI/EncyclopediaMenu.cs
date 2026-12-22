@@ -97,7 +97,8 @@ public partial class EncyclopediaMenu : CanvasLayer
         if (open)
         {
             UiMenuStack.RegisterOpen(this, () => SetOpen(false));
-            if (_activeTab == 0) SelectChapter(0);
+            RefreshTabVisibility();
+            SelectChapter(_activeTab);
         }
         else
         {
@@ -105,9 +106,28 @@ public partial class EncyclopediaMenu : CanvasLayer
         }
     }
 
+    private int MaxVisibleEra => _simRunner == null || _simRunner.World.Progression.SandboxUnlockAll
+        ? 4
+        : _simRunner.World.Progression.CurrentEra;
+
+    private void RefreshTabVisibility()
+    {
+        int maxEra = MaxVisibleEra;
+        for (int i = 0; i < _tabButtons.Count; i++)
+        {
+            bool visible = true;
+            if (i >= 2 && i <= 6) visible = (i - 2) <= maxEra;
+            else if (i == 7) visible = maxEra >= 1;
+            _tabButtons[i].Visible = visible;
+        }
+        if (_activeTab < _tabButtons.Count && !_tabButtons[_activeTab].Visible) _activeTab = 0;
+    }
+
     private void SelectChapter(int index)
     {
         if (index < 0 || index >= Chapters.Length) return;
+        RefreshTabVisibility();
+        if (index < _tabButtons.Count && !_tabButtons[index].Visible) index = 0;
         _activeTab = index;
         _chapterTitle.Text = Chapters[index].title;
 
@@ -204,9 +224,11 @@ public partial class EncyclopediaMenu : CanvasLayer
             itemsByEra[Mathf.Clamp(era, 0, 4)].Add(id);
         }
 
+        int maxEra = MaxVisibleEra;
         for (int i = 0; i < RecipeCatalog.All.Count; i++)
         {
             RecipeDef r = RecipeCatalog.All[i];
+            if (r.Era > maxEra) continue;
             for (int k = 0; k < r.Outputs.Length; k++) AddItemToEra(r.Era, r.Outputs[k].Item);
             for (int k = 0; k < r.Inputs.Length; k++) AddItemToEra(r.Era, r.Inputs[k].Item);
         }
@@ -228,7 +250,7 @@ public partial class EncyclopediaMenu : CanvasLayer
         }
 
         int startEra = filterEra ?? 0;
-        int endEra = filterEra ?? 4;
+        int endEra = filterEra ?? maxEra;
         for (int e = startEra; e <= endEra; e++)
         {
             List<ItemId> list = itemsByEra[e];
@@ -303,11 +325,13 @@ public partial class EncyclopediaMenu : CanvasLayer
         vb.AddChild(hdr);
         vb.AddChild(IndustrialTheme.CreateBrassRule(1.0f));
 
+        int maxEra = MaxVisibleEra;
         var madeIn = new List<RecipeDef>();
         var usedIn = new List<RecipeDef>();
         for (int i = 0; i < RecipeCatalog.All.Count; i++)
         {
             RecipeDef r = RecipeCatalog.All[i];
+            if (r.Era > maxEra) continue;
             for (int k = 0; k < r.Outputs.Length; k++)
             {
                 if (r.Outputs[k].Item == item) { madeIn.Add(r); break; }
@@ -318,9 +342,9 @@ public partial class EncyclopediaMenu : CanvasLayer
             }
         }
 
+        vb.AddChild(IndustrialTheme.CreateHeaderLabel("PRODUCED BY (INPUTS → MACHINE → OUTPUTS)", 11, IndustrialTheme.SignalOk));
         if (madeIn.Count > 0)
         {
-            vb.AddChild(IndustrialTheme.CreateHeaderLabel("PRODUCED BY (INPUTS → MACHINE → OUTPUTS)", 11, IndustrialTheme.SignalOk));
             for (int i = 0; i < madeIn.Count; i++)
             {
                 RecipeDef rec = madeIn[i];
@@ -344,7 +368,25 @@ public partial class EncyclopediaMenu : CanvasLayer
         }
         else
         {
-            vb.AddChild(IndustrialTheme.CreateMonoLabel("RAW NATURAL RESOURCE — EXTRACT WITH CHISEL OR MINER / WATER PUMP", 11, IndustrialTheme.SignalFluid));
+            string extKey = $"extract_{item}";
+            if (!_svgCache.TryGetValue(extKey, out ImageTexture? extTex))
+            {
+                bool isFluid = ItemCatalog.IsFluid(item);
+                string src = isFluid ? "SHORELINE LAKE" : "MINERAL DEPOSIT";
+                MachineKind mach = isFluid ? MachineKind.WaterPump : MachineKind.SteamMiner;
+                extTex = SvgFlowchartBuilder.BuildExtractionSvgTexture(item, src, mach);
+                _svgCache[extKey] = extTex;
+            }
+            if (extTex != null)
+            {
+                vb.AddChild(new TextureRect
+                {
+                    Texture = extTex,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+                });
+            }
         }
 
         if (usedIn.Count > 0)

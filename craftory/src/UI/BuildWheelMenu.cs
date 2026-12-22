@@ -132,7 +132,19 @@ public partial class BuildWheelMenu : CanvasLayer
         private WheelCategory _category = WheelCategory.Structures;
         public StructureType HoveredType { get; set; } = StructureType.Floor;
 
-        private StructureType[] ActiveItems => CategoryItems[(int)_category];
+        private StructureType[] ActiveItems => GetUnlockedItems(_category);
+
+        private StructureType[] GetUnlockedItems(WheelCategory cat)
+        {
+            StructureType[] all = CategoryItems[(int)cat];
+            if (IsUnlockedCheck == null) return all;
+            var list = new System.Collections.Generic.List<StructureType>(all.Length);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (IsUnlockedCheck(all[i])) list.Add(all[i]);
+            }
+            return list.ToArray();
+        }
 
         public void SyncToStructure(StructureType type)
         {
@@ -151,14 +163,23 @@ public partial class BuildWheelMenu : CanvasLayer
 
         public void StepCategory(int delta)
         {
-            int next = (((int)_category + delta) % CategoryItems.Length + CategoryItems.Length) % CategoryItems.Length;
-            SetCategory((WheelCategory)next);
+            for (int tries = 0; tries < CategoryItems.Length; tries++)
+            {
+                int next = (((int)_category + delta * (tries + 1)) % CategoryItems.Length + CategoryItems.Length) % CategoryItems.Length;
+                if (GetUnlockedItems((WheelCategory)next).Length > 0)
+                {
+                    SetCategory((WheelCategory)next);
+                    return;
+                }
+            }
         }
 
         private void SetCategory(WheelCategory cat)
         {
+            if (GetUnlockedItems(cat).Length == 0) return;
             _category = cat;
-            HoveredType = ActiveItems[0];
+            StructureType[] items = ActiveItems;
+            if (items.Length > 0) HoveredType = items[0];
             QueueRedraw();
         }
 
@@ -218,6 +239,7 @@ public partial class BuildWheelMenu : CanvasLayer
             if (angle < 0.0f) angle += Mathf.Tau;
 
             StructureType[] items = ActiveItems;
+            if (items.Length == 0) return;
             float sectorSize = Mathf.Tau / items.Length;
             int idx = Mathf.FloorToInt((angle + sectorSize * 0.5f) / sectorSize) % items.Length;
             if (HoveredType != items[idx])
@@ -233,6 +255,7 @@ public partial class BuildWheelMenu : CanvasLayer
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.04f, 0.05f, 0.05f, 0.54f));
 
             StructureType[] items = ActiveItems;
+            if (items.Length == 0) return;
             float outerR = Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.32f, 170.0f, 218.0f);
             float innerR = 76.0f;
             float sector = Mathf.Tau / items.Length;

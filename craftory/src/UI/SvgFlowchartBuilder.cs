@@ -132,6 +132,34 @@ public static class SvgFlowchartBuilder
         return RenderSvg(sb.ToString());
     }
 
+    public static ImageTexture? BuildExtractionSvgTexture(ItemId item, string sourceLabel, MachineKind extractor)
+    {
+        const int w = 560;
+        const int h = 114;
+        bool isFluid = ItemCatalog.IsFluid(item);
+        string hex = ItemHex(item);
+        var sb = new StringBuilder(1536);
+
+        sb.Append($"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>");
+        sb.Append($"<polygon points='8,1 {w - 8},1 {w - 1},8 {w - 1},{h - 8} {w - 8},{h - 1} 8,{h - 1} 1,{h - 8} 1,8' fill='#121618' stroke='#8c6820' stroke-width='1.5'/>");
+        sb.Append($"<text x='14' y='18' font-family='sans-serif' font-size='11' font-weight='bold' fill='#c89b3c'>EXTRACTION · {Escape(ItemCatalog.GetDisplayName(item).ToUpperInvariant())}</text>");
+
+        sb.Append($"<rect x='14' y='46' width='136' height='32' rx='4' fill='#1b2220' stroke='{hex}' stroke-width='1.5'/>");
+        sb.Append($"<text x='82' y='66' text-anchor='middle' font-family='sans-serif' font-size='10' font-weight='bold' fill='#e8f0ec'>{Escape(sourceLabel)}</text>");
+
+        AppendFlowArrow(sb, 154, 62, 226, 62, isFluid);
+        AppendMachineThumbnail(sb, extractor, 232, 26, 96, 64);
+        sb.Append($"<text x='280' y='104' text-anchor='middle' font-family='sans-serif' font-size='10' font-weight='bold' fill='#d6e6dc'>{Escape(GetMachineShortName(extractor))}</text>");
+
+        AppendFlowArrow(sb, 332, 62, 404, 62, isFluid);
+        sb.Append($"<rect x='408' y='48' width='138' height='28' rx='4' fill='#1e2624' stroke='{hex}' stroke-width='1.5'/>");
+        sb.Append($"<circle cx='420' cy='62' r='5' fill='{hex}'/>");
+        sb.Append($"<text x='431' y='66' font-family='sans-serif' font-size='10' fill='#e8f0ec'>1x {Escape(ItemCatalog.GetDisplayName(item))}</text>");
+
+        sb.Append("</svg>");
+        return RenderSvg(sb.ToString());
+    }
+
     public static ImageTexture? BuildItemThumbnailSvgTexture(ItemId item, int size = 48)
     {
         string hex = ItemHex(item);
