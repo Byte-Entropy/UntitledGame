@@ -514,6 +514,12 @@ public partial class BuildController : Node3D
         return _simRunner.World.SplinePipes.GetValueOrDefault(_hoveredStructureId);
     }
 
+    public SplineBelt? GetHoveredSplineBelt()
+    {
+        if (_hoveredStructureId <= 0 || _simRunner == null) return null;
+        return _simRunner.World.SplineBelts.GetValueOrDefault(_hoveredStructureId);
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is InputEventKey key && key.Pressed && !key.Echo && Input.MouseMode == Input.MouseModeEnum.Captured)
@@ -1016,6 +1022,16 @@ public partial class BuildController : Node3D
         {
             IndustrialAudioManager.PlayPipeFlush();
             PipeInspectRequested?.Invoke(p);
+            return;
+        }
+        SplineBelt? b = GetHoveredSplineBelt();
+        if (b != null)
+        {
+            var collected = new List<ItemId>();
+            int cleared = b.ClearItems(collected);
+            for (int i = 0; i < collected.Count; i++) _player.AddItem(collected[i], 1);
+            IndustrialAudioManager.PlayPipeFlush();
+            ActionToast?.Invoke(cleared > 0 ? $"CLEARED {cleared} ITEMS FROM BELT" : "BELT IS ALREADY EMPTY");
         }
     }
 

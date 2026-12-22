@@ -26,12 +26,15 @@ public enum MachineKind : byte
     LaserRelay = 10,
     PortalGate = 11,
     WaterPump = 12,
-    WaterTower = 13
+    WaterTower = 13,
+    StorageDepot = 14,
+    SlagSink = 15
 }
 
 public sealed class FactoryMachine
 {
     public const int MaxBuffer = 64;
+    public const int StorageMaxBuffer = 256;
 
     public int StructureId { get; }
     public MachineKind Kind { get; }
@@ -73,6 +76,8 @@ public sealed class FactoryMachine
     public string? SelectedRecipeId { get; private set; }
     public int FuelCount { get; private set; }
     public int SlagCount { get; private set; }
+    public int TotalCrushed { get; private set; }
+    private int _sinkActiveTicks;
     public ItemId OutputItem { get; private set; } = ItemId.None;
     public int OutputCount { get; private set; }
 
@@ -286,6 +291,22 @@ public sealed class FactoryMachine
             return true;
         }
 
+        if (Kind == MachineKind.StorageDepot)
+        {
+            if (OutputCount >= StorageMaxBuffer) return false;
+            if (OutputCount > 0 && OutputItem != ItemId.None && OutputItem != item) return false;
+            OutputItem = item;
+            OutputCount++;
+            return true;
+        }
+
+        if (Kind == MachineKind.SlagSink)
+        {
+            TotalCrushed++;
+            _sinkActiveTicks = 24;
+            return true;
+        }
+
         if (Kind == MachineKind.PortalGate)
         {
             if (GetInputBufferCount(item) >= MaxBuffer) return false;
@@ -390,7 +411,8 @@ public sealed class FactoryMachine
         FuelCount = Math.Clamp(fuelCount, 0, MaxBuffer);
         SlagCount = Math.Max(0, slagCount);
         OutputItem = outputItem;
-        OutputCount = Math.Clamp(outputCount, 0, MaxBuffer);
+        int cap = Kind == MachineKind.StorageDepot ? StorageMaxBuffer : MaxBuffer;
+        OutputCount = Math.Clamp(outputCount, 0, cap);
         FluidInputItem = fluidInputItem;
         FluidInputLevel = Math.Clamp(fluidInputLevel, 0.0f, 1.0f);
         StoredFluid = storedFluid;
@@ -423,6 +445,25 @@ public sealed class FactoryMachine
                 State = IsPowered ? MachineState.Working : MachineState.Starved;
                 StatusNote = IsPowered ? "Rift Linked (50 MW)" : "Needs 50 MW Power";
                 return;
+            case MachineKind.StorageDepot:
+                State = OutputCount > 0 ? MachineState.Working : MachineState.Idle;
+                StatusNote = OutputCount > 0
+                    ? $"Storing {OutputCount}/{StorageMaxBuffer} {ItemCatalog.GetDisplayName(OutputItem)}"
+                    : $"Empty Depot (0/{StorageMaxBuffer})";
+                return;
+            case MachineKind.SlagSink:
+                if (_sinkActiveTicks > 0)
+                {
+                    _sinkActiveTicks--;
+                    State = MachineState.Working;
+                    StatusNote = $"Crushing Waste (Total: {TotalCrushed})";
+                }
+                else
+                {
+                    State = MachineState.Idle;
+                    StatusNote = $"Ready — Disposal Sink (Total: {TotalCrushed})";
+                }
+                return;
         }
 
         if (IsMiner)
@@ -454,6 +495,15 @@ public sealed class FactoryMachine
             return;
         }
 
+        if (IsPowered)
+        {
+            StoredFluid = FluidOutput;
+            FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + 0.09f);
+            State = MachineState.Working;
+            StatusNote = "Electric Pumping (6 MW, +14m Lift)";
+            return;
+        }
+
         if (ManualPumpTicks > 0)
         {
             ManualPumpTicks--;
@@ -465,7 +515,7 @@ public sealed class FactoryMachine
         }
 
         State = MachineState.Starved;
-        StatusNote = "Pump Manually [F] or Pipe Steam";
+        StatusNote = "Crank [F], Pipe Steam, or Power (6 MW)";
     }
 
     private void StepWaterTower()

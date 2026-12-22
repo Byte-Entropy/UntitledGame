@@ -232,6 +232,14 @@ public static class IndustrialTheme
             Craftory.Simulation.StructureType.PortalGate =>
                 $"<rect x='5' y='3' width='14' height='18' fill='none' stroke='#c89b3c' stroke-width='2.2'/>" +
                 $"<rect x='8' y='6' width='8' height='12' fill='{hex}'/>",
+            Craftory.Simulation.StructureType.StorageDepot =>
+                $"<rect x='3' y='5' width='18' height='14' fill='none' stroke='#d4d8d4' stroke-width='1.8'/>" +
+                $"<line x1='3' y1='12' x2='21' y2='12' stroke='#c89b3c' stroke-width='1.8'/>" +
+                $"<rect x='8' y='8' width='8' height='8' fill='{hex}'/>",
+            Craftory.Simulation.StructureType.SlagSink =>
+                $"<polygon points='3,5 21,5 17,13 7,13' fill='none' stroke='#c89b3c' stroke-width='1.8'/>" +
+                $"<rect x='6' y='13' width='12' height='7' fill='{hex}' stroke='#d4d8d4' stroke-width='1.4'/>" +
+                $"<line x1='9' y1='8' x2='15' y2='11' stroke='#b84a46' stroke-width='1.8'/>",
             _ =>
                 $"<rect x='4' y='4' width='16' height='16' fill='none' stroke='{hex}' stroke-width='1.8'/>"
         };

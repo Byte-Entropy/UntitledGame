@@ -77,6 +77,8 @@ public static class PrefabRegistry
             StructureType.PortalGate => PowerStructuresFactory.CreatePortalGate(metalMat),
             StructureType.WaterPump => WaterBoilerFactory.CreateWaterPump(metalMat),
             StructureType.WaterTower => WaterBoilerFactory.CreateWaterTower(metalMat),
+            StructureType.StorageDepot => RoutingStructuresFactory.CreateStorageDepot(metalMat),
+            StructureType.SlagSink => RoutingStructuresFactory.CreateSlagSink(metalMat),
             _ => RoutingStructuresFactory.CreateSupportPole(1.15f, metalMat)
         };
 
@@ -107,6 +109,8 @@ public static class PrefabRegistry
             StructureType.WaterBoiler => 3.85f,
             StructureType.WaterPump => 3.85f,
             StructureType.SteamTurbine => 3.55f,
+            StructureType.StorageDepot => 3.05f,
+            StructureType.SlagSink => 3.35f,
             _ => 3.40f
         };
 
@@ -250,14 +254,16 @@ public static class PrefabRegistry
                 break;
 
             case StructureType.ManualBloomery:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 2.25f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-0.82f, 0.72f, 2.25f), 0.0f);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.82f, 0.72f, 2.25f), 0.0f);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f);
                 AddPort(root, "Port_BeltOut_1", new Vector3(2.25f, 0.72f, 0.0f), -Mathf.Pi * 0.5f);
                 AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 4.86f, 0.0f), 0.0f);
                 break;
 
             case StructureType.Smelter:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.88f, 3.72f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-1.25f, 0.88f, 3.72f), 0.0f);
+                AddPort(root, "Port_BeltIn_1", new Vector3(1.25f, 0.88f, 3.72f), 0.0f);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -3.72f), 0.0f);
                 AddPort(root, "Port_PipeOut_0", new Vector3(-1.45f, 8.10f, 1.05f), 0.0f);
                 break;
@@ -268,17 +274,29 @@ public static class PrefabRegistry
                 break;
 
             case StructureType.ChemicalReactor:
-                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-1.85f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.0f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltIn_2", new Vector3(1.85f, 0.88f, 5.22f), 0.0f);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f);
                 AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 2.35f), -Mathf.Pi * 0.5f);
                 AddPort(root, "Port_PipeOut_0", new Vector3(-3.65f, 1.05f, -2.35f), Mathf.Pi * 0.5f);
                 break;
 
             case StructureType.PcbAssembler:
-                AddPort(root, "Port_BeltIn_0", new Vector3(-1.25f, 0.88f, 5.22f), 0.0f);
-                AddPort(root, "Port_BeltIn_1", new Vector3(1.25f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltIn_0", new Vector3(-1.85f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.0f, 0.88f, 5.22f), 0.0f);
+                AddPort(root, "Port_BeltIn_2", new Vector3(1.85f, 0.88f, 5.22f), 0.0f);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f);
                 AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 0.0f), -Mathf.Pi * 0.5f);
+                break;
+
+            case StructureType.StorageDepot:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 2.25f), 0.0f);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.72f, -2.25f), 0.0f);
+                break;
+
+            case StructureType.SlagSink:
+                AddPort(root, "Port_BeltIn_0", new Vector3(0.0f, 0.72f, 1.75f), 0.0f);
                 break;
         }
     }

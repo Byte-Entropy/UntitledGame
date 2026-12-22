@@ -32,7 +32,8 @@ public static class ManualBloomeryFactory
             MeshBuilderUtil.AddStrut(st, bot, top, 0.28f, slagIron);
         }
 
-        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.72f, 1.88f), new Vector3(1.32f, 0.88f, 0.72f), slagIron);
+        MeshBuilderUtil.AddBox(st, new Vector3(-0.82f, 0.72f, 1.88f), new Vector3(0.96f, 0.84f, 0.72f), slagIron);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.82f, 0.72f, 1.88f), new Vector3(0.96f, 0.84f, 0.72f), brassBand);
         MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.72f, -1.88f), new Vector3(1.32f, 0.88f, 0.72f), slagIron);
         MeshBuilderUtil.AddBox(st, new Vector3(1.88f, 0.72f, 0.0f), new Vector3(0.72f, 0.82f, 1.18f), brassBand);
 

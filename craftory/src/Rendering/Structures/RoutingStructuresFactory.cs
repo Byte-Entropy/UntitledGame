@@ -105,4 +105,55 @@ public static class RoutingStructuresFactory
         root.AddChild(new MeshInstance3D { Name = "BodyMesh", Mesh = st.Commit(), MaterialOverride = mat });
         return root;
     }
+
+    public static Node3D CreateStorageDepot(Material? metalMat = null)
+    {
+        var root = new Node3D { Name = "StorageDepot" };
+        Material mat = metalMat ?? MeshBuilderUtil.LoadHeavyMachineMaterial();
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color dark = new(0.22f, 0.25f, 0.28f);
+        Color steel = new(0.42f, 0.46f, 0.50f);
+        Color brass = new(0.74f, 0.58f, 0.24f);
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.22f, 0.0f), new Vector3(3.60f, 0.44f, 4.40f), dark);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 1.56f, 0.0f), new Vector3(3.25f, 2.24f, 4.00f), steel);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 2.74f, 0.0f), new Vector3(3.45f, 0.24f, 4.20f), dark);
+
+        for (int s = -1; s <= 1; s += 2)
+        {
+            MeshBuilderUtil.AddBox(st, new Vector3(s * 1.66f, 1.56f, -1.25f), new Vector3(0.22f, 2.15f, 0.34f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(s * 1.66f, 1.56f, 1.25f), new Vector3(0.22f, 2.15f, 0.34f), dark);
+            MeshBuilderUtil.AddBox(st, new Vector3(s * 1.66f, 1.56f, 0.0f), new Vector3(0.18f, 0.30f, 3.85f), brass);
+        }
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.72f, 2.08f), new Vector3(1.32f, 0.88f, 0.38f), brass);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.72f, -2.08f), new Vector3(1.32f, 0.88f, 0.38f), dark);
+
+        root.AddChild(new MeshInstance3D { Name = "DepotBody", Mesh = st.Commit(), MaterialOverride = mat });
+        return root;
+    }
+
+    public static Node3D CreateSlagSink(Material? metalMat = null)
+    {
+        var root = new Node3D { Name = "SlagSink" };
+        Material mat = metalMat ?? MeshBuilderUtil.LoadHeavyMachineMaterial();
+
+        var st = MeshBuilderUtil.BeginFlatMesh();
+        Color dark = new(0.20f, 0.22f, 0.24f);
+        Color steel = new(0.36f, 0.39f, 0.42f);
+        Color warn = new(0.72f, 0.34f, 0.20f);
+
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.24f, 0.0f), new Vector3(3.30f, 0.48f, 3.30f), dark);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 1.25f, 0.0f), new Vector3(2.90f, 1.55f, 2.90f), steel);
+        MeshBuilderUtil.AddFrustumY(st, new Vector3(0.0f, 2.02f, 0.0f), 1.15f, 1.55f, 2.05f, 4, dark, capTop: false);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 2.08f, 0.0f), new Vector3(3.05f, 0.22f, 3.05f), warn);
+        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.72f, 1.58f), new Vector3(1.32f, 0.88f, 0.42f), warn);
+
+        MeshBuilderUtil.AddCylinderZ(st, new Vector3(-0.52f, 2.18f, 0.0f), 2.10f, 0.34f, 6, dark);
+        MeshBuilderUtil.AddCylinderZ(st, new Vector3(0.52f, 2.18f, 0.0f), 2.10f, 0.34f, 6, dark);
+
+        root.AddChild(new MeshInstance3D { Name = "SinkBody", Mesh = st.Commit(), MaterialOverride = mat });
+        return root;
+    }
 }

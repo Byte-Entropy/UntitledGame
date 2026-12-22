@@ -189,6 +189,16 @@ public static class ProcessingMachineFactory
         }
 
         MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.88f, -hz - 0.20f), new Vector3(1.85f, 1.18f, 0.44f), trimColor);
-        MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.88f, hz + 0.20f), new Vector3(1.85f, 1.18f, 0.44f), trimColor);
+        if (depth > 8.0f)
+        {
+            MeshBuilderUtil.AddBox(st, new Vector3(-1.85f, 0.88f, hz + 0.20f), new Vector3(1.18f, 1.12f, 0.44f), trimColor);
+            MeshBuilderUtil.AddBox(st, new Vector3(0.0f, 0.88f, hz + 0.20f), new Vector3(1.18f, 1.12f, 0.44f), trimColor);
+            MeshBuilderUtil.AddBox(st, new Vector3(1.85f, 0.88f, hz + 0.20f), new Vector3(1.18f, 1.12f, 0.44f), trimColor);
+        }
+        else
+        {
+            MeshBuilderUtil.AddBox(st, new Vector3(-1.25f, 0.88f, hz + 0.20f), new Vector3(1.22f, 1.12f, 0.44f), trimColor);
+            MeshBuilderUtil.AddBox(st, new Vector3(1.25f, 0.88f, hz + 0.20f), new Vector3(1.22f, 1.12f, 0.44f), trimColor);
+        }
     }
 }

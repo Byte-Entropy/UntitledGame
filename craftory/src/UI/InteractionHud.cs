@@ -159,6 +159,14 @@ public partial class InteractionHud : CanvasLayer
             return;
         }
 
+        if (_buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredSplineBelt() is SplineBelt belt)
+        {
+            int cnt = belt.Items.Count;
+            ShowGenericPrompt($"BELT_{belt.StructureId}_{cnt}", "BELT", IndustrialTheme.SignalSolid,
+                $"SPLINE CONVEYOR · {cnt} ITEM{(cnt == 1 ? "" : "S")}", ("F", "CLEAR BELT"));
+            return;
+        }
+
         if (_buildController != null && !_buildController.IsBuildModeActive && _buildController.GetHoveredMachine() is FactoryMachine m)
         {
             bool unpowered = m.PowerDrawMw > 0.0f && !m.IsPowered;

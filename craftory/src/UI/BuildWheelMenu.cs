@@ -116,7 +116,7 @@ public partial class BuildWheelMenu : CanvasLayer
         private static readonly StructureType[][] CategoryItems =
         {
             new[] { StructureType.Floor, StructureType.Wall, StructureType.Roof, StructureType.Stairs },
-            new[] { StructureType.Belt, StructureType.Splitter, StructureType.Merger, StructureType.SupportPole },
+            new[] { StructureType.Belt, StructureType.Splitter, StructureType.Merger, StructureType.SupportPole, StructureType.StorageDepot, StructureType.SlagSink },
             new[] { StructureType.FluidPipe, StructureType.PipeJunction, StructureType.WaterPump, StructureType.WaterTower, StructureType.WaterBoiler },
             new[] { StructureType.SteamMiner, StructureType.ElectricMiner, StructureType.LaserOpticMiner },
             new[] { StructureType.ManualBloomery, StructureType.Smelter, StructureType.ChemicalReactor, StructureType.PcbAssembler },
@@ -139,7 +139,7 @@ public partial class BuildWheelMenu : CanvasLayer
             _category = type switch
             {
                 StructureType.Floor or StructureType.Wall or StructureType.Roof or StructureType.Stairs => WheelCategory.Structures,
-                StructureType.Belt or StructureType.Splitter or StructureType.Merger or StructureType.SupportPole => WheelCategory.Conveyors,
+                StructureType.Belt or StructureType.Splitter or StructureType.Merger or StructureType.SupportPole or StructureType.StorageDepot or StructureType.SlagSink => WheelCategory.Conveyors,
                 StructureType.FluidPipe or StructureType.PipeJunction or StructureType.WaterBoiler or StructureType.WaterPump or StructureType.WaterTower => WheelCategory.Pipes,
                 StructureType.SteamMiner or StructureType.ElectricMiner or StructureType.LaserOpticMiner => WheelCategory.Extractors,
                 StructureType.SteamTurbine or StructureType.PowerPylon or StructureType.LaserRelay or StructureType.PortalGate => WheelCategory.Power,

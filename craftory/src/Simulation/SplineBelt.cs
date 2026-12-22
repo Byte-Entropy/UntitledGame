@@ -69,6 +69,17 @@ public sealed class SplineBelt
         }
     }
 
+    public int ClearItems(List<ItemId> collected)
+    {
+        int count = _items.Count;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (_items[i].Item != ItemId.None) collected.Add(_items[i].Item);
+        }
+        _items.Clear();
+        return count;
+    }
+
     public void ReverseInPlace()
     {
         float len = Spline.TotalLength;

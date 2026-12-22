@@ -62,7 +62,7 @@ public sealed class PowerNetwork
             {
                 generators.Add(m);
             }
-            else if (m.PowerDrawMw > 0.0f)
+            else if (m.PowerDrawMw > 0.0f || m.Kind == MachineKind.WaterPump)
             {
                 consumers.Add(m);
             }
@@ -142,7 +142,7 @@ public sealed class PowerNetwork
 
             if (nearGrid)
             {
-                demandMw += m.EffectivePowerDrawMw;
+                demandMw += m.Kind == MachineKind.WaterPump ? 6.0f : m.EffectivePowerDrawMw;
                 _poweredMachineIds.Add(m.StructureId);
             }
         }

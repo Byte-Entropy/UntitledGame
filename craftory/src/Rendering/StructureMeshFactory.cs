@@ -138,6 +138,14 @@ public static class StructureMeshFactory
                 size = new Vector3(6.8f, 5.4f, 9.8f);
                 offset = new Vector3(0.0f, 2.7f, 0.0f);
                 break;
+            case StructureType.StorageDepot:
+                size = new Vector3(3.6f, 2.9f, 4.4f);
+                offset = new Vector3(0.0f, 1.45f, 0.0f);
+                break;
+            case StructureType.SlagSink:
+                size = new Vector3(3.3f, 3.2f, 3.3f);
+                offset = new Vector3(0.0f, 1.6f, 0.0f);
+                break;
             default:
                 size = new Vector3(CellSize, FloorThickness, CellSize);
                 offset = new Vector3(0.0f, FloorThickness * 0.5f, 0.0f);
