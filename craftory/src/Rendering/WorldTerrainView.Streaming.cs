@@ -868,14 +868,14 @@ public partial class WorldTerrainView
             new Color(0.60f, 0.64f, 0.68f),
             new Color(0.36f, 0.40f, 0.46f),
             0.62f,
-            140.0f,
-            275.0f,
+            160.0f,
+            310.0f,
             0.0085f);
 
         _overcastCanopy = new MeshInstance3D
         {
             Name = "OvercastCloudCanopy",
-            Mesh = CloudLayerFactory.BuildDomeMesh(280.0f, 56.0f, 14.0f, 10, 28, _seed ^ 0x9C11, 0.0f),
+            Mesh = CloudLayerFactory.BuildDomeMesh(320.0f, 96.0f, 18.0f, 10, 28, _seed ^ 0x9C11, 0.0f),
             MaterialOverride = _overcastCanopyMat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false

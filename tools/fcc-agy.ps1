@@ -49,14 +49,22 @@ function Resolve-Backend([string]$requested) {
 
 $resolved = Resolve-Backend $Backend
 
+$expandedFiles = @()
+foreach ($f in $Files) {
+    foreach ($part in ($f -split ',')) {
+        $trimmed = $part.Trim()
+        if ($trimmed.Length -gt 0) { $expandedFiles += $trimmed }
+    }
+}
+
 $fileHint = ""
-if ($Files.Count -gt 0) {
-    $fileHint = "TARGET FILES (scope edits here only): " + ($Files -join ", ") + "`n"
+if ($expandedFiles.Count -gt 0) {
+    $fileHint = "TARGET FILES (scope edits here only): " + ($expandedFiles -join ", ") + "`n"
 }
 
 $compactPrompt = @"
 PROJECT: Craftory (Godot 4.7.2 C# / .NET 8.0) at $repoRoot
-RULES: No comments (// or ///) in .cs/.gdshader. Keep edits minimal and strictly scoped. Do not read unrelated files.
+RULES: No comments (// or ///) in .cs/.gdshader. Keep edits minimal and strictly scoped. Do not read unrelated files. Do NOT run terminal/build commands (the harness runs dotnet build automatically).
 $fileHint
 TASK:
 $Task
@@ -64,7 +72,7 @@ $Task
 OUTPUT: Return at most 5 concise bullets listing changed files and symbols.
 "@
 
-Write-Host "[fcc-agy] backend=$resolved | effort=$Effort | files=$($Files.Count)" -ForegroundColor Cyan
+Write-Host "[fcc-agy] backend=$resolved | effort=$Effort | files=$($expandedFiles.Count)" -ForegroundColor Cyan
 
 if ($DryRun) {
     Write-Host "[fcc-agy] DRY RUN prompt:" -ForegroundColor Yellow

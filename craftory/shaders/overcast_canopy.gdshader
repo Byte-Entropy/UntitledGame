@@ -22,7 +22,7 @@ float hash21(vec2 p) {
 float value_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
+	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 	float a = hash21(i);
 	float b = hash21(i + vec2(1.0, 0.0));
 	float c = hash21(i + vec2(0.0, 1.0));
@@ -33,9 +33,10 @@ float value_noise(vec2 p) {
 float fbm(vec2 p) {
 	float sum = 0.0;
 	float amp = 0.5;
+	mat2 rot = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 	for (int i = 0; i < 4; i++) {
 		sum += value_noise(p) * amp;
-		p = p * 2.03 + vec2(17.1, 9.7);
+		p = rot * p * 2.02 + vec2(17.1, 9.7);
 		amp *= 0.5;
 	}
 	return sum;
