@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b3bqo7kbt8w63"]
 
-[ext_resource type="Script" path="res://src/UI/TitleMenu.cs" id="1_title"]
+[ext_resource type="Script" uid="uid://dq33sijxl3hev" path="res://src/UI/Menus/TitleMenu.cs" id="1_title"]
 
-[node name="TitleScreen" type="Control"]
+[node name="TitleScreen" type="Control" unique_id=1557277741]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

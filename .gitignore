@@ -8,3 +8,9 @@ craftory/assets/external/audio/*.ogg
 tools/Craftory.Suite/bin/
 tools/Craftory.Suite/obj/
 craftory/Logs/suite_*.log
+
+# Local IDE settings & Godot upgrade backups
+craftory/.idea/
+craftory/.vscode/
+craftory/Craftory.csproj.old
+craftory-(4.7)/

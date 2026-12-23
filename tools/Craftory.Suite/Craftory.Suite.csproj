@@ -9,8 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\craftory\src\Simulation\*.cs"
-             Exclude="..\..\craftory\src\Simulation\SimulationRunner.cs"
-             Link="Simulation\%(Filename)%(Extension)" />
+    <Compile Include="..\..\craftory\src\Domain\**\*.cs"
+             Link="Domain\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\craftory\src\Core\Config\FrameProfiler.cs"
+             Link="Core\Config\FrameProfiler.cs" />
   </ItemGroup>
 </Project>

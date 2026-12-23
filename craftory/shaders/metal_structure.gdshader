@@ -15,6 +15,7 @@ uniform float specular_value : hint_range(0.0, 1.0) = 0.24;
 uniform float grain_strength : hint_range(0.0, 0.25) = 0.045;
 uniform float grime_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float wear_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float outline_strength : hint_range(0.0, 1.0) = 0.45;
 
 uniform bool fog_enabled = true;
 uniform vec3 fog_color : source_color = vec3(0.45, 0.50, 0.47);
@@ -147,6 +148,12 @@ void fragment() {
 
 	if (pixelated_mode) {
 		col = floor(col * 16.0 + 0.5) / 16.0;
+	}
+
+	if (outline_strength > 0.001) {
+		float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+		float edge_rim = smoothstep(0.30, 0.08, ndv) * outline_strength * (1.0 - smoothstep(32.0, 68.0, v_view_dist));
+		col = mix(col, vec3(0.06, 0.07, 0.08), edge_rim);
 	}
 
 	if (fog_enabled) {

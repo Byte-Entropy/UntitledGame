@@ -117,7 +117,7 @@ public static class IntegrityAuditor
 
     private static void AuditPrefabPortsAgainstRecipes(SuiteLogger log, string craftoryDir)
     {
-        string registryPath = Path.Combine(craftoryDir, "src", "Rendering", "PrefabRegistry.cs");
+        string registryPath = Path.Combine(craftoryDir, "src", "Drivers", "Factory", "PrefabRegistry.cs");
         if (!File.Exists(registryPath))
         {
             log.Error("PORTS", $"PrefabRegistry.cs not found at {registryPath}");
