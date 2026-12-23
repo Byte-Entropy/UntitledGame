@@ -10,7 +10,7 @@ public partial class IndustrialAudioManager : Node
     public static IndustrialAudioManager? Instance { get; private set; }
 
     private const int SampleRate = 16000;
-    private const float MaxLoopDistance = 30.0f;
+    private const float MaxLoopDistance = 68.0f;
 
     private AudioStream _boilerLoop = null!;
     private AudioStream _minerLoop = null!;
@@ -183,9 +183,12 @@ public partial class IndustrialAudioManager : Node
             {
                 Name = $"MachineLoop_{machineId}",
                 Stream = GetLoopFor(kind),
-                MaxDistance = 42.0f,
-                UnitSize = 9.0f,
-                VolumeDb = -6.5f,
+                MaxDistance = 72.0f,
+                UnitSize = 18.0f,
+                VolumeDb = -13.5f,
+                MaxDb = -11.5f,
+                AttenuationFilterCutoffHz = 3600.0f,
+                AttenuationFilterDb = -14.0f,
                 AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance
             };
             AddChild(player);

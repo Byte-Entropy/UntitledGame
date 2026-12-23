@@ -109,6 +109,21 @@ public partial class PlayerController : CharacterBody3D
     private float _shakeDuration = 0.24f;
     private float _shakeMagnitude = 0.14f;
 
+    private bool _isDying;
+    private float _deathCamTimer;
+    private Camera3D? _deathCamera;
+    private RigidBody3D? _playerRagdoll;
+    private bool _heldByLoadingScreen;
+    private bool _isCloudDropping;
+    private bool _cloudDropWaitingChunks;
+    private float _cloudDropMinWait;
+    private float _cloudDropTime;
+    private MeshInstance3D? _cloudDropVeil;
+    private StandardMaterial3D? _cloudDropVeilMat;
+
+    public bool IsDying => _isDying;
+    public bool IsCloudDropping => _isCloudDropping;
+
     private readonly Dictionary<OreType, int> _inventory = new();
     private readonly Dictionary<ItemId, int> _itemInventory = new();
     private readonly ToolType[] _hotbar = new ToolType[6];
@@ -155,7 +170,7 @@ public partial class PlayerController : CharacterBody3D
         _spawnPosition = GlobalPosition;
         _jumpsRemaining = MaxJumps;
         _fsm = new PlayerFsm(MaxHealth);
-        _fsm.Died += Respawn;
+        _fsm.Died += StartDeathSequence;
         Stamina = MaxStamina;
         _hotbar[0] = ToolType.Chisel;
         _hotbar[1] = ToolType.None;
@@ -189,18 +204,214 @@ public partial class PlayerController : CharacterBody3D
 
         float cy = _terrain.SampleHeightAtWorld(0.0f, 0.0f);
         _spawnPosition = new Vector3(0.0f, cy + 1.8f, 0.0f);
-        Respawn();
+        if (_heldByLoadingScreen)
+        {
+            GlobalPosition = new Vector3(_spawnPosition.X, 112.0f, _spawnPosition.Z);
+            Velocity = Vector3.Zero;
+            EnsureCloudDropVeil();
+            if (_cloudDropVeil != null) _cloudDropVeil.Visible = true;
+        }
+        else
+        {
+            BeginCloudDrop(waitForChunks: false);
+        }
         _hasInitialSpawned = true;
     }
 
-    private void Respawn()
+    public void SetHeldByLoadingScreen(bool held)
+    {
+        _heldByLoadingScreen = held;
+        if (held)
+        {
+            EnsureCloudDropVeil();
+            GlobalPosition = new Vector3(_spawnPosition.X, 112.0f, _spawnPosition.Z);
+            Velocity = Vector3.Zero;
+            if (_cloudDropVeil != null) _cloudDropVeil.Visible = true;
+        }
+    }
+
+    public void ReleaseFromLoadingIntoCloudDrop()
+    {
+        _heldByLoadingScreen = false;
+        if (_terrain?.Generator != null)
+        {
+            float cy = _terrain.SampleHeightAtWorld(_spawnPosition.X, _spawnPosition.Z);
+            _spawnPosition = new Vector3(_spawnPosition.X, cy + 1.8f, _spawnPosition.Z);
+        }
+        BeginCloudDrop(waitForChunks: false);
+    }
+
+    private void StartDeathSequence()
+    {
+        if (_isDying) return;
+        Craftory.UI.UiMenuStack.CloseAll();
+        _isDying = true;
+        _deathCamTimer = 2.8f;
+        _isSliding = false;
+        _isCrouching = false;
+        _isWallRunning = false;
+        _isGrappling = false;
+        _isLaserSurfing = false;
+        if (_grappleCableMesh != null) _grappleCableMesh.Visible = false;
+        Velocity = Vector3.Zero;
+        _visualBody.Visible = false;
+
+        SpawnPlayerRagdoll();
+        SpawnDeathCamera();
+    }
+
+    private void SpawnPlayerRagdoll()
+    {
+        if (_playerRagdoll != null && IsInstanceValid(_playerRagdoll)) _playerRagdoll.QueueFree();
+
+        _playerRagdoll = new RigidBody3D
+        {
+            Name = "PlayerRagdoll",
+            Mass = 65.0f,
+            LinearDamp = 0.22f,
+            AngularDamp = 0.45f,
+            CollisionLayer = 0,
+            CollisionMask = 1,
+            GlobalPosition = GlobalPosition + Vector3.Up * 0.9f,
+            GlobalBasis = GlobalBasis
+        };
+
+        _playerRagdoll.AddChild(new CollisionShape3D
+        {
+            Shape = new CapsuleShape3D { Radius = 0.36f, Height = 1.6f }
+        });
+
+        Node3D model = PlayerModelFactory.BuildPlayerModel(EquippedTool, CharacterMaterial);
+        model.Position = new Vector3(0.0f, -0.85f, 0.0f);
+        _playerRagdoll.AddChild(model);
+
+        GetParent()?.AddChild(_playerRagdoll);
+
+        Vector3 fling = -Transform.Basis.Z * 3.5f + Vector3.Up * 3.2f;
+        _playerRagdoll.LinearVelocity = fling;
+        _playerRagdoll.AngularVelocity = new Vector3(5.5f, 3.2f, -6.4f);
+    }
+
+    private void SpawnDeathCamera()
+    {
+        if (_deathCamera != null && IsInstanceValid(_deathCamera)) _deathCamera.QueueFree();
+        _deathCamera = new Camera3D
+        {
+            Name = "DeathTopDownCamera",
+            Fov = 62.0f,
+            Near = 0.1f,
+            Far = 450.0f
+        };
+        GetParent()?.AddChild(_deathCamera);
+        Vector3 focus = _playerRagdoll != null ? _playerRagdoll.GlobalPosition : GlobalPosition;
+        _deathCamera.GlobalPosition = focus + new Vector3(0.0f, 13.5f, 2.2f);
+        _deathCamera.LookAt(focus, Vector3.Up);
+        _deathCamera.Current = true;
+    }
+
+    private void ProcessDeathCam(float dt)
+    {
+        _deathCamTimer -= dt;
+        if (_deathCamera != null && IsInstanceValid(_deathCamera))
+        {
+            Vector3 focus = _playerRagdoll != null && IsInstanceValid(_playerRagdoll)
+                ? _playerRagdoll.GlobalPosition
+                : GlobalPosition;
+            Vector3 targetCam = focus + new Vector3(0.0f, 13.5f + (2.8f - _deathCamTimer) * 1.4f, 2.2f);
+            _deathCamera.GlobalPosition = _deathCamera.GlobalPosition.Lerp(targetCam, Mathf.Clamp(dt * 5.0f, 0.0f, 1.0f));
+            _deathCamera.LookAt(focus, Vector3.Up);
+        }
+
+        if (_deathCamTimer <= 0.0f)
+        {
+            _isDying = false;
+            if (_playerRagdoll != null && IsInstanceValid(_playerRagdoll)) _playerRagdoll.QueueFree();
+            _playerRagdoll = null;
+            if (_deathCamera != null && IsInstanceValid(_deathCamera)) _deathCamera.QueueFree();
+            _deathCamera = null;
+            _camera.Current = true;
+            UpdateBodyVisibility();
+            BeginCloudDrop(waitForChunks: true);
+        }
+    }
+
+    private void EnsureCloudDropVeil()
+    {
+        if (_cloudDropVeil != null && IsInstanceValid(_cloudDropVeil)) return;
+
+        var st = Craftory.Rendering.Structures.MeshBuilderUtil.BeginFlatMesh();
+        const int rings = 5;
+        const int segs = 16;
+        const float maxR = 240.0f;
+        var rng = new Random(7331);
+        var pts = new Vector3[rings + 1, segs];
+        for (int r = 0; r <= rings; r++)
+        {
+            float frac = r / (float)rings;
+            float rad = frac * maxR;
+            for (int s = 0; s < segs; s++)
+            {
+                float a = (s / (float)segs) * Mathf.Tau;
+                float bump = (float)(rng.NextDouble() * 5.5 - 2.75) * (0.35f + frac);
+                pts[r, s] = new Vector3(Mathf.Cos(a) * rad, bump, Mathf.Sin(a) * rad);
+            }
+        }
+
+        Color cA = new(0.84f, 0.87f, 0.86f);
+        Color cB = new(0.75f, 0.79f, 0.79f);
+        for (int r = 0; r < rings; r++)
+        {
+            for (int s = 0; s < segs; s++)
+            {
+                int sn = (s + 1) % segs;
+                Color col = (r + s) % 2 == 0 ? cA : cB;
+                st.SetColor(col);
+                st.AddVertex(pts[r, s]);
+                st.AddVertex(pts[r + 1, s]);
+                st.AddVertex(pts[r + 1, sn]);
+                st.AddVertex(pts[r, s]);
+                st.AddVertex(pts[r + 1, sn]);
+                st.AddVertex(pts[r, sn]);
+            }
+        }
+        st.GenerateNormals();
+
+        _cloudDropVeilMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.85f, 0.88f, 0.87f, 0.98f),
+            VertexColorUseAsAlbedo = true,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+
+        _cloudDropVeil = new MeshInstance3D
+        {
+            Name = "CloudDropVeil",
+            Mesh = st.Commit(),
+            MaterialOverride = _cloudDropVeilMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false
+        };
+        GetParent()?.AddChild(_cloudDropVeil);
+    }
+
+    private void BeginCloudDrop(bool waitForChunks)
     {
         if (_hasInitialSpawned)
         {
             Craftory.UI.UiMenuStack.CloseAll();
         }
-        GlobalPosition = _spawnPosition;
-        Velocity = Vector3.Zero;
+        _terrain?.EnsureStreamingAround(_spawnPosition.X, _spawnPosition.Z);
+        EnsureCloudDropVeil();
+
+        _isCloudDropping = true;
+        _cloudDropWaitingChunks = waitForChunks;
+        _cloudDropMinWait = waitForChunks ? 0.65f : 0.10f;
+        _cloudDropTime = 0.0f;
+
+        GlobalPosition = new Vector3(_spawnPosition.X, 108.0f, _spawnPosition.Z);
+        Velocity = new Vector3(0.0f, -22.0f, 0.0f);
         Stamina = MaxStamina;
         _biomeHazardExposure = 0.0f;
         _biomeHazardDamageTimer = 0.0f;
@@ -213,10 +424,78 @@ public partial class PlayerController : CharacterBody3D
         if (_grappleCableMesh != null) _grappleCableMesh.Visible = false;
         _fsm.Reset();
         _jumpsRemaining = MaxJumps;
+
+        if (_cloudDropVeil != null && _cloudDropVeilMat != null)
+        {
+            _cloudDropVeil.Visible = true;
+            _cloudDropVeil.GlobalPosition = new Vector3(_spawnPosition.X, 66.0f, _spawnPosition.Z);
+            _cloudDropVeilMat.AlbedoColor = new Color(0.85f, 0.88f, 0.87f, 0.98f);
+        }
+
         if (_hasInitialSpawned)
         {
             PlayerRespawned?.Invoke();
         }
+    }
+
+    private void ProcessCloudDrop(float dt)
+    {
+        _cloudDropTime += dt;
+        if (_cloudDropMinWait > 0.0f) _cloudDropMinWait -= dt;
+
+        bool chunksReady = _terrain == null || _terrain.AreChunksReadyAround(_spawnPosition.X, _spawnPosition.Z, 2);
+        if (_cloudDropWaitingChunks && (!chunksReady || _cloudDropMinWait > 0.0f))
+        {
+            float hoverY = 104.0f + Mathf.Sin(_cloudDropTime * 2.4f) * 3.5f;
+            GlobalPosition = new Vector3(_spawnPosition.X, hoverY, _spawnPosition.Z);
+            Velocity = new Vector3(0.0f, -18.0f, 0.0f);
+            if (_cloudDropVeil != null && _cloudDropVeilMat != null)
+            {
+                _cloudDropVeil.Visible = true;
+                _cloudDropVeil.GlobalPosition = new Vector3(_spawnPosition.X, hoverY - 14.0f, _spawnPosition.Z);
+                _cloudDropVeil.RotateY(dt * 0.25f);
+                _cloudDropVeilMat.AlbedoColor = new Color(0.86f, 0.89f, 0.88f, 0.98f);
+            }
+            return;
+        }
+
+        _cloudDropWaitingChunks = false;
+
+        float groundY = _terrain != null ? _terrain.SampleHeightAtWorld(_spawnPosition.X, _spawnPosition.Z) : _spawnPosition.Y - 1.8f;
+        float heightAbove = GlobalPosition.Y - (groundY + 0.1f);
+        float targetFallSpeed = heightAbove > 22.0f
+            ? -44.0f
+            : -Mathf.Lerp(6.0f, 38.0f, Mathf.Clamp(heightAbove / 22.0f, 0.0f, 1.0f));
+
+        Vector3 vel = Velocity;
+        vel.X = Mathf.Lerp(vel.X, 0.0f, Mathf.Clamp(dt * 4.0f, 0.0f, 1.0f));
+        vel.Z = Mathf.Lerp(vel.Z, 0.0f, Mathf.Clamp(dt * 4.0f, 0.0f, 1.0f));
+        vel.Y = Mathf.Lerp(vel.Y, targetFallSpeed, Mathf.Clamp(dt * 5.0f, 0.0f, 1.0f));
+        Velocity = vel;
+        MoveAndSlide();
+
+        if (_cloudDropVeil != null && _cloudDropVeilMat != null)
+        {
+            float veilY = 66.0f;
+            _cloudDropVeil.GlobalPosition = new Vector3(_spawnPosition.X, veilY, _spawnPosition.Z);
+            float alpha = Mathf.Clamp((GlobalPosition.Y - 46.0f) / 26.0f, 0.0f, 0.96f);
+            _cloudDropVeilMat.AlbedoColor = new Color(0.86f, 0.89f, 0.88f, alpha);
+            _cloudDropVeil.Visible = alpha > 0.02f;
+        }
+
+        if (IsOnFloor() || GlobalPosition.Y <= groundY + 0.65f)
+        {
+            _isCloudDropping = false;
+            GlobalPosition = new Vector3(GlobalPosition.X, Mathf.Max(GlobalPosition.Y, groundY + 0.25f), GlobalPosition.Z);
+            Velocity = Vector3.Zero;
+            if (_cloudDropVeil != null) _cloudDropVeil.Visible = false;
+            _footsteps.PlayStep(SampleCurrentBiome(), isLanding: true);
+        }
+    }
+
+    private void Respawn()
+    {
+        BeginCloudDrop(waitForChunks: true);
     }
 
     public bool TakeDamage(float amount)
@@ -376,6 +655,26 @@ public partial class PlayerController : CharacterBody3D
     {
         float dt = (float)delta;
         _elapsedTime += dt;
+
+        if (_heldByLoadingScreen)
+        {
+            Velocity = Vector3.Zero;
+            return;
+        }
+
+        if (_isDying)
+        {
+            ProcessDeathCam(dt);
+            return;
+        }
+
+        if (_isCloudDropping)
+        {
+            ProcessCloudDrop(dt);
+            UpdateTelemetry(dt);
+            UpdateCameraAndPosture(dt);
+            return;
+        }
 
         if (_isNoclip)
         {

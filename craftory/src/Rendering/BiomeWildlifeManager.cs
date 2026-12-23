@@ -33,6 +33,7 @@ public partial class BiomeWildlifeManager : Node3D
     private WorldTerrainView? _terrain;
     private CompanionDog? _dog;
     private readonly List<WildlifeAgent> _agents = new();
+    private readonly List<(RigidBody3D Body, float Life)> _ragdolls = new();
     private int _nextId = 1;
     private float _spawnTimer = 2.0f;
 
@@ -53,7 +54,10 @@ public partial class BiomeWildlifeManager : Node3D
             a.FleeTimer = 3.5f;
             if (a.Health <= 0.0f)
             {
-                if (IsInstanceValid(a.Node)) a.Node.QueueFree();
+                if (IsInstanceValid(a.Node))
+                {
+                    SpawnAnimalRagdoll(a);
+                }
                 _agents.RemoveAt(i);
                 return true;
             }
@@ -62,11 +66,76 @@ public partial class BiomeWildlifeManager : Node3D
         return false;
     }
 
+    private void SpawnAnimalRagdoll(WildlifeAgent a)
+    {
+        a.Anim?.Stop();
+        Vector3 worldPos = a.Node.GlobalPosition;
+        Basis worldBasis = a.Node.GlobalBasis;
+
+        foreach (Node child in a.Node.GetChildren())
+        {
+            if (child is StaticBody3D sb) sb.QueueFree();
+        }
+
+        var rb = new RigidBody3D
+        {
+            Name = $"WildlifeRagdoll_{a.Id}",
+            Mass = 18.0f,
+            LinearDamp = 0.25f,
+            AngularDamp = 0.55f,
+            CollisionLayer = 0,
+            CollisionMask = 1,
+            GlobalPosition = worldPos + Vector3.Up * 0.55f,
+            GlobalBasis = worldBasis
+        };
+
+        rb.AddChild(new CollisionShape3D
+        {
+            Shape = new CapsuleShape3D { Radius = 0.36f, Height = 1.05f },
+            Rotation = new Vector3(Mathf.Pi * 0.5f, 0.0f, 0.0f)
+        });
+
+        AddChild(rb);
+        a.Node.Reparent(rb, keepGlobalTransform: false);
+        a.Node.Position = new Vector3(0.0f, -0.35f, 0.0f);
+        a.Node.Rotation = Vector3.Zero;
+
+        Vector3 pushDir = _player != null
+            ? (worldPos - _player.GlobalPosition).Normalized()
+            : Vector3.Forward;
+        pushDir.Y = 0.0f;
+        if (pushDir.LengthSquared() < 0.01f) pushDir = Vector3.Forward;
+        pushDir = pushDir.Normalized();
+
+        rb.LinearVelocity = pushDir * 4.8f + Vector3.Up * 3.4f;
+        rb.AngularVelocity = new Vector3(
+            ((float)Random.Shared.NextDouble() - 0.5f) * 10.0f,
+            ((float)Random.Shared.NextDouble() - 0.5f) * 7.0f,
+            ((float)Random.Shared.NextDouble() < 0.5f ? -1.0f : 1.0f) * 6.5f);
+
+        _ragdolls.Add((rb, 10.0f));
+    }
+
     public override void _Process(double delta)
     {
         if (_player == null || _terrain?.Generator == null) return;
         long t0 = FrameProfiler.Begin();
         float dt = (float)delta;
+
+        for (int i = _ragdolls.Count - 1; i >= 0; i--)
+        {
+            var (body, life) = _ragdolls[i];
+            life -= dt;
+            if (life <= 0.0f || !IsInstanceValid(body))
+            {
+                if (IsInstanceValid(body)) body.QueueFree();
+                _ragdolls.RemoveAt(i);
+            }
+            else
+            {
+                _ragdolls[i] = (body, life);
+            }
+        }
 
         _spawnTimer -= dt;
         if (_spawnTimer <= 0.0f)

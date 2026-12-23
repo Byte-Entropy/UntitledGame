@@ -1561,8 +1561,10 @@ public partial class BuildController : Node3D
         else if (_buildMode == BuildMode.Vertical)
         {
             if (_selectedType != StructureType.Wall && _selectedType != StructureType.Floor) return;
-            float stepH = StructureMeshFactory.WallHeight;
-            int count = Mathf.Clamp(Mathf.RoundToInt((end.BaseY - start.BaseY) / stepH), 0, 10);
+            float stepH = _selectedType == StructureType.Floor
+                ? StructureMeshFactory.FloorThickness
+                : StructureMeshFactory.WallHeight;
+            int count = Mathf.Clamp(Mathf.RoundToInt((end.BaseY - start.BaseY) / stepH), 0, 12);
             for (int i = 0; i <= count; i++)
             {
                 AddGridCandidate(tile, start.GridX, start.GridZ, start.BaseY + i * stepH, start.YawSteps);

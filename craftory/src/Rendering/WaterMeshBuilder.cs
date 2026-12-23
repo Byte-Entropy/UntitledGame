@@ -75,10 +75,10 @@ public static class WaterMeshBuilder
 
     private static Color GetWaterTint(TerrainBiome biome) => biome switch
     {
-        TerrainBiome.SaltFlats => new Color(0.16f, 0.56f, 0.42f),
-        TerrainBiome.Volcanic => new Color(0.54f, 0.19f, 0.13f),
-        TerrainBiome.Mountains => new Color(0.17f, 0.32f, 0.42f),
-        _ => new Color(0.20f, 0.42f, 0.44f)
+        TerrainBiome.SaltFlats => new Color(0.95f, 1.0f, 1.0f),
+        TerrainBiome.Volcanic => new Color(0.92f, 1.0f, 1.0f),
+        TerrainBiome.Mountains => new Color(1.0f, 1.0f, 0.85f),
+        _ => Colors.White
     };
 
     private static void AddWaterTri(

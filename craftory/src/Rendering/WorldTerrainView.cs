@@ -79,6 +79,11 @@ public partial class WorldTerrainView : Node3D
     private Node3D? _chunksRoot;
     private Node3D? _beaconsRoot;
     private Node3D? _cloudsRoot;
+    private MeshInstance3D? _overcastCanopy;
+    private StandardMaterial3D? _overcastCanopyMat;
+    private WorldEnvironment? _worldEnv;
+    private DirectionalLight3D? _sunLight;
+    private float _overcastFactor;
     private MultiMeshInstance3D? _weatherInst;
     private MultiMesh? _weatherMm;
     private Vector3[] _weatherOffsets = Array.Empty<Vector3>();
@@ -125,6 +130,41 @@ public partial class WorldTerrainView : Node3D
 
     public TerrainBiome SampleBiomeAtWorld(float wx, float wz) =>
         Generator?.SampleBiome(wx, wz).Biome ?? TerrainBiome.Plains;
+
+    public bool AreChunksReadyAround(float wx, float wz, int radiusChunks = 2)
+    {
+        GetChunkLoadProgressAround(wx, wz, radiusChunks, out int loaded, out int total);
+        return total > 0 && loaded >= total;
+    }
+
+    public void GetChunkLoadProgressAround(float wx, float wz, int radiusChunks, out int loaded, out int total)
+    {
+        loaded = 0;
+        total = 0;
+        if (Generator == null) return;
+        float chunkSpan = _chunkSize * _tileSize;
+        int pcx = Mathf.FloorToInt(wx / chunkSpan);
+        int pcz = Mathf.FloorToInt(wz / chunkSpan);
+        for (int dz = -radiusChunks; dz <= radiusChunks; dz++)
+        {
+            for (int dx = -radiusChunks; dx <= radiusChunks; dx++)
+            {
+                total++;
+                if (_activeChunks.ContainsKey((pcx + dx, pcz + dz))) loaded++;
+            }
+        }
+    }
+
+    public void EnsureStreamingAround(float wx, float wz)
+    {
+        if (Generator == null) return;
+        float chunkSpan = _chunkSize * _tileSize;
+        int pcx = Mathf.FloorToInt(wx / chunkSpan);
+        int pcz = Mathf.FloorToInt(wz / chunkSpan);
+        _lastPlayerCx = pcx;
+        _lastPlayerCz = pcz;
+        StreamChunksAround(pcx, pcz);
+    }
 
     public bool IsWaterAtWorld(float wx, float wz) =>
         Generator != null && Generator.SampleHeight(wx, wz) < Generator.WaterLevel;
@@ -533,6 +573,102 @@ public partial class WorldTerrainView : Node3D
             };
             _cloudsRoot.AddChild(mi);
         }
+
+        BuildOvercastCanopy();
+    }
+
+    private void BuildOvercastCanopy()
+    {
+        if (_cloudsRoot == null) return;
+        var st = Structures.MeshBuilderUtil.BeginFlatMesh();
+        const int rings = 6;
+        const int segs = 16;
+        const float maxR = 280.0f;
+        var rng = new Random(_seed ^ 0x9C11);
+
+        var ringPts = new Vector3[rings + 1, segs];
+        for (int r = 0; r <= rings; r++)
+        {
+            float frac = r / (float)rings;
+            float rad = frac * maxR;
+            for (int s = 0; s < segs; s++)
+            {
+                float a = (s / (float)segs) * Mathf.Tau;
+                float bump = (float)(rng.NextDouble() * 4.5 - 2.25) * (0.4f + frac);
+                float domeDrop = frac * frac * 14.0f;
+                ringPts[r, s] = new Vector3(Mathf.Cos(a) * rad, 56.0f - domeDrop + bump, Mathf.Sin(a) * rad);
+            }
+        }
+
+        Color cLight = new(0.60f, 0.63f, 0.66f);
+        Color cDark = new(0.46f, 0.50f, 0.54f);
+        for (int r = 0; r < rings; r++)
+        {
+            for (int s = 0; s < segs; s++)
+            {
+                int sn = (s + 1) % segs;
+                Color col = (r + s) % 2 == 0 ? cLight : cDark;
+                Vector3 a = ringPts[r, s];
+                Vector3 b = ringPts[r + 1, s];
+                Vector3 c = ringPts[r + 1, sn];
+                Vector3 d = ringPts[r, sn];
+                st.SetColor(col);
+                st.AddVertex(a);
+                st.AddVertex(b);
+                st.AddVertex(c);
+                st.AddVertex(a);
+                st.AddVertex(c);
+                st.AddVertex(d);
+            }
+        }
+        st.GenerateNormals();
+
+        _overcastCanopyMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.56f, 0.60f, 0.64f, 0.0f),
+            VertexColorUseAsAlbedo = true,
+            Roughness = 1.0f,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+
+        _overcastCanopy = new MeshInstance3D
+        {
+            Name = "OvercastCloudCanopy",
+            Mesh = st.Commit(),
+            MaterialOverride = _overcastCanopyMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false
+        };
+        _cloudsRoot.AddChild(_overcastCanopy);
+
+        _worldEnv ??= GetNodeOrNull<WorldEnvironment>("../WorldEnvironment");
+        _sunLight ??= GetNodeOrNull<DirectionalLight3D>("../Sun");
+    }
+
+    private void UpdateOvercastSky(float dt, bool overcastActive)
+    {
+        float target = overcastActive ? 1.0f : 0.0f;
+        _overcastFactor = Mathf.Lerp(_overcastFactor, target, Mathf.Clamp(dt * 0.65f, 0.0f, 1.0f));
+
+        if (_overcastCanopy != null && _overcastCanopyMat != null)
+        {
+            _overcastCanopy.Visible = _overcastFactor > 0.02f;
+            _overcastCanopyMat.AlbedoColor = new Color(0.54f, 0.58f, 0.62f, _overcastFactor * 0.78f);
+        }
+
+        if (_worldEnv?.Environment?.Sky?.SkyMaterial is ProceduralSkyMaterial sky)
+        {
+            sky.SkyTopColor = new Color(0.30f, 0.44f, 0.56f).Lerp(new Color(0.32f, 0.36f, 0.40f), _overcastFactor);
+            sky.SkyHorizonColor = new Color(0.56f, 0.62f, 0.58f).Lerp(new Color(0.45f, 0.48f, 0.50f), _overcastFactor);
+            sky.GroundHorizonColor = new Color(0.50f, 0.55f, 0.51f).Lerp(new Color(0.38f, 0.41f, 0.43f), _overcastFactor);
+        }
+
+        if (_sunLight != null)
+        {
+            _sunLight.LightEnergy = Mathf.Lerp(1.45f, 0.88f, _overcastFactor);
+        }
     }
 
     private void UpdateCloudDrift(float dt, Vector3 focusPos)
@@ -609,7 +745,9 @@ public partial class WorldTerrainView : Node3D
         }
 
         TerrainBiome b = Generator.SampleBiome(focusPos.X, focusPos.Z).Biome;
-        bool active = b == TerrainBiome.Mountains || b == TerrainBiome.Volcanic || (b == TerrainBiome.Plains && _plainsRaining);
+        bool isPrecipOvercast = b == TerrainBiome.Mountains || (b == TerrainBiome.Plains && _plainsRaining);
+        UpdateOvercastSky(dt, isPrecipOvercast);
+        bool active = isPrecipOvercast || b == TerrainBiome.Volcanic;
         _weatherInst.Visible = active;
         if (!active) return;
 

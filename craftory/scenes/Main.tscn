@@ -19,6 +19,7 @@
 [ext_resource type="Script" path="res://src/Interaction/SaveManager.cs" id="17_save"]
 [ext_resource type="Script" path="res://src/UI/WorldMapMenu.cs" id="19_worldmap"]
 [ext_resource type="Script" path="res://src/UI/CompassRadarHud.cs" id="20_radar"]
+[ext_resource type="Script" path="res://src/UI/LoadingScreen.cs" id="21_loading"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.30, 0.44, 0.56, 1)
@@ -158,3 +159,8 @@ SimulationPath = NodePath("../SimulationRunner")
 
 [node name="AssetBaker" type="Node" parent="."]
 script = ExtResource("15_baker")
+
+[node name="LoadingScreen" type="CanvasLayer" parent="."]
+script = ExtResource("21_loading")
+TerrainPath = NodePath("../WorldTerrain")
+PlayerPath = NodePath("../Player")
