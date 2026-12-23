@@ -119,10 +119,38 @@ public partial class PlayerController : CharacterBody3D
     private float _cloudDropMinWait;
     private float _cloudDropTime;
     private MeshInstance3D? _cloudDropVeil;
-    private StandardMaterial3D? _cloudDropVeilMat;
+    private ShaderMaterial? _cloudDropVeilMat;
 
     public bool IsDying => _isDying;
     public bool IsCloudDropping => _isCloudDropping;
+    public bool IsGodMode => _fsm.GodMode;
+
+    public void SetNoclip(bool enabled)
+    {
+        if (_isNoclip == enabled) return;
+        ToggleNoclip();
+    }
+
+    public void SetGodMode(bool enabled) => _fsm.GodMode = enabled;
+
+    public void KillPlayer() => _fsm.ForceKill();
+
+    public void HealFull()
+    {
+        _fsm.Reset();
+        Stamina = MaxStamina;
+        _biomeHazardExposure = 0.0f;
+        _biomeHazardDamageTimer = 0.0f;
+        ActiveBiomeHazard = TerrainBiome.Plains;
+    }
+
+    public void TeleportTo(float x, float z)
+    {
+        float gy = _terrain != null ? _terrain.SampleHeightAtWorld(x, z) : 4.0f;
+        GlobalPosition = new Vector3(x, gy + 2.0f, z);
+        Velocity = Vector3.Zero;
+        _terrain?.EnsureStreamingAround(x, z);
+    }
 
     private readonly Dictionary<OreType, int> _inventory = new();
     private readonly Dictionary<ItemId, int> _itemInventory = new();
@@ -339,56 +367,18 @@ public partial class PlayerController : CharacterBody3D
     {
         if (_cloudDropVeil != null && IsInstanceValid(_cloudDropVeil)) return;
 
-        var st = Craftory.Rendering.Structures.MeshBuilderUtil.BeginFlatMesh();
-        const int rings = 5;
-        const int segs = 16;
-        const float maxR = 240.0f;
-        var rng = new Random(7331);
-        var pts = new Vector3[rings + 1, segs];
-        for (int r = 0; r <= rings; r++)
-        {
-            float frac = r / (float)rings;
-            float rad = frac * maxR;
-            for (int s = 0; s < segs; s++)
-            {
-                float a = (s / (float)segs) * Mathf.Tau;
-                float bump = (float)(rng.NextDouble() * 5.5 - 2.75) * (0.35f + frac);
-                pts[r, s] = new Vector3(Mathf.Cos(a) * rad, bump, Mathf.Sin(a) * rad);
-            }
-        }
-
-        Color cA = new(0.84f, 0.87f, 0.86f);
-        Color cB = new(0.75f, 0.79f, 0.79f);
-        for (int r = 0; r < rings; r++)
-        {
-            for (int s = 0; s < segs; s++)
-            {
-                int sn = (s + 1) % segs;
-                Color col = (r + s) % 2 == 0 ? cA : cB;
-                st.SetColor(col);
-                st.AddVertex(pts[r, s]);
-                st.AddVertex(pts[r + 1, s]);
-                st.AddVertex(pts[r + 1, sn]);
-                st.AddVertex(pts[r, s]);
-                st.AddVertex(pts[r + 1, sn]);
-                st.AddVertex(pts[r, sn]);
-            }
-        }
-        st.GenerateNormals();
-
-        _cloudDropVeilMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.85f, 0.88f, 0.87f, 0.98f),
-            VertexColorUseAsAlbedo = true,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-        };
+        _cloudDropVeilMat = CloudLayerFactory.CreateMaterial(
+            new Color(0.88f, 0.91f, 0.90f),
+            new Color(0.68f, 0.73f, 0.75f),
+            0.96f,
+            155.0f,
+            240.0f,
+            0.012f);
 
         _cloudDropVeil = new MeshInstance3D
         {
             Name = "CloudDropVeil",
-            Mesh = st.Commit(),
+            Mesh = CloudLayerFactory.BuildDomeMesh(240.0f, 0.0f, 8.0f, 8, 24, 7331, 0.0f),
             MaterialOverride = _cloudDropVeilMat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false
@@ -402,12 +392,17 @@ public partial class PlayerController : CharacterBody3D
         {
             Craftory.UI.UiMenuStack.CloseAll();
         }
+        if (waitForChunks)
+        {
+            _terrain?.BeginBurstLoad();
+            _terrain?.SetChunksVisible(false);
+        }
         _terrain?.EnsureStreamingAround(_spawnPosition.X, _spawnPosition.Z);
         EnsureCloudDropVeil();
 
         _isCloudDropping = true;
         _cloudDropWaitingChunks = waitForChunks;
-        _cloudDropMinWait = waitForChunks ? 0.65f : 0.10f;
+        _cloudDropMinWait = waitForChunks ? 0.55f : 0.08f;
         _cloudDropTime = 0.0f;
 
         GlobalPosition = new Vector3(_spawnPosition.X, 108.0f, _spawnPosition.Z);
@@ -429,7 +424,7 @@ public partial class PlayerController : CharacterBody3D
         {
             _cloudDropVeil.Visible = true;
             _cloudDropVeil.GlobalPosition = new Vector3(_spawnPosition.X, 66.0f, _spawnPosition.Z);
-            _cloudDropVeilMat.AlbedoColor = new Color(0.85f, 0.88f, 0.87f, 0.98f);
+            _cloudDropVeilMat.SetShaderParameter("coverage", 1.0f);
         }
 
         if (_hasInitialSpawned)
@@ -443,7 +438,7 @@ public partial class PlayerController : CharacterBody3D
         _cloudDropTime += dt;
         if (_cloudDropMinWait > 0.0f) _cloudDropMinWait -= dt;
 
-        bool chunksReady = _terrain == null || _terrain.AreChunksReadyAround(_spawnPosition.X, _spawnPosition.Z, 2);
+        bool chunksReady = _terrain == null || _terrain.AreChunksReadyAround(_spawnPosition.X, _spawnPosition.Z, 1);
         if (_cloudDropWaitingChunks && (!chunksReady || _cloudDropMinWait > 0.0f))
         {
             float hoverY = 104.0f + Mathf.Sin(_cloudDropTime * 2.4f) * 3.5f;
@@ -453,13 +448,17 @@ public partial class PlayerController : CharacterBody3D
             {
                 _cloudDropVeil.Visible = true;
                 _cloudDropVeil.GlobalPosition = new Vector3(_spawnPosition.X, hoverY - 14.0f, _spawnPosition.Z);
-                _cloudDropVeil.RotateY(dt * 0.25f);
-                _cloudDropVeilMat.AlbedoColor = new Color(0.86f, 0.89f, 0.88f, 0.98f);
+                _cloudDropVeilMat.SetShaderParameter("coverage", 1.0f);
             }
             return;
         }
 
-        _cloudDropWaitingChunks = false;
+        if (_cloudDropWaitingChunks)
+        {
+            _cloudDropWaitingChunks = false;
+            _terrain?.SetChunksVisible(true);
+            _terrain?.EndBurstLoad();
+        }
 
         float groundY = _terrain != null ? _terrain.SampleHeightAtWorld(_spawnPosition.X, _spawnPosition.Z) : _spawnPosition.Y - 1.8f;
         float heightAbove = GlobalPosition.Y - (groundY + 0.1f);
@@ -478,9 +477,9 @@ public partial class PlayerController : CharacterBody3D
         {
             float veilY = 66.0f;
             _cloudDropVeil.GlobalPosition = new Vector3(_spawnPosition.X, veilY, _spawnPosition.Z);
-            float alpha = Mathf.Clamp((GlobalPosition.Y - 46.0f) / 26.0f, 0.0f, 0.96f);
-            _cloudDropVeilMat.AlbedoColor = new Color(0.86f, 0.89f, 0.88f, alpha);
-            _cloudDropVeil.Visible = alpha > 0.02f;
+            float cov = Mathf.Clamp((GlobalPosition.Y - 46.0f) / 26.0f, 0.0f, 1.0f);
+            _cloudDropVeilMat.SetShaderParameter("coverage", cov);
+            _cloudDropVeil.Visible = cov > 0.02f;
         }
 
         if (IsOnFloor() || GlobalPosition.Y <= groundY + 0.65f)
@@ -516,6 +515,7 @@ public partial class PlayerController : CharacterBody3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (Craftory.UI.UiMenuStack.TextInputActive) return;
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
             if (KeybindConfig.Matches(key, GameAction.TogglePov))
@@ -1019,6 +1019,7 @@ public partial class PlayerController : CharacterBody3D
 
     private Vector3 GetWishDirection()
     {
+        if (Craftory.UI.UiMenuStack.TextInputActive) return Vector3.Zero;
         Vector2 inputDir = Vector2.Zero;
         if (KeybindConfig.IsActionPressed(GameAction.MoveForward)) inputDir.Y -= 1.0f;
         if (KeybindConfig.IsActionPressed(GameAction.MoveBack)) inputDir.Y += 1.0f;

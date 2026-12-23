@@ -145,6 +145,133 @@ public static class PlainsGrassRenderer
         return multiMesh;
     }
 
+    public const int FloatsPerInstance = 16;
+
+    public static float[]? PrepareChunkGrassBuffer(
+        WorldChunkData chunk,
+        InfiniteWorldGenerator gen,
+        int seed,
+        (float x, float z, float half)[] masks,
+        out int count,
+        int tuftsPerPlainsChunk = 3000)
+    {
+        count = 0;
+        int size = chunk.ChunkSize;
+        bool hasPlains = false;
+        for (int z = 0; z < size && !hasPlains; z += 4)
+        {
+            for (int x = 0; x < size; x += 4)
+            {
+                if (chunk.Tiles[x, z].Biome == TerrainBiome.Plains && !chunk.Tiles[x, z].IsWater)
+                {
+                    hasPlains = true;
+                    break;
+                }
+            }
+        }
+        if (!hasPlains) return null;
+
+        float minWX = chunk.ChunkX * size * chunk.TileSize;
+        float maxWX = minWX + size * chunk.TileSize;
+        float minWZ = chunk.ChunkZ * size * chunk.TileSize;
+        float maxWZ = minWZ + size * chunk.TileSize;
+
+        var relevant = new List<(float x, float z, float half)>();
+        for (int i = 0; i < masks.Length; i++)
+        {
+            var m = masks[i];
+            if (m.x + m.half < minWX || m.x - m.half > maxWX || m.z + m.half < minWZ || m.z - m.half > maxWZ) continue;
+            relevant.Add(m);
+        }
+
+        var rng = new Random((seed ^ 0x2F6E2B1) + chunk.ChunkX * 73856093 + chunk.ChunkZ * 19349663);
+        var buf = new float[tuftsPerPlainsChunk * FloatsPerInstance];
+        int n = 0;
+
+        int attempts = tuftsPerPlainsChunk * 2;
+        for (int i = 0; i < attempts && n < tuftsPerPlainsChunk; i++)
+        {
+            float wx = minWX + (float)rng.NextDouble() * (maxWX - minWX);
+            float wz = minWZ + (float)rng.NextDouble() * (maxWZ - minWZ);
+
+            int lx = Mathf.Clamp((int)((wx - minWX) / chunk.TileSize), 0, size - 1);
+            int lz = Mathf.Clamp((int)((wz - minWZ) / chunk.TileSize), 0, size - 1);
+
+            GridTile tile = chunk.Tiles[lx, lz];
+            if (tile.Biome != TerrainBiome.Plains || tile.IsWater || tile.Slope > 0.32f) continue;
+
+            float wy = gen.SampleHeight(wx, wz);
+            if (wy < chunk.WaterLevel + 0.15f) continue;
+
+            bool masked = false;
+            for (int m = 0; m < relevant.Count; m++)
+            {
+                if (Mathf.Abs(wx - relevant[m].x) <= relevant[m].half && Mathf.Abs(wz - relevant[m].z) <= relevant[m].half)
+                {
+                    masked = true;
+                    break;
+                }
+            }
+            if (masked)
+            {
+                for (int d = 0; d < 6; d++) rng.NextDouble();
+                continue;
+            }
+
+            float yaw = (float)rng.NextDouble() * Mathf.Tau;
+            float tiltX = ((float)rng.NextDouble() - 0.5f) * 0.28f;
+            float tiltZ = ((float)rng.NextDouble() - 0.5f) * 0.28f;
+            float scaleXZ = 0.75f + (float)rng.NextDouble() * 0.70f;
+            float scaleY = 0.65f + (float)rng.NextDouble() * 1.00f;
+
+            Basis basis = Basis.FromEuler(new Vector3(tiltX, yaw, tiltZ)).Scaled(new Vector3(scaleXZ, scaleY, scaleXZ));
+            float shade = 0.80f + (float)rng.NextDouble() * 0.36f;
+
+            int o = n * FloatsPerInstance;
+            buf[o + 0] = basis.Row0.X;
+            buf[o + 1] = basis.Row0.Y;
+            buf[o + 2] = basis.Row0.Z;
+            buf[o + 3] = wx;
+            buf[o + 4] = basis.Row1.X;
+            buf[o + 5] = basis.Row1.Y;
+            buf[o + 6] = basis.Row1.Z;
+            buf[o + 7] = wy - 0.03f;
+            buf[o + 8] = basis.Row2.X;
+            buf[o + 9] = basis.Row2.Y;
+            buf[o + 10] = basis.Row2.Z;
+            buf[o + 11] = wz;
+            buf[o + 12] = shade;
+            buf[o + 13] = shade;
+            buf[o + 14] = shade * 0.95f;
+            buf[o + 15] = 1.0f;
+            n++;
+        }
+
+        if (n == 0) return null;
+        if (n < tuftsPerPlainsChunk) Array.Resize(ref buf, n * FloatsPerInstance);
+        count = n;
+        return buf;
+    }
+
+    public static bool MaskGrassBuffer(float[] buf, float mx, float mz, float half)
+    {
+        bool changed = false;
+        int count = buf.Length / FloatsPerInstance;
+        for (int i = 0; i < count; i++)
+        {
+            int o = i * FloatsPerInstance;
+            if (Mathf.Abs(buf[o + 3] - mx) <= half && Mathf.Abs(buf[o + 11] - mz) <= half)
+            {
+                if (buf[o] == 0.0f && buf[o + 5] == 0.0f && buf[o + 10] == 0.0f) continue;
+                buf[o + 0] = 0.0f; buf[o + 1] = 0.0f; buf[o + 2] = 0.0f;
+                buf[o + 4] = 0.0f; buf[o + 5] = 0.0f; buf[o + 6] = 0.0f;
+                buf[o + 8] = 0.0f; buf[o + 9] = 0.0f; buf[o + 10] = 0.0f;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     private static void AddBladeTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector2 uvA, Vector2 uvB, Vector2 uvC)
     {
         Vector3 n = (c - a).Cross(b - a).Normalized();

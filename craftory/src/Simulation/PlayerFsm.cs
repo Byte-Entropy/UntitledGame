@@ -30,6 +30,16 @@ public sealed class PlayerFsm
     public int InvulnerableTicksRemaining { get; private set; }
 
     public bool IsRolling => State == PlayerState.Rolling;
+    public bool GodMode { get; set; }
+
+    public void ForceKill()
+    {
+        if (State == PlayerState.Dead) return;
+        Health = 0.0f;
+        Damaged?.Invoke(MaxHealth, 0.0f);
+        TransitionTo(PlayerState.Dead);
+        Died?.Invoke();
+    }
     public bool IsDead => State == PlayerState.Dead;
     public bool IsInvulnerable =>
         InvulnerableTicksRemaining > 0 ||
@@ -69,7 +79,7 @@ public sealed class PlayerFsm
 
     public bool TryApplyDamage(float amount)
     {
-        if (amount <= 0.0f || State == PlayerState.Dead || IsInvulnerable)
+        if (GodMode || amount <= 0.0f || State == PlayerState.Dead || IsInvulnerable)
         {
             return false;
         }

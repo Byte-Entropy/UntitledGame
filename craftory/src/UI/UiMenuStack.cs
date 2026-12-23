@@ -10,6 +10,8 @@ public static class UiMenuStack
 
     public static bool IsAnyMenuOpen => Stack.Count > 0;
 
+    public static bool TextInputActive { get; set; }
+
     public static void RegisterOpen(object owner, Action closeAction)
     {
         for (int i = Stack.Count - 1; i >= 0; i--)

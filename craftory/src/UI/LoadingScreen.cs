@@ -95,6 +95,7 @@ public partial class LoadingScreen : CanvasLayer
         if (TerrainPath != null && !TerrainPath.IsEmpty) _terrain = GetNodeOrNull<WorldTerrainView>(TerrainPath);
         if (PlayerPath != null && !PlayerPath.IsEmpty) _player = GetNodeOrNull<PlayerController>(PlayerPath);
 
+        _terrain?.BeginBurstLoad();
         _player?.SetHeldByLoadingScreen(true);
 
         _tipIndex = Random.Shared.Next(FunnyTips.Length);
@@ -313,6 +314,7 @@ public partial class LoadingScreen : CanvasLayer
         if (chunkFrac >= 1.0f && _elapsed >= 0.85f)
         {
             _finished = true;
+            _terrain?.EndBurstLoad();
             _player?.ReleaseFromLoadingIntoCloudDrop();
         }
     }
