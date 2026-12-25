@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Craftory.Suite</RootNamespace>
+    <AssemblyName>Craftory.Suite</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\craftory\src\Domain\**\*.cs"
+             Link="Domain\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\craftory\src\Core\Config\FrameProfiler.cs"
+             Link="Core\Config\FrameProfiler.cs" />
+  </ItemGroup>
+</Project>

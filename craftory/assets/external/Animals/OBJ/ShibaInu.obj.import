@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b5xsn4ptm74yt"
+path="res://.godot/imported/ShibaInu.obj-bbfdd418c0a30fa1d818c973c5b6a3a1.mesh"
+
+[deps]
+
+files=["res://.godot/imported/ShibaInu.obj-bbfdd418c0a30fa1d818c973c5b6a3a1.mesh"]
+
+source_file="res://assets/external/Animals/OBJ/ShibaInu.obj"
+dest_files=["res://.godot/imported/ShibaInu.obj-bbfdd418c0a30fa1d818c973c5b6a3a1.mesh", "res://.godot/imported/ShibaInu.obj-bbfdd418c0a30fa1d818c973c5b6a3a1.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,1716 @@
+=== FILE TREE ===
+.\src\AssetPipeline\AssetBaker.cs
+.\src\AssetPipeline\Prefabs\CloudLayerFactory.cs
+.\src\AssetPipeline\Prefabs\ItemMeshFactory.cs
+.\src\AssetPipeline\Prefabs\PlayerModelFactory.cs
+.\src\AssetPipeline\Prefabs\StructureMeshFactory.cs
+.\src\AssetPipeline\Structures\AssetCatalog.cs
+.\src\AssetPipeline\Structures\FluidPipeFactory.cs
+.\src\AssetPipeline\Structures\ManualBloomeryFactory.cs
+.\src\AssetPipeline\Structures\MeshBuilderUtil.cs
+.\src\AssetPipeline\Structures\MinerMeshFactory.cs
+.\src\AssetPipeline\Structures\OutlineUtil.cs
+.\src\AssetPipeline\Structures\PowerStructuresFactory.cs
+.\src\AssetPipeline\Structures\ProcessingMachineFactory.cs
+.\src\AssetPipeline\Structures\RoutingStructuresFactory.cs
+.\src\AssetPipeline\Structures\WaterBoilerFactory.cs
+.\src\Core\GameBootstrap.cs
+.\src\Core\Res.cs
+.\src\Core\SaveManager.cs
+.\src\Core\SimulationRunner.cs
+.\src\Core\Config\FrameProfiler.cs
+.\src\Core\Config\GameSettings.cs
+.\src\Core\Config\KeybindConfig.cs
+.\src\Domain\Catalogs\BuildCostCatalog.cs
+.\src\Domain\Catalogs\ItemCatalog.cs
+.\src\Domain\Catalogs\RecipeCatalog.cs
+.\src\Domain\Catalogs\StructureType.cs
+.\src\Domain\Catalogs\ToolType.cs
+.\src\Domain\Factory\FactoryMachine.cs
+.\src\Domain\Factory\FactoryMachine.Tick.cs
+.\src\Domain\Factory\HazardNode.cs
+.\src\Domain\Factory\ISimulationTickable.cs
+.\src\Domain\Factory\PowerNetwork.cs
+.\src\Domain\Factory\SimulationWorld.cs
+.\src\Domain\Logistics\BeltRouter.cs
+.\src\Domain\Logistics\ConnectionPort.cs
+.\src\Domain\Logistics\CubicHermiteSpline.cs
+.\src\Domain\Logistics\SplineBelt.cs
+.\src\Domain\Logistics\SplinePipe.cs
+.\src\Domain\Player\PlayerAppearance.cs
+.\src\Domain\Player\PlayerFsm.cs
+.\src\Domain\Player\ProgressionState.cs
+.\src\Domain\Player\SaveData.cs
+.\src\Domain\World\GridTile.cs
+.\src\Domain\World\InfiniteWorldGenerator.cs
+.\src\Domain\World\MineralDeposit.cs
+.\src\Domain\World\WorldChunkData.cs
+.\src\Domain\World\WorldGrid.cs
+.\src\Drivers\Audio\FootstepPlayer.cs
+.\src\Drivers\Audio\IndustrialAudioManager.cs
+.\src\Drivers\Factory\FactoryVisualManager.cs
+.\src\Drivers\Factory\FactoryVisualManager.Machines.cs
+.\src\Drivers\Factory\PrefabRegistry.cs
+.\src\Drivers\Factory\SplineLogisticsMeshBuilder.cs
+.\src\Drivers\Terrain\MineralDepositView.cs
+.\src\Drivers\Terrain\PlainsGrassRenderer.cs
+.\src\Drivers\Terrain\ScannerBeacon.cs
+.\src\Drivers\Terrain\TerrainMeshBuilder.cs
+.\src\Drivers\Terrain\WaterMeshBuilder.cs
+.\src\Drivers\Terrain\WorldPalette.cs
+.\src\Drivers\Terrain\WorldTerrainView.cs
+.\src\Drivers\Terrain\WorldTerrainView.Streaming.cs
+.\src\Gameplay\Building\BuildController.cs
+.\src\Gameplay\Building\BuildController.Dismantle.cs
+.\src\Gameplay\Building\BuildController.Persistence.cs
+.\src\Gameplay\Building\BuildController.Placement.cs
+.\src\Gameplay\Building\BuildController.Splines.cs
+.\src\Gameplay\Ecosystem\BiomeWildlifeManager.cs
+.\src\Gameplay\Ecosystem\CompanionDog.cs
+.\src\Gameplay\Ecosystem\FruitBushManager.cs
+.\src\Gameplay\Ecosystem\HazardNodeSpawner.cs
+.\src\Gameplay\Player\PlayerController.CombatInventory.cs
+.\src\Gameplay\Player\PlayerController.cs
+.\src\Gameplay\Player\PlayerController.Movement.cs
+.\src\Gameplay\Player\PlayerController.SuitAbilities.cs
+.\src\Gameplay\Player\PlayerScreenshot.cs
+.\src\UI\Framework\IndustrialTheme.cs
+.\src\UI\Framework\MenuLayerBase.cs
+.\src\UI\Framework\SvgFlowchartBuilder.cs
+.\src\UI\Framework\UiMenuStack.cs
+.\src\UI\Hud\CompassRadarHud.cs
+.\src\UI\Hud\DebugOverlay.cs
+.\src\UI\Hud\InteractionHud.cs
+.\src\UI\Hud\ToolIconView.cs
+.\src\UI\Menus\BuildWheelMenu.cs
+.\src\UI\Menus\DebugConsole.cs
+.\src\UI\Menus\EncyclopediaMenu.cs
+.\src\UI\Menus\InventoryMenu.cs
+.\src\UI\Menus\LoadingScreen.cs
+.\src\UI\Menus\MachineInspectorMenu.cs
+.\src\UI\Menus\MineralScannerMenu.cs
+.\src\UI\Menus\PauseMenu.cs
+.\src\UI\Menus\TitleMenu.cs
+.\src\UI\Menus\WorldMapMenu.cs
+.\scenes\Main.tscn
+.\scenes\TitleScreen.tscn
+.\shaders\conveyor_belt.gdshader
+.\shaders\fluid_shell.gdshader
+.\shaders\glorp_overlay.gdshader
+.\shaders\lowpoly_water.gdshader
+.\shaders\lowpoly_world.gdshader
+.\shaders\metal_structure.gdshader
+.\shaders\object_outline.gdshader
+.\shaders\overcast_canopy.gdshader
+.\shaders\plains_grass.gdshader
+
+=== C# SIGNATURES ===
+
+--- .\src\AssetPipeline\AssetBaker.cs ---
+L8: namespace Craftory.Tools;
+L15: public partial class AssetBaker : Node
+L32: public static void BakeAll()
+L97: private static void EnsureDir(string resPath)
+L106: private static void SetOwnerRecursive(Node node, Node owner)
+
+--- .\src\AssetPipeline\Prefabs\CloudLayerFactory.cs ---
+L4: namespace Craftory.Rendering;
+L9: public static class CloudLayerFactory
+L17: public static ArrayMesh BuildDomeMesh(float radius, float height, float sag, int rings, int segments, int seed, float bumpAmplitude)
+L65: public static ShaderMaterial CreateMaterial(Color light, Color shade, float minAlpha, float fadeStart, float fadeEnd, float noiseScale = 0.010f)
+
+--- .\src\AssetPipeline\Prefabs\ItemMeshFactory.cs ---
+L4: namespace Craftory.Rendering.Items;
+L9: public enum ItemSilhouette : byte
+L21: public static class ItemMeshFactory
+L26: public static ArrayMesh BuildItemMesh(ItemSilhouette silhouette) => silhouette switch
+L39: public static ArrayMesh BuildRawOreChunkMesh()
+L72: public static ArrayMesh BuildIngotMesh()
+L107: public static ArrayMesh BuildPowderMesh()
+L117: public static ArrayMesh BuildPlatePcbMesh()
+L131: public static ArrayMesh BuildCanisterMesh()
+
+--- .\src\AssetPipeline\Prefabs\PlayerModelFactory.cs ---
+L7: namespace Craftory.Rendering;
+L14: public static class PlayerModelFactory
+L47: public static Node3D BuildPlayerModel(ToolType equippedTool, Material? material, PlayerAppearance? appearance = null)
+L205: private sealed class CatModelRig
+L235: public static void AnimateCatModel(
+L428: private static void AddCheekTuft(SurfaceTool st, float side, Color fur, Color shade)
+L442: private static void AddCatEar(SurfaceTool st, float xPos, Color fur, Color inner)
+L451: private static ArrayMesh BuildLimbMesh(float topR, float botR, float height, Color color)
+L461: private static ArrayMesh BuildTailSegment(float r0, float r1, float len, Color color)
+L472: private static Material CreateOutlinedCatMaterial(Material? source)
+L488: private static ArrayMesh BuildChiselMesh()
+L507: private static ArrayMesh BuildMalletMesh()
+L518: private static Material CreateDefaultMaterial()
+
+--- .\src\AssetPipeline\Prefabs\StructureMeshFactory.cs ---
+L5: namespace Craftory.Rendering;
+L11: public static class StructureMeshFactory
+L22: public static ArrayMesh BuildStructureMesh(StructureType type) => type switch
+L36: private static ArrayMesh BuildMachineGhostProxy(StructureType type)
+L49: public static Shape3D CreateColliderShape(StructureType type, out Vector3 offset)
+L180: private static ArrayMesh BuildFloorMesh()
+L196: private static ArrayMesh BuildBeltMesh()
+L243: public static ArrayMesh BuildBeltCornerMesh(bool turnRight)
+L300: public static ArrayMesh BuildBeltPostMesh(float postHeight)
+L317: public static ArrayMesh BuildRedLeverMesh()
+L334: private static ArrayMesh BuildWallMesh()
+L351: private static ArrayMesh BuildRoofMesh()
+L368: private static ArrayMesh BuildStairsMesh()
+L396: private static SurfaceTool BeginMesh()
+L407: private static void AddUvQuad(
+L426: private static void AddUvTri(
+L450: private static void AddBox(SurfaceTool st, Vector3 center, Vector3 size, Color color)
+L473: private static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+L482: private static void AddTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color color)
+
+--- .\src\AssetPipeline\Structures\AssetCatalog.cs ---
+L4: namespace Craftory.Rendering.Structures;
+L9: public enum MachineArchetype : byte
+L25: public static class AssetCatalog
+L30: public static ArrayMesh CreateItemMesh(ItemSilhouette silhouette)
+L38: public static Node3D CreateMachineVisual(MachineArchetype archetype, Material? metalMat = null, Material? worldMat = null) => archetype switch
+
+--- .\src\AssetPipeline\Structures\FluidPipeFactory.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L9: public static class FluidPipeFactory
+L18: public static Node3D CreateStraightPipe(Material? metalMat = null, Color? fluidColor = null)
+L47: public static ArrayMesh BuildStraightPipeMesh()
+L67: public static ArrayMesh BuildIndicatorStripMesh()
+L79: public static ArrayMesh BuildPipeCornerMesh(bool turnRight)
+L116: public static ArrayMesh BuildPipePostMesh(float postHeight)
+
+--- .\src\AssetPipeline\Structures\ManualBloomeryFactory.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L8: public static class ManualBloomeryFactory
+L14: public static Node3D CreateManualBloomery(Material? metalMat = null)
+
+--- .\src\AssetPipeline\Structures\MeshBuilderUtil.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L9: public static class MeshBuilderUtil
+L14: public static SurfaceTool BeginFlatMesh()
+L25: public static void AddBox(SurfaceTool st, Vector3 center, Vector3 size, Color color)
+L48: public static void AddFrustumY(
+L100: public static void AddCylinderZ(
+L140: public static void AddStrut(SurfaceTool st, Vector3 from, Vector3 to, float thickness, Color color)
+L170: public static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+L179: public static void AddTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color color)
+L192: public static void AddOctaDome(SurfaceTool st, Vector3 baseCenter, float radius, float height, Color color)
+L217: public static void AddBipyramid(SurfaceTool st, Vector3 center, float radius, float halfHeight, int sides, Color color)
+L236: public static void AddFacetedCloud(SurfaceTool st, Vector3 center, float radius, int seed, Color color)
+L273: public static StandardMaterial3D CreateEmissiveMaterial(Color color, float energy = 2.2f, float alpha = 1.0f)
+L289: public static StandardMaterial3D CreateGlassMaterial(Color tint, float alpha = 0.42f)
+L304: public static ShaderMaterial LoadMetalMaterial()
+L312: public static ShaderMaterial LoadHeavyMachineMaterial()
+L331: public static ShaderMaterial LoadFluidShellMaterial()
+L339: public static ShaderMaterial LoadWorldMaterial()
+
+--- .\src\AssetPipeline\Structures\MinerMeshFactory.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L8: public enum MinerTier : byte
+L18: public static class MinerMeshFactory
+L23: public static Node3D CreateMiner(MinerTier tier, Material? metalMat = null) => tier switch
+L35: public static Node3D CreateSteamMiner(Material? metalMat = null)
+L136: public static Node3D CreateElectricMiner(Material? metalMat = null)
+L207: public static Node3D CreateLaserOpticMiner(Material? metalMat = null)
+
+--- .\src\AssetPipeline\Structures\OutlineUtil.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L11: public static class OutlineUtil
+L21: public static Material WithOutline(Material source, float width = 0.022f, float maxDistance = 70.0f)
+L43: public static void ApplyOutlineRecursive(Node root, float width = 0.022f, float maxDistance = 65.0f)
+
+--- .\src\AssetPipeline\Structures\PowerStructuresFactory.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L9: public static class PowerStructuresFactory
+L15: public static Node3D CreateSteamTurbine(Material? metalMat = null)
+L60: public static Node3D CreatePowerPylon(Material? metalMat = null)
+L116: public static Node3D CreateLaserRelay(Material? metalMat = null)
+L165: public static Node3D CreatePortalGate(Material? metalMat = null)
+
+--- .\src\AssetPipeline\Structures\ProcessingMachineFactory.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L9: public static class ProcessingMachineFactory
+L15: public static Node3D CreateSmelter(Material? metalMat = null)
+L62: public static Node3D CreateChemicalReactor(Material? metalMat = null)
+L137: public static Node3D CreatePcbAssembler(Material? metalMat = null)
+L210: private static void AddModularBase(SurfaceTool st, float width, float depth, float height, Color bodyColor, Color trimColor)
+
+--- .\src\AssetPipeline\Structures\RoutingStructuresFactory.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L9: public static class RoutingStructuresFactory
+L14: public static Node3D CreateSplitter(Material? metalMat = null)
+L42: public static Node3D CreateMerger(Material? metalMat = null)
+L71: public static Node3D CreatePipeJunction(Material? metalMat = null)
+L113: public static Node3D CreateSupportPole(float height = 1.15f, Material? metalMat = null)
+L137: public static Node3D CreateStorageDepot(Material? metalMat = null)
+L172: public static Node3D CreateSlagSink(Material? metalMat = null)
+L201: public static Node3D CreatePipeValve(Material? metalMat = null)
+
+--- .\src\AssetPipeline\Structures\WaterBoilerFactory.cs ---
+L3: namespace Craftory.Rendering.Structures;
+L9: public static class WaterBoilerFactory
+L15: public static Node3D CreateWaterBoiler(Material? metalMat = null)
+L118: public static Node3D CreateWaterPump(Material? metalMat = null)
+L165: public static Node3D CreateWaterTower(Material? metalMat = null)
+
+--- .\src\Core\GameBootstrap.cs ---
+L7: namespace Craftory.Core;
+L16: public partial class GameBootstrap : Node3D
+L18: public WorldTerrainView? Terrain { get; private set; }
+L19: public PlayerController? Player { get; private set; }
+L20: public SimulationRunner? Simulation { get; private set; }
+L21: public BuildController? Builder { get; private set; }
+L22: public FactoryVisualManager? FactoryVisuals { get; private set; }
+L23: public SaveManager? Saves { get; private set; }
+L24: public InteractionHud? Hud { get; private set; }
+L30: public override void _Ready()
+
+--- .\src\Core\Res.cs ---
+L4: namespace Craftory;
+L13: public static partial class Res;
+
+--- .\src\Core\SaveManager.cs ---
+L10: namespace Craftory.Interaction;
+L18: public partial class SaveManager : Node
+L27: public static bool PendingLoadOnStart { get; set; }
+L28: public static bool? PendingSandboxMode { get; set; }
+L35: public bool AutosaveEnabled { get; set; } = true;
+L37: public event Action<string>? SaveStatusChanged;
+L43: public override void _Ready()
+L66: private void DeferredLoad()
+L78: public override void _Process(double delta)
+L92: public static bool HasSaveFile() => File.Exists(ProjectSettings.GlobalizePath(SaveFilePath));
+L98: private CraftorySaveData? CaptureSnapshot()
+L136: private void WriteSaveAtomic(string fullPath, CraftorySaveData data)
+L153: public void SaveGameAsync(string toast = "Autosaved")
+L182: private void NotifySaveComplete(string toast) => SaveStatusChanged?.Invoke(toast);
+L187: private void NotifySaveError(string error) => GD.PushError($"Craftory Save failed: {error}");
+L192: public bool SaveGame(string toast = "Game Saved")
+L215: public bool LoadGame()
+L277: public void StartNewGame(int seed = 1337)
+
+--- .\src\Core\SimulationRunner.cs ---
+L3: namespace Craftory.Simulation;
+L8: public partial class SimulationRunner : Node
+L10: public SimulationWorld World { get; } = new();
+L15: public override void _PhysicsProcess(double delta)
+
+--- .\src\Core\Config\FrameProfiler.cs ---
+L4: namespace Craftory.Simulation;
+L10: public static class FrameProfiler
+L12: public static double TerrainMs { get; private set; }
+L13: public static double FactoryVisMs { get; private set; }
+L14: public static double SimTickMs { get; private set; }
+L15: public static double WildlifeMs { get; private set; }
+L17: public static double PeakFrameMs { get; private set; }
+L18: public static string LastSpikeSource { get; private set; } = "NONE";
+L22: public static bool GcFiredThisFrame { get; private set; }
+L27: public static long Begin() => Stopwatch.GetTimestamp();
+L32: private static double ElapsedMs(long start) => (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+L37: public static void EndTerrain(long start) => TerrainMs = ElapsedMs(start);
+L42: public static void EndFactoryVis(long start) => FactoryVisMs = ElapsedMs(start);
+L47: public static void EndSimTick(long start) => SimTickMs = ElapsedMs(start);
+L52: public static void EndWildlife(long start) => WildlifeMs = ElapsedMs(start);
+L57: public static void RecordFrame(double frameMs)
+
+--- .\src\Core\Config\GameSettings.cs ---
+L3: namespace Craftory.Interaction;
+L8: public enum AntiAliasingMode
+L20: public static class GameSettings
+L22: public static bool FluidXRayEnabled { get; set; } = true;
+L23: public static float FluidXRayRadius { get; set; } = 1.05f;
+L24: public static bool PixelatedShaderEnabled { get; set; } = true;
+L25: public static bool DistanceBlurEnabled { get; set; } = true;
+L26: public static AntiAliasingMode AntiAliasing { get; set; } = AntiAliasingMode.Msaa2x;
+L27: public static bool BuildWheelToggleMode { get; set; } = false;
+L34: public static void ApplyAll(SceneTree tree)
+
+--- .\src\Core\Config\KeybindConfig.cs ---
+L5: namespace Craftory.Interaction;
+L10: public enum GameAction
+L37: public static class KeybindConfig
+L62: public static event Action<GameAction, Key>? BindingChanged;
+L67: public static Key GetKey(GameAction action) => _bindings[action];
+L72: public static void SetKey(GameAction action, Key key)
+L81: public static bool IsActionPressed(GameAction action) => Input.IsKeyPressed(_bindings[action]);
+L86: public static bool Matches(InputEventKey keyEvent, GameAction action) => keyEvent.Keycode == _bindings[action];
+L91: public static string GetKeyName(GameAction action) => OS.GetKeycodeString(_bindings[action]);
+L96: public static string GetActionLabel(GameAction action) => action switch
+L120: public static IReadOnlyList<GameAction> AllActions { get; } = (GameAction[])Enum.GetValues(typeof(GameAction));
+
+--- .\src\Domain\Catalogs\BuildCostCatalog.cs ---
+L5: namespace Craftory.Simulation;
+L11: public static class BuildCostCatalog
+L17: public static RecipeIngredient[] GetCost(StructureType type) => type switch
+L58: public static string FormatCost(StructureType type, Func<ItemId, int>? haveLookup = null)
+
+--- .\src\Domain\Catalogs\ItemCatalog.cs ---
+L3: namespace Craftory.Simulation;
+L9: public enum ItemId : byte
+L57: public enum ItemMeshKind : byte
+L70: public static class ItemCatalog
+L75: public static ItemId FromOre(OreType ore) => ore switch
+L96: public static OreType ToOre(ItemId item) => item switch
+L117: public static bool IsFluid(ItemId item) => item >= ItemId.FreshWater && item <= ItemId.Chlorine;
+L122: public static float GetHealAmount(ItemId item) => item switch
+L133: public static bool IsConsumable(ItemId item) => GetHealAmount(item) > 0.0f;
+L138: public static ItemMeshKind GetMeshKind(ItemId item) => item switch
+L152: public static (float r, float g, float b) GetColorRgb(ItemId item) => item switch
+L197: public static string GetDisplayName(ItemId item) => item switch
+L243: public static ItemId GetSmeltOutput(ItemId input) => input switch
+
+--- .\src\Domain\Catalogs\RecipeCatalog.cs ---
+L3: namespace Craftory.Simulation;
+L27: public sealed class RecipeDef
+L29: public string Id { get; }
+L30: public string Title { get; }
+L31: public int Era { get; }
+L32: public MachineKind Machine { get; }
+L33: public RecipeIngredient[] Inputs { get; }
+L34: public RecipeIngredient[] Outputs { get; }
+L35: public int DurationTicks { get; }
+L36: public float PowerMw { get; }
+L65: public static class RecipeCatalog
+L211: public static List<RecipeDef> GetForMachine(MachineKind kind)
+L225: public static RecipeDef? FindMatchingSingleInput(MachineKind kind, ItemId item)
+
+--- .\src\Domain\Catalogs\StructureType.cs ---
+L1: namespace Craftory.Simulation;
+L7: public enum StructureType : byte
+L41: public enum BuildMode : byte
+L53: public sealed class PlacedStructure
+L55: public int Id { get; }
+L56: public StructureType Type { get; }
+L57: public int GridX { get; }
+L58: public int GridZ { get; }
+L59: public float BaseY { get; }
+L60: public int YawSteps { get; set; }
+L61: public int BeltTurn { get; set; }
+L62: public float SlopePitch { get; set; }
+L91: public static bool IsMachine(StructureType type) => type >= StructureType.ManualBloomery;
+L96: public static bool IsRoutingBlock(StructureType type) =>
+L102: public static bool IsSplineType(StructureType type) =>
+L108: public static MachineKind ToMachineKind(StructureType type) => type switch
+L133: public static string GetDisplayName(StructureType type) => type switch
+L168: public static string GetModeName(BuildMode mode) => mode switch
+
+--- .\src\Domain\Catalogs\ToolType.cs ---
+L1: namespace Craftory.Simulation;
+L6: public enum ToolType : byte
+L16: public static class ToolInfo
+L21: public static string GetDisplayName(ToolType tool) => tool switch
+
+--- .\src\Domain\Factory\FactoryMachine.cs ---
+L4: namespace Craftory.Simulation;
+L9: public enum MachineState : byte
+L20: public enum MachineKind : byte
+L48: public sealed partial class FactoryMachine : ISimulationTickable
+L55: public int StructureId { get; }
+L56: public MachineKind Kind { get; }
+L57: public int GridX { get; }
+L58: public int GridZ { get; }
+L59: public float WorldX { get; }
+L60: public float WorldY { get; }
+L61: public float WorldZ { get; }
+L62: public int YawSteps { get; }
+L64: public MachineState State { get; private set; } = MachineState.Idle;
+L65: public string StatusNote { get; private set; } = "Ready";
+L68: public IReadOnlyDictionary<ItemId, int> InputBuffers => _inputBuffers;
+L92: public string? SelectedRecipeId { get; private set; }
+L93: public int FuelCount { get; private set; }
+L94: public int SlagCount { get; private set; }
+L95: public int TotalCrushed { get; private set; }
+L97: public ItemId OutputItem { get; private set; } = ItemId.None;
+L98: public int OutputCount { get; private set; }
+L100: public ItemId FluidInputItem { get; private set; } = ItemId.None;
+L101: public float FluidInputLevel { get; private set; }
+L103: public ItemId StoredFluid { get; private set; } = ItemId.None;
+L104: public float FluidStorageLevel { get; private set; }
+L105: public int ManualPumpTicks { get; private set; }
+L107: public int CraftProgressTicks { get; private set; }
+L108: public int CraftDurationTicks { get; private set; }
+L109: public ItemId ExtractionSource { get; }
+L110: public ItemId FluidOutput { get; }
+L111: public float BoilerPressure { get; private set; }
+L113: public float PowerDrawMw { get; }
+L114: public float PowerGenerationMw { get; }
+L115: public bool IsPowered { get; set; }
+L116: public int LinkedPortalId { get; set; } = -1;
+L117: public bool ValveOpen { get; set; } = true;
+L118: public float ClockScale { get; private set; } = 1.0f;
+L121: public float OverclockInputMultiplier => ClockScale <= 1.0f ? 1.0f : MathF.Pow(ClockScale, 1.65f);
+L123: public float EffectivePowerDrawMw => PowerDrawMw <= 0.0f
+L127: public int EffectiveDurationTicks => Math.Max(2, (int)Math.Round(CraftDurationTicks / ClockScale));
+L132: public int GetScaledIngredientCount(int baseCount) => Math.Max(1, (int)Math.Ceiling(baseCount * OverclockInputMultiplier));
+L137: public void SetClockScale(float scale)
+L143: public bool SupportsClockTuning => IsMiner || SupportsRecipeSelection || Kind is MachineKind.WaterPump or MachineKind.WaterBoiler or MachineKind.PipeValve;
+L147: public float CraftProgressRatio => EffectiveDurationTicks > 0
+L151: public bool IsMiner => Kind is MachineKind.SteamMiner or MachineKind.ElectricMiner or MachineKind.LaserOpticMiner;
+L153: public bool HasChimney => Kind is MachineKind.WaterBoiler or MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.SteamTurbine;
+L155: public bool SupportsRecipeSelection => Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor or MachineKind.PcbAssembler;
+L228: public RecipeDef? GetActiveRecipe()
+L248: public void SetRecipe(string? recipeId)
+L264: public int GetInputBufferCount(ItemId item) => _inputBuffers.GetValueOrDefault(item);
+L269: public bool AcceptsFluidInput(ItemId fluid)
+L288: public bool SupplyFluid(ItemId fluid, float amount)
+L319: public bool TryDrawStoredFluid(float amount, out ItemId fluid)
+L332: public bool TryDrawValveFluid(float amount, out ItemId fluid)
+L345: public bool TriggerManualPump()
+L359: public bool TryInsertItem(ItemId item)
+L420: public bool TryReceivePortalItem(ItemId item)
+L432: public ItemId TryPullOutput()
+L444: public int CollectAllOutputs(out ItemId item)
+L456: public void AddFuel(int amount)
+L464: public int ClearSlag()
+L474: public bool TryPullSlag()
+L485: public void RestoreState(
+
+--- .\src\Domain\Factory\FactoryMachine.Tick.cs ---
+L4: namespace Craftory.Simulation;
+L11: public sealed partial class FactoryMachine
+L17: public void StepTick()
+L93: private void StepWaterPump()
+L139: private void StepWaterTower()
+L157: private void StepBoiler()
+L191: private void StepTurbine()
+L214: private void StepMiner()
+L262: private void StepProcessor()
+L367: private bool HasAllIngredients(RecipeDef recipe, out string missing)
+L401: private void ConsumeIngredients(RecipeDef recipe)
+L425: private static bool RecipeNeedsSolid(RecipeDef recipe, ItemId item)
+L437: public ItemId TryConsumePortalInput()
+
+--- .\src\Domain\Factory\HazardNode.cs ---
+L3: namespace Craftory.Simulation;
+L10: public sealed class HazardNode : ISimulationTickable
+L15: public int Id { get; }
+L16: public float WorldX { get; }
+L17: public float WorldY { get; }
+L18: public float WorldZ { get; }
+L19: public float Radius { get; }
+L20: public float Damage { get; }
+L22: public int TickInCycle { get; private set; }
+L23: public bool IsTelegraphing => TickInCycle >= (PulseIntervalTicks - TelegraphTicks);
+L24: public float TelegraphProgress => IsTelegraphing
+L28: public event Action<HazardNode>? TelegraphStarted;
+L29: public event Action<HazardNode>? PulseFired;
+L57: public void StepTick()
+
+--- .\src\Domain\Factory\ISimulationTickable.cs ---
+L1: namespace Craftory.Simulation;
+L8: public interface ISimulationTickable
+
+--- .\src\Domain\Factory\PowerNetwork.cs ---
+L4: namespace Craftory.Simulation;
+L11: public sealed class PowerNetwork
+L17: public float TotalGeneratedMw { get; private set; }
+L18: public float TotalDemandMw { get; private set; }
+L19: public float SatisfactionRatio { get; private set; } = 1.0f;
+L30: public IReadOnlyList<(int fromId, int toId)> ActiveLaserLinks => _activeLaserLinks;
+L35: public bool IsMachinePowered(int structureId) => _poweredMachineIds.Contains(structureId);
+L40: public static long MakePairKey(int a, int b)
+L51: public void SetLaserLinkObstructed(int idA, int idB, bool obstructed)
+L61: public bool IsLaserLinkObstructed(int idA, int idB) => _obstructedLaserPairs.Contains(MakePairKey(idA, idB));
+L66: public void Step(SimulationWorld world)
+L181: private static float DistSq(FactoryMachine a, FactoryMachine b)
+
+--- .\src\Domain\Factory\SimulationWorld.cs ---
+L5: namespace Craftory.Simulation;
+L13: public sealed class SimulationWorld
+L29: public PortRegistry Ports { get; } = new();
+L30: public PowerNetwork Power { get; } = new();
+L31: public ProgressionState Progression { get; } = new();
+L32: public long CurrentTick { get; private set; }
+L33: public IReadOnlyList<HazardNode> Hazards => _hazards;
+L34: public IReadOnlyDictionary<int, FactoryMachine> Machines => _machines;
+L35: public IReadOnlyDictionary<int, BeltRouter> Routers => _routers;
+L36: public IReadOnlyDictionary<int, SplineBelt> SplineBelts => _splineBelts;
+L37: public IReadOnlyDictionary<int, SplinePipe> SplinePipes => _splinePipes;
+L39: public event Action<long>? TickCompleted;
+L48: public void AddHazard(HazardNode hazard) => _hazards.Add(hazard);
+L53: public void RemoveHazard(int id)
+L64: public void ClearHazards() => _hazards.Clear();
+L69: public void ClearAllFactoryState()
+L84: public void RegisterMachine(FactoryMachine machine)
+L93: public void UnregisterMachine(int structureId)
+L101: public void RegisterRouter(BeltRouter router) => _routers[router.StructureId] = router;
+L106: public void UnregisterRouter(int structureId) => _routers.Remove(structureId);
+L111: public void RegisterSplineBelt(SplineBelt belt)
+L122: public void UnregisterSplineBelt(int structureId)
+L135: public void RegisterSplinePipe(SplinePipe pipe)
+L145: public void UnregisterSplinePipe(int structureId)
+L157: private void BindPort(int portId, int splineId)
+L166: private void UnbindPort(int portId, int splineId)
+L175: private void RebuildLists()
+L192: public bool TryDeliverFromPort(int toPortId, int sourceSplineId, ItemId item)
+L226: public int Advance(double deltaSeconds)
+L253: private void RunSingleTick()
+L301: private void StepPortalGates()
+L339: private void PushMachineOutputsToConnectedBelts()
+
+--- .\src\Domain\Logistics\BeltRouter.cs ---
+L3: namespace Craftory.Simulation;
+L8: public enum RouterKind : byte
+L18: public sealed class BeltRouter
+L20: public int StructureId { get; }
+L21: public RouterKind Kind { get; }
+L38: public bool TryRouteItem(ItemId item, SimulationWorld world)
+
+--- .\src\Domain\Logistics\ConnectionPort.cs ---
+L4: namespace Craftory.Simulation;
+L9: public enum PortType : byte
+L23: public sealed class ConnectionPort
+L25: public int PortId { get; }
+L26: public int OwnerStructureId { get; }
+L27: public PortType Type { get; }
+L28: public float X { get; }
+L29: public float Y { get; }
+L30: public float Z { get; }
+L31: public float DirX { get; }
+L32: public float DirY { get; }
+L33: public float DirZ { get; }
+L34: public int ConnectedSplineId { get; set; } = -1;
+L76: public sealed class PortRegistry
+L86: public IReadOnlyDictionary<int, ConnectionPort> AllPorts => _ports;
+L87: public IReadOnlyList<ConnectionPort> PipeOutPorts => _pipeOutPorts;
+L88: public IReadOnlyList<ConnectionPort> PipeInPorts => _pipeInPorts;
+L93: public IReadOnlyList<ConnectionPort> GetPortsForOwner(int ownerStructureId) =>
+L100: public ConnectionPort RegisterPort(
+L129: public ConnectionPort? GetPort(int portId) => _ports.GetValueOrDefault(portId);
+L134: public void ClearAll()
+L146: public void UnregisterPortsForStructure(int ownerStructureId)
+L163: public ConnectionPort? FindNearestCompatiblePort(
+L199: public static bool IsPortCompatible(PortType type, bool isBelt, bool lookingForEnd)
+
+--- .\src\Domain\Logistics\CubicHermiteSpline.cs ---
+L3: namespace Craftory.Simulation;
+L32: public sealed class CubicHermiteSpline
+L42: public float TotalLength { get; }
+L43: public float MaxSlopeAbs { get; }
+L91: public static CubicHermiteSpline FromEndpoints(
+L115: public bool IsValid()
+L123: public SplineSample EvaluateAtT(float t)
+L168: public SplineSample SampleAtDistance(float distanceMeters)
+L194: public CubicHermiteSpline Reversed()
+
+--- .\src\Domain\Logistics\SplineBelt.cs ---
+L4: namespace Craftory.Simulation;
+L9: public struct SplineBeltItem
+L19: public sealed class SplineBelt
+L24: public int StructureId { get; }
+L25: public CubicHermiteSpline Spline { get; set; }
+L26: public int FromPortId { get; set; }
+L27: public int ToPortId { get; set; }
+L30: public IReadOnlyList<SplineBeltItem> Items => _items;
+L46: public bool CanAcceptAtEntry()
+L55: public bool TryInsertAtEntry(ItemId item)
+L66: public void StepTick(SimulationWorld world)
+L97: public int ClearItems(List<ItemId> collected)
+L111: public void ReverseInPlace()
+
+--- .\src\Domain\Logistics\SplinePipe.cs ---
+L4: namespace Craftory.Simulation;
+L10: public sealed class SplinePipe
+L15: public int StructureId { get; }
+L16: public CubicHermiteSpline Spline { get; }
+L17: public int PortAId { get; }
+L18: public int PortBId { get; }
+L20: public ItemId Fluid { get; set; } = ItemId.None;
+L21: public float FillRatio { get; set; }
+L22: public float FlowRatePerMin { get; set; }
+L23: public float HeadLiftMeters { get; set; }
+L36: public float MidY => (Spline.P0y + Spline.P1y) * 0.5f;
+L41: public void Flush()
+L61: public static void StepAll(SimulationWorld world)
+L251: private static void AddPipeToPortOwner(
+
+--- .\src\Domain\Player\PlayerAppearance.cs ---
+L3: namespace Craftory.Simulation;
+L8: public enum HatStyle : byte
+L21: public sealed class PlayerAppearance
+L50: public int FurColorIndex { get; set; }
+L51: public int HatColorIndex { get; set; }
+L52: public int EyeColorIndex { get; set; }
+L53: public HatStyle Hat { get; set; } = HatStyle.Hardhat;
+L54: public bool HasSafetyVest { get; set; }
+L56: public string FurLabel => FurNames[Math.Clamp(FurColorIndex, 0, FurNames.Length - 1)];
+L57: public string HatColorLabel => HatColorNames[Math.Clamp(HatColorIndex, 0, HatColorNames.Length - 1)];
+L58: public string EyeLabel => EyeColorNames[Math.Clamp(EyeColorIndex, 0, EyeColorNames.Length - 1)];
+L59: public string HatStyleLabel => Hat switch
+L71: public void CycleFur() => FurColorIndex = (FurColorIndex + 1) % FurNames.Length;
+L75: public void CycleHatColor() => HatColorIndex = (HatColorIndex + 1) % HatColorNames.Length;
+L79: public void CycleEyes() => EyeColorIndex = (EyeColorIndex + 1) % EyeColorNames.Length;
+L83: public void CycleHatStyle() => Hat = (HatStyle)(((int)Hat + 1) % 5);
+L87: public void ToggleVest() => HasSafetyVest = !HasSafetyVest;
+
+--- .\src\Domain\Player\PlayerFsm.cs ---
+L3: namespace Craftory.Simulation;
+L8: public enum PlayerState : byte
+L23: public sealed class PlayerFsm
+L32: public PlayerState State { get; private set; } = PlayerState.Idle;
+L33: public float MaxHealth { get; }
+L34: public float Health { get; private set; }
+L36: public int StateTick { get; private set; }
+L37: public int InvulnerableTicksRemaining { get; private set; }
+L39: public bool IsRolling => State == PlayerState.Rolling;
+L40: public bool GodMode { get; set; }
+L46: public void ForceKill()
+L54: public bool IsDead => State == PlayerState.Dead;
+L55: public bool IsInvulnerable =>
+L59: public float RollProgress => State == PlayerState.Rolling
+L63: public event Action<float, float>? Damaged;
+L64: public event Action? Died;
+L78: public void Reset()
+L89: public float Heal(float amount)
+L102: public bool TryStartRoll()
+L117: public bool TryApplyDamage(float amount)
+L144: public void StepTick(bool isGrounded, bool isMoving, bool isSliding)
+L186: private static PlayerState ResolveLocomotionState(bool isGrounded, bool isMoving, bool isSliding)
+L196: private void TransitionTo(PlayerState next)
+
+--- .\src\Domain\Player\ProgressionState.cs ---
+L3: namespace Craftory.Simulation;
+L9: public sealed class ProgressionState
+L11: public bool SandboxUnlockAll { get; set; } = true;
+L12: public int CurrentEra { get; private set; } = 0;
+L19: public bool IsEraUnlocked(int era) => SandboxUnlockAll || era <= CurrentEra;
+L24: public bool IsStructureUnlocked(StructureType type)
+L33: public bool HasSuitUpgrade(string upgradeId) => SandboxUnlockAll || _unlockedSuitUpgrades.Contains(upgradeId);
+L38: public void Reset()
+L50: public void UnlockEra(int era)
+L76: public static int GetStructureEra(StructureType type) => type switch
+
+--- .\src\Domain\Player\SaveData.cs ---
+L3: namespace Craftory.Simulation;
+L9: public sealed class CraftorySaveData
+L11: public int SaveVersion { get; set; } = 1;
+L12: public int WorldSeed { get; set; } = 1337;
+L13: public int CurrentEra { get; set; }
+L14: public bool SandboxUnlockAll { get; set; } = true;
+L15: public float PlayerX { get; set; }
+L16: public float PlayerY { get; set; } = 6.0f;
+L17: public float PlayerZ { get; set; }
+L18: public float PlayerYaw { get; set; }
+L19: public Dictionary<string, int> Inventory { get; set; } = new();
+L20: public List<SavedStructure> Structures { get; set; } = new();
+L21: public List<SavedSpline> Splines { get; set; } = new();
+L22: public List<SavedMachine> Machines { get; set; } = new();
+L23: public List<string> DiscoveredChunks { get; set; } = new();
+L24: public int FurColorIndex { get; set; }
+L25: public int HatColorIndex { get; set; }
+L26: public int EyeColorIndex { get; set; }
+L27: public int HatStyleIndex { get; set; }
+L28: public bool HasSafetyVest { get; set; }
+L29: public string CompanionName { get; set; } = "BOLT";
+L35: public sealed class SavedStructure
+L37: public int Id { get; set; }
+L38: public string Type { get; set; } = "";
+L39: public float X { get; set; }
+L40: public float Y { get; set; }
+L41: public float Z { get; set; }
+L42: public int GridX { get; set; }
+L43: public int GridZ { get; set; }
+L44: public int YawSteps { get; set; }
+L45: public float ExactYaw { get; set; }
+L51: public sealed class SavedSpline
+L53: public int Id { get; set; }
+L54: public string Type { get; set; } = "";
+L55: public float P0x { get; set; }
+L56: public float P0y { get; set; }
+L57: public float P0z { get; set; }
+L58: public float P1x { get; set; }
+L59: public float P1y { get; set; }
+L60: public float P1z { get; set; }
+L61: public float T0x { get; set; }
+L62: public float T0y { get; set; }
+L63: public float T0z { get; set; }
+L64: public float T1x { get; set; }
+L65: public float T1y { get; set; }
+L66: public float T1z { get; set; }
+L67: public string PipeFluid { get; set; } = "None";
+L68: public float PipeFill { get; set; }
+L74: public sealed class SavedMachine
+L76: public int StructureId { get; set; }
+L77: public string? SelectedRecipeId { get; set; }
+L78: public Dictionary<string, int> InputBuffers { get; set; } = new();
+L79: public int FuelCount { get; set; }
+L80: public int SlagCount { get; set; }
+L81: public string OutputItem { get; set; } = "None";
+L82: public int OutputCount { get; set; }
+L83: public string FluidInputItem { get; set; } = "None";
+L84: public float FluidInputLevel { get; set; }
+L85: public string StoredFluid { get; set; } = "None";
+L86: public float FluidStorageLevel { get; set; }
+L87: public float BoilerPressure { get; set; }
+L88: public float ClockScale { get; set; } = 1.0f;
+
+--- .\src\Domain\World\GridTile.cs ---
+L1: namespace Craftory.Simulation;
+L6: public enum TerrainBiome : byte
+L17: public enum WaterResource : byte
+L27: public enum OreType : byte
+L48: public struct GridTile
+L59: public readonly bool IsBuildable => !IsWater && Slope < 0.35f && BuildingId == 0;
+
+--- .\src\Domain\World\InfiniteWorldGenerator.cs ---
+L4: namespace Craftory.Simulation;
+L35: public sealed class InfiniteWorldGenerator
+L49: public int Seed { get; }
+L50: public float TileSize { get; }
+L51: public float WaterLevel { get; }
+L66: public (int gx, int gz) WorldToGrid(float wx, float wz) =>
+L70: public (float x, float y, float z) GetVertexPosition(int vx, int vz)
+L87: public BiomeSample SampleBiome(float wx, float wz)
+L97: public float SampleHeight(float wx, float wz)
+L135: private void EvaluateBlendedBiomes(
+L238: private BiomeSample ClassifyVoronoiCell(int cx, int cz, float sx, float sz, float ridge)
+L275: private float ComputePlainsHeight(float wx, float wz, float n1, float n2, float nLake, bool isOasis)
+L326: private static float ComputeMountainsHeight(float n1, float n2)
+L335: private static float ComputeSaltFlatsHeight(float n1, float n2, float nLake)
+L352: private static float ComputeVolcanicHeight(float n1, float n2)
+L363: private float ComputeRiteOfPassageRidge(float wx, float wz, float dist)
+L391: public WorldChunkData GenerateChunk(int chunkX, int chunkZ, int chunkSize)
+L470: private void PopulateChunkDeposits(WorldChunkData chunk, int startGx, int startGz, int chunkSize)
+L501: private void TryPlaceChunkDeposit(WorldChunkData chunk, int startGx, int startGz, int lx, int lz, OreType ore)
+L521: private static int MakeDepositId(int gx, int gz)
+L533: private static float WrapAngle(float a)
+L543: private static float Fbm(float x, float z, int seed, int octaves)
+L564: private static float ValueNoise2D(float x, float z, int seed)
+L587: public static float Hash01(int x, int z, int salt)
+L601: private static float SmoothStep(float edge0, float edge1, float x)
+
+--- .\src\Domain\World\MineralDeposit.cs ---
+L1: namespace Craftory.Simulation;
+L7: public sealed class MineralDeposit
+L9: public int Id { get; }
+L10: public OreType Ore { get; }
+L11: public TerrainBiome Biome { get; }
+L12: public int GridX { get; }
+L13: public int GridZ { get; }
+L14: public float WorldX { get; }
+L15: public float WorldY { get; }
+L16: public float WorldZ { get; }
+L44: public int Mine(int amount = 1)
+L52: public static string GetDisplayName(OreType ore) => ore switch
+L73: public static OreType[] GetBiomeMinerals(TerrainBiome biome) => biome switch
+
+--- .\src\Domain\World\WorldChunkData.cs ---
+L3: namespace Craftory.Simulation;
+L9: public sealed class WorldChunkData
+L11: public int ChunkX { get; }
+L12: public int ChunkZ { get; }
+L13: public int ChunkSize { get; }
+L14: public float TileSize { get; }
+L15: public float WaterLevel { get; }
+L17: public float[,] VertexX { get; }
+L18: public float[,] VertexY { get; }
+L19: public float[,] VertexZ { get; }
+L20: public GridTile[,] Tiles { get; }
+L21: public List<MineralDeposit> Deposits { get; } = new();
+
+--- .\src\Domain\World\WorldGrid.cs ---
+L4: namespace Craftory.Simulation;
+L10: public sealed class WorldGrid
+L14: public int Width { get; }
+L15: public int Height { get; }
+L16: public float TileSize { get; }
+L17: public float VertexJitterAmount { get; }
+L18: public float WaterLevel { get; }
+L25: public IReadOnlyList<MineralDeposit> Deposits => _deposits;
+L53: public bool InBounds(int x, int z) => x >= 0 && x < Width && z >= 0 && z < Height;
+L58: public GridTile GetTile(int x, int z) => _tiles[x, z];
+L63: public ref GridTile GetTileRef(int x, int z) => ref _tiles[x, z];
+L68: public MineralDeposit? GetDepositById(int id) => _depositsById.GetValueOrDefault(id);
+L73: public float GetNormalizedIslandRadius(float worldX, float worldZ)
+L85: public float GetVertexHeight(int vx, int vz)
+L96: public (float x, float y, float z) GetVertexPosition(int vx, int vz)
+L115: public float SampleHeightAtWorld(float worldX, float worldZ)
+L138: public (int x, int z) WorldToGrid(float worldX, float worldZ)
+L148: public (float x, float y, float z) GridToWorldCenter(int x, int z)
+L160: public void GenerateFourBiomeWorld(
+L311: public void GenerateMineralDeposits(int seed, int nodesPerMineral = 2)
+L392: private bool IsFarEnoughFromDeposits(float wx, float wz, float minDistSq)
+L406: private void AddDeposit(ref int nextId, int gx, int gz, OreType ore)
+L421: private static (float plains, float mountains, float salt, float volcanic) ComputeBiomeWeights(
+L460: private static float DirectionalLobe(float angle, float targetAngle)
+L470: private static TerrainBiome PickDominantBiome(float plains, float mountains, float salt, float volcanic)
+L485: public static float Hash01(int x, int z, int salt)
+L499: private static float SmoothStep(float edge0, float edge1, float x)
+
+--- .\src\Drivers\Audio\FootstepPlayer.cs ---
+L6: namespace Craftory.Audio;
+L12: public partial class FootstepPlayer : Node
+L32: public override void _Ready()
+L78: public void PlayStep(TerrainBiome biome, bool isLanding = false)
+L105: public void SetSliding(bool sliding, float speedRatio)
+L124: public void PlayDoubleJump()
+L139: public void PlayDamageHit()
+L154: private static AudioStreamWav BuildSlideScrapeWav()
+L196: private int PickNonRepeatingIndex(int count)
+L212: private static AudioStream[] LoadClipBank(string prefix, int count)
+
+--- .\src\Drivers\Audio\IndustrialAudioManager.cs ---
+L6: namespace Craftory.Audio;
+L13: public partial class IndustrialAudioManager : Node
+L15: public static IndustrialAudioManager? Instance { get; private set; }
+L52: public override void _Ready()
+L99: private static void EnsureMasterBusCompressor()
+L120: public override void _Process(double delta)
+L135: public override void _ExitTree()
+L143: public static void PlayPlaceClank() => Instance?.PlayOneShot(Instance._placeClankStream, -10.0f, 0.94f, 1.06f);
+L148: public static void PlayPipeFlush() => Instance?.PlayOneShot(Instance._pipeFlushStream, -11.5f, 0.96f, 1.04f);
+L153: public static void PlayUiClick() => Instance?.PlayUiOneShot(Instance._uiClickStream, -14.0f, 0.97f, 1.04f);
+L158: public static void PlaySteamBoost() => Instance?.PlayOneShot(Instance._steamBoostStream, -9.5f, 0.95f, 1.08f);
+L163: public static void PlayDogBark() => Instance?.PlayOneShot(Instance._dogBarkStream, -13.0f, 0.92f, 1.12f);
+L168: public static void PlayNotificationChirp() => Instance?.PlayUiOneShot(Instance._notificationStream, -12.0f, 0.98f, 1.03f);
+L173: public static void PlayTaskComplete() => Instance?.PlayUiOneShot(Instance._taskCompleteStream, -11.0f, 0.98f, 1.02f);
+L178: public static void PlayAnimalHit() => Instance?.PlayOneShot(Instance._animalHitStream, -14.5f, 0.92f, 1.08f);
+L183: private static AudioStream LoadExternalOrFallback(string path, AudioStream fallback)
+L193: private static AudioStream LoadExternalLoopOrFallback(string path, AudioStream fallback)
+L214: private void PlayOneShot(AudioStream stream, float volDb, float pMin, float pMax)
+L225: private void PlayUiOneShot(AudioStream stream, float volDb, float pMin, float pMax)
+L237: public void SyncMachineLoop(int machineId, MachineKind kind, Vector3 worldPos, bool working, float distSq)
+L280: public void RemoveMachineLoop(int machineId)
+L292: private static bool HasLoopFor(MachineKind kind) => kind switch
+L304: private AudioStream GetLoopFor(MachineKind kind) => kind switch
+L315: private static AudioStreamWav BuildBoilerLoop()
+L339: private static AudioStreamWav BuildMinerLoop()
+L363: private static AudioStreamWav BuildTurbineLoop()
+L383: private static AudioStreamWav BuildPumpLoop()
+L408: private static AudioStreamWav BuildPlaceClank()
+L430: private static AudioStreamWav BuildPipeFlush()
+L451: private static AudioStreamWav BuildUiClick()
+L468: private static AudioStreamWav BuildSteamBoost()
+L489: private static AudioStreamWav BuildWindAmbienceLoop()
+L512: private static AudioStreamWav BuildDogBark()
+L535: private static AudioStreamWav BuildBirdChirp()
+L565: private static void WriteSample(byte[] data, int index, float sample)
+L576: private static AudioStreamWav WrapWav(byte[] data, bool loop)
+
+--- .\src\Drivers\Factory\FactoryVisualManager.cs ---
+L9: namespace Craftory.Rendering;
+L18: public partial class FactoryVisualManager : Node3D
+L57: private sealed class MachineVisualCache
+L90: public CompanionDog? Dog { get; private set; }
+L91: public FruitBushManager? Bushes { get; private set; }
+L92: public BiomeWildlifeManager? Wildlife { get; private set; }
+L120: public override void _Ready()
+L206: public void TrackMachineVisual(int structureId, Node3D node)
+L215: public void UntrackMachineVisual(int structureId)
+L225: public void TrackPipeVisual(int structureId, Node3D node)
+L234: public void UntrackPipeVisual(int structureId)
+L243: private PhysicsRayQueryParameters3D PrepareRayQuery(Vector3 from, Vector3 to)
+L261: public override void _Process(double delta)
+L284: public bool TryFindNearestActiveLaserBeam(Vector3 playerPos, float maxDist, out Vector3 a, out Vector3 b)
+L316: private void RenderSplineBeltItems(Vector3 focus)
+
+--- .\src\Drivers\Factory\FactoryVisualManager.Machines.cs ---
+L9: namespace Craftory.Rendering;
+L16: public partial class FactoryVisualManager
+L22: private void UpdateOpticalLaserBeams(float dt)
+L114: private void UpdatePylonSlackCables()
+L174: public static ArrayMesh BuildSlackCableMesh(Vector3 from, Vector3 to, float thickness)
+L197: private static void OrientBeamMesh(MeshInstance3D mesh, Vector3 from, Vector3 to, float radius)
+L220: private void UpdatePipeFluidVisuals(Vector3 focus)
+L265: private void UpdateFluidXRayCutaway(float dt)
+L344: private void UpdateMachineLodAndAnimations(float dt, Vector3 focus)
+L379: private static MachineVisualCache BuildMachineVisualCache(Node3D root, MachineKind kind)
+L458: private StandardMaterial3D GetFluidMaterial(ItemId fluid)
+L480: private static void UpdateStatusLight(MachineVisualCache cache, FactoryMachine m)
+L518: private void AnimateMachineNode(MachineVisualCache cache, FactoryMachine m, bool working, float dt)
+
+--- .\src\Drivers\Factory\PrefabRegistry.cs ---
+L7: namespace Craftory.Rendering;
+L13: public static class PrefabRegistry
+L23: public static ArrayMesh GetItemMesh(ItemSilhouette silhouette)
+L40: public static ArrayMesh GetStructureMesh(StructureType type)
+L57: public static Node3D InstantiatePrefab(StructureType type, Material? metalMat, Material? worldMat)
+L78: public static Node3D BuildPrefabInstance(StructureType type, Material? metalMat, Material? worldMat)
+L117: private static void AttachStatusLight(Node3D root, StructureType type)
+L184: private static void AttachChimneySteamPuffs(Node3D root, StructureType type)
+L234: private static void AttachPortMarkers(Node3D root, StructureType type)
+L351: private static void AddPort(Node3D root, string name, Vector3 pos, float yawRad, StructureType ownerType = StructureType.Floor)
+
+--- .\src\Drivers\Factory\SplineLogisticsMeshBuilder.cs ---
+L5: namespace Craftory.Rendering;
+L11: public static class SplineLogisticsMeshBuilder
+L17: public static ArrayMesh BuildBeltSplineMesh(CubicHermiteSpline spline)
+L66: public static ArrayMesh BuildPipeSplineMesh(CubicHermiteSpline spline, bool includeIndicator = false)
+L126: public static ArrayMesh BuildPipeFluidCoreMesh(CubicHermiteSpline spline, Color fluidColor)
+L165: public static void AttachSplineColliders(Node3D root, CubicHermiteSpline spline, int structureId, bool isBelt)
+L230: private static void AddRailStrip(
+L266: private static void ComputeFrame(SplineSample s, out Vector3 pos, out Vector3 right, out Vector3 up)
+L278: private static void AddUvQuad(
+L291: private static void AddFlatQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 uv, Color color)
+L300: private static void AddUvTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector2 uvA, Vector2 uvB, Vector2 uvC, Color color)
+
+--- .\src\Drivers\Terrain\MineralDepositView.cs ---
+L5: namespace Craftory.Rendering;
+L10: public static class MineralDepositView
+L16: public static Node3D CreateDepositNode(
+L60: private static ArrayMesh BuildDiskOfSpikesMesh(OreType ore, int seed)
+L101: private static void AddSpikeRing(
+L140: private static void AddCrystalSpire(
+L168: private static void AddTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color color)
+L182: private static Vector3 EstimateTerrainNormal(InfiniteWorldGenerator gen, float wx, float wz)
+L196: private static Basis AlignUp(Vector3 up, float yaw)
+
+--- .\src\Drivers\Terrain\PlainsGrassRenderer.cs ---
+L7: namespace Craftory.Rendering;
+L13: public static class PlainsGrassRenderer
+L19: public static ArrayMesh BuildGrassTuftMesh()
+L83: public static MultiMesh? BuildChunkGrassMultiMesh(
+L167: public static float[]? PrepareChunkGrassBuffer(
+L302: public static bool MaskGrassBuffer(float[] buf, float mx, float mz, float half)
+L324: private static void AddBladeTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector2 uvA, Vector2 uvB, Vector2 uvC)
+
+--- .\src\Drivers\Terrain\ScannerBeacon.cs ---
+L3: namespace Craftory.Rendering;
+L8: public partial class ScannerBeacon : Node3D
+L16: public override void _Ready()
+L33: public override void _Process(double delta)
+L47: private static ArrayMesh BuildDownArrowMesh()
+L80: private static void AddBox(SurfaceTool st, Vector3 center, Vector3 size, Color color)
+L103: private static void AddQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+L112: private static void AddTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color color)
+L125: private static StandardMaterial3D CreateBeaconMaterial()
+
+--- .\src\Drivers\Terrain\TerrainMeshBuilder.cs ---
+L4: namespace Craftory.Rendering;
+L10: public static class TerrainMeshBuilder
+L37: public static ChunkMeshData BuildChunkMeshData(WorldChunkData chunk)
+L84: public static ArrayMesh CreateArrayMesh(ChunkMeshData data)
+L99: public static ArrayMesh BuildChunkMesh(WorldChunkData chunk) => CreateArrayMesh(BuildChunkMeshData(chunk));
+L105: private static void AddFacetTriangle(
+
+--- .\src\Drivers\Terrain\WaterMeshBuilder.cs ---
+L4: namespace Craftory.Rendering;
+L9: public static class WaterMeshBuilder
+L15: public static ArrayMesh? BuildChunkWaterMesh(WorldChunkData chunk)
+L86: private static Color GetWaterTint(TerrainBiome biome) => biome switch
+L97: private static void AddWaterTri(
+
+--- .\src\Drivers\Terrain\WorldPalette.cs ---
+L4: namespace Craftory.Rendering;
+L9: public static class WorldPalette
+L31: public static Color GetTriangleColor(
+L61: public static Color GetOreColor(OreType ore) => ore switch
+L82: private static Color PickPlainsColor(float slope, float avgHeight)
+L92: private static Color PickMountainsColor(float slope, float avgHeight)
+L102: private static Color PickSaltFlatsColor(float slope, float avgHeight)
+L112: private static Color PickVolcanicColor(float slope, float avgHeight)
+
+--- .\src\Drivers\Terrain\WorldTerrainView.cs ---
+L8: namespace Craftory.Rendering;
+L16: public partial class WorldTerrainView : Node3D
+L30: public bool ChunkRiseEnabled { get; set; } = true;
+L31: public WeatherMode WeatherOverride { get; set; } = WeatherMode.Auto;
+L83: public InfiniteWorldGenerator? Generator { get; private set; }
+L84: public int LoadedChunkCount => _activeChunks.Count;
+L85: public OreType ActiveHighlightedOre { get; private set; } = OreType.None;
+L110: public event Action<Vector3, float>? FootprintMasked;
+L111: public event Action<string>? WeatherToast;
+L134: public override void _Ready()
+L153: public float SampleHeightAtWorld(float wx, float wz) => Generator?.SampleHeight(wx, wz) ?? 0.0f;
+L158: public TerrainBiome SampleBiomeAtWorld(float wx, float wz) =>
+L164: public bool IsWaterAtWorld(float wx, float wz) =>
+L170: public WaterResource SampleWaterResourceAtWorld(float wx, float wz)
+L182: public (int gx, int gz) WorldToGrid(float wx, float wz) =>
+L188: public MineralDeposit? GetDepositById(int id) => _depositsById.GetValueOrDefault(id);
+L193: public IEnumerable<MineralDeposit> GetLoadedDeposits() => _depositsById.Values;
+L198: public bool IsPosMasked(float wx, float wz, float pad = 0.0f)
+L211: public void ClearGrassMasks() => _grassMasks.Clear();
+L217: private static void ApplyMaskToMultiMesh(MultiMesh mm, float mx, float mz, float half)
+L234: private void RequestEditorRebuild()
+L244: public void BuildWorld()
+L330: public void HighlightMineral(OreType ore)
+L357: private void BuildCloudSkyLayer()
+L405: private void UpdateCloudDrift(float dt, Vector3 focusPos)
+L417: private void BuildWeatherSystem()
+L475: private static ArrayMesh BuildLowPolyTreeMesh()
+L490: private static ArrayMesh BuildLowPolyBoulderMesh()
+L502: private static ShaderMaterial CreateDefaultMaterial()
+
+--- .\src\Drivers\Terrain\WorldTerrainView.Streaming.cs ---
+L8: namespace Craftory.Rendering;
+L13: public enum WeatherMode
+L29: public partial class WorldTerrainView
+L44: private enum Precip
+L57: private sealed class PreparedChunk
+L77: private sealed class RisingChunk
+L99: public bool IsRaining => _lastPrecip == Precip.Rain;
+L105: private void ResetStreamingState()
+L125: public void BeginBurstLoad()
+L134: public void EndBurstLoad()
+L143: public void SetChunksVisible(bool visible)
+L151: public string GetStreamingStats() =>
+L159: public void SetFogRange(float start, float end)
+L171: public bool AreChunksReadyAround(float wx, float wz, int radiusChunks = 2)
+L181: public void GetChunkLoadProgressAround(float wx, float wz, int radiusChunks, out int loaded, out int total)
+L204: public void EnsureStreamingAround(float wx, float wz)
+L218: private bool IsRising((int cx, int cz) key)
+L230: private int ChebFromPlayer((int cx, int cz) key) =>
+L236: private bool IsCurrentChunk((int cx, int cz) key, Node3D node) =>
+L243: public override void _Process(double delta)
+L272: private void StreamChunksAround(int centerCx, int centerCz)
+L333: private void StartChunkJob((int cx, int cz) key, bool near, WorldChunkData? existing)
+L378: private static void PrepareNearExtras(
+L453: private void UnloadChunk((int cx, int cz) key)
+L473: private void DowngradeChunk((int cx, int cz) key)
+L501: private void PumpChunkPipeline()
+L533: private bool BeginNextPrepared()
+L587: private void CommitChunkImmediate(WorldChunkData data, bool near)
+L615: private void BuildChunkSteps(PreparedChunk p, bool animate, Queue<Action> steps)
+L705: private void TryUpgradeIfNearNow((int cx, int cz) key)
+L716: private void EnqueueNearStepsNow(PreparedChunk p, Node3D node)
+L727: private void BuildNearSteps(PreparedChunk p, Node3D node, Queue<Action> steps)
+L805: private void AddTerrainCollider(Node3D node)
+L819: private Aabb ChunkAabb(WorldChunkData data)
+L829: private void AddPropInstances(
+L920: private void UpdateRisingChunks(float dt)
+L955: public void CullGrassUnderBox(Vector3 worldCenter, float halfExtent)
+L1012: private void BuildOvercastCanopy()
+L1042: private void UpdateOvercastSky(float dt, bool overcastActive)
+L1083: private void EnsureGlorpOverlay()
+L1117: private void UpdateWeatherParticles(float dt, Vector3 focusPos)
+
+--- .\src\Gameplay\Building\BuildController.cs ---
+L9: namespace Craftory.Interaction;
+L21: public partial class BuildController : Node3D
+L49: public int HoveredBushId => _hoveredBushId;
+L73: private StructureType? _prefabGhostType;
+L79: private StructureType _selectedType = StructureType.Floor;
+L100: private StructureType? _dismantleFilter;
+L105: public event Action<StructureType>? StructureChanged;
+L106: public event Action<BuildMode>? BuildModeChanged;
+L107: public event Action<string>? ActionToast;
+L108: public event Action<FactoryMachine>? MachineInspectRequested;
+L109: public event Action<SplinePipe>? PipeInspectRequested;
+L111: public StructureType SelectedType => _selectedType;
+L113: public BuildMode CurrentBuildMode => _buildMode;
+L114: public int YawSteps => _yawSteps;
+L115: public bool IsBuildModeActive => _buildModeEnabled;
+L116: public bool IsDismantleMode => _isDismantleMode;
+L122: public void SetBuildMode(bool active)
+L132: public StructureType? DismantleFilter => _dismantleFilter;
+L133: public int DismantleTargetCount => _dismantleSelection.Count > 0
+L136: public float DismantleProgress => Mathf.Clamp(_dismantleHoldTimer / DismantleDuration, 0.0f, 1.0f);
+L137: public bool HasHoveredStructure => _hoveredStructureId > 0;
+L138: public bool IsAnchoring => _anchorActive || _splineStartActive;
+L139: public string PylonLinkStatus { get; private set; } = "";
+L140: public bool PylonOutOfRange { get; private set; }
+L141: public bool IsSandboxMode => _simRunner == null || _simRunner.World.Progression.SandboxUnlockAll;
+L149: public bool CanAffordStructure(StructureType type)
+L165: public string GetSelectedCostPreview(out bool canAfford)
+L181: private bool TryConsumeBuildCost(StructureType type)
+L201: private void RefundBuildCost(StructureType type)
+L214: private struct PlacementCandidate
+L229: public override void _Ready()
+L350: public static bool IsModeSupported(StructureType type, BuildMode mode)
+L364: public void SelectStructure(StructureType type)
+L386: private void CycleBuildMode()
+L405: private void CancelAnchor()
+L419: public FactoryMachine? GetHoveredMachine()
+L428: public SplinePipe? GetHoveredSplinePipe()
+L437: public SplineBelt? GetHoveredSplineBelt()
+L448: public override void _UnhandledInput(InputEvent @event)
+L552: public override void _PhysicsProcess(double delta)
+L614: private int RegisterPortsFromPrefab(int ownerId, Node3D root)
+L648: private void TryCopyHoveredStructure()
+L664: private void TryInteractHoveredMachine()
+L707: private PhysicsRayQueryParameters3D PreparePlayerRay(Vector3 from, Vector3 to)
+L744: private PhysicsRayQueryParameters3D PreparePlainRay(Vector3 from, Vector3 to)
+L762: public bool IsLookingAtCompanionDog()
+L782: private void UpdateInspectRaycast()
+
+--- .\src\Gameplay\Building\BuildController.Dismantle.cs ---
+L9: namespace Craftory.Interaction;
+L16: public partial class BuildController
+L22: private void ExitDismantleMode()
+L35: private void ToggleDismantleFilter()
+L61: private bool PassesDismantleFilter(int structureId)
+L71: private void UpdateDismantleMode(float dt)
+L122: private void ExecuteDismantle(HashSet<int> targets)
+L150: private void UnregisterSimulationEntity(PlacedStructure data)
+L175: private void ApplyDismantleHighlights(HashSet<int> desired)
+L194: private void ClearDismantleHighlights()
+L207: private void SetNodeHighlight(Node3D structureNode, bool on)
+
+--- .\src\Gameplay\Building\BuildController.Persistence.cs ---
+L9: namespace Craftory.Interaction;
+L16: public partial class BuildController
+L23: public void ClearAllPlaced()
+L43: public void ExportToSave(CraftorySaveData save)
+L135: public void ImportFromSave(CraftorySaveData save)
+L230: private int FindClosestPortId(Vector3 pos, bool isBelt)
+
+--- .\src\Gameplay\Building\BuildController.Placement.cs ---
+L9: namespace Craftory.Interaction;
+L17: public partial class BuildController
+L23: private void HandlePrimaryClick()
+L58: private void UpdatePlacementPreview()
+L145: private PlacementCandidate ComputeSingleCandidate(
+L363: private bool CanPlaceMinerOnNode(Vector3 worldPos)
+L401: private void BuildMultiPreview(PlacementCandidate start, PlacementCandidate end)
+L490: private void AddGridCandidate(float tile, int gx, int gz, float baseY, int yaw)
+L508: private void SpawnStructure(PlacementCandidate c)
+L563: private Node3D BuildStructureNode(PlacedStructure data, Vector3 worldPos)
+L609: private ItemId FindNearbyOreForMiner(Vector3 worldPos)
+L624: private ItemId FindNearbyWaterForPump(Vector3 worldPos)
+L647: private void RenderPreviewGhosts()
+L710: private Node3D BuildPrefabGhost(StructureType type)
+L739: private static void AttachGhostPortMarkers(Node node, Node3D ghostRoot)
+L767: private static void ApplyGhostMaterialRecursive(Node node, Material mat)
+L784: private void HideAllGhosts()
+L797: private void UpdatePylonPreviewCable(Vector3 candidatePos)
+L860: private void UpdateLaserPreviewBeam(Vector3 candidatePos)
+L923: private void BuildAlignmentGuides()
+L935: private void AddGuideBeam(Node3D parent, Vector3 size)
+L948: private bool IsOccupied(StructureType type, int gx, int gz, float baseY, int yaw)
+L965: private static float IntersectVerticalAnchorPlaneY(Vector3 rayOrigin, Vector3 rayDir, Vector3 anchorPos)
+L977: private static (int ox, int oz) PickEdgeOffset(Vector3 localPos, Vector3 hitNormal)
+L989: private static int PickEdgeYaw(Vector3 localPos)
+L999: private static (int fx, int fz) YawToGridStep(int yawSteps) => (((yawSteps % 4) + 4) % 4) switch
+L1010: private MineralDeposit? FindClosestDeposit(Vector3 worldPos, float maxRadius)
+
+--- .\src\Gameplay\Building\BuildController.Splines.cs ---
+L9: namespace Craftory.Interaction;
+L17: public partial class BuildController
+L23: private void UpdateSplinePreview()
+L147: private void HandleSplineClick()
+L199: private int SpawnAutoSupportPole(Vector3 topWorldPos, Vector3 dir, out int poleStructureId)
+L237: private void SpawnSplineStructure(StructureType type, CubicHermiteSpline spline, int fromPortId, int toPortId)
+L303: private void AttachSplineReverseLever(Node3D root, CubicHermiteSpline spline, int structureId)
+L333: private void ReverseSplineBelt(int beltId)
+L361: private static bool IsInlineAddonMatch(StructureType addon, StructureType target)
+L372: private static SplineSample SampleClosestPointOnSpline(CubicHermiteSpline spline, Vector3 worldPos)
+L398: private void SpawnAddonInlineOnSpline(PlacementCandidate c, int oldSplineId)
+L516: private ConnectionPort? FindPortNearLookRay(Vector3 origin, Vector3 rayDir, float maxDist, bool isBelt, int excludePortId)
+L549: private static int DirToYawSteps(Vector3 dir)
+
+--- .\src\Gameplay\Ecosystem\BiomeWildlifeManager.cs ---
+L9: namespace Craftory.Rendering;
+L16: public partial class BiomeWildlifeManager : Node3D
+L22: private sealed class WildlifeAgent
+L41: public event Action<string>? WildlifeToast;
+L59: public void Initialize(PlayerController? player, WorldTerrainView? terrain, CompanionDog? dog, FruitBushManager? bushes = null)
+L71: public bool HitWildlife(int id, float dmg = 25.0f)
+L103: private void SpawnAnimalRagdoll(WildlifeAgent a)
+L166: private static Aabb ComputeMergedLocalAabb(Node3D root)
+L175: private static void AccumulateMeshAabbs(Node node, Transform3D invRoot, ref Aabb merged, ref bool hasAny)
+L193: public override void _Process(double delta)
+L353: private Vector3 SteerAroundWaterAndStructures(Vector3 pos, Vector3 desiredDir, int bias)
+L386: private void MaintainWildlifePopulation()
+L428: private static Node3D BuildWildlifeNode(int id, TerrainBiome biome, bool hostile)
+
+--- .\src\Gameplay\Ecosystem\CompanionDog.cs ---
+L10: namespace Craftory.Rendering;
+L17: public partial class CompanionDog : CharacterBody3D
+L21: public string PetName { get; set; } = "BOLT";
+L22: public float Health { get; private set; } = MaxHealth;
+L23: public bool IsSitting { get; private set; }
+L24: public bool IsSleeping { get; private set; }
+L25: public ItemId CarriedItem { get; private set; } = ItemId.None;
+L27: public event Action<string>? DogToast;
+L45: public void Initialize(PlayerController? player, WorldTerrainView? terrain)
+L55: public void SetPetName(string rawName)
+L75: public override void _Ready()
+L95: public string GetInteractHint()
+L106: public void Interact(PlayerController player)
+L134: public void TakeDamage(float amount)
+L150: public override void _PhysicsProcess(double delta)
+L270: private void UpdateOrePointing(float dt)
+L308: private void UpdateRandomDiscovery(float dt)
+L342: private void BuildVisual()
+L430: private void BuildPhysicsCollider()
+L443: private void TryPlayAnim(string key1, string key2, string key3, float speedScale = 1.0f)
+L452: private sealed class AnimLookupCache
+L479: public static void ConfigureLoopingAnimations(AnimationPlayer? ap)
+L496: public static void PlayFuzzyAnimation(AnimationPlayer? ap, string key1, string key2, string key3, float speedScale = 1.0f)
+L522: private static StringName? FindMatchingAnim(AnimLookupCache cache, string keyword)
+L534: public static AnimationPlayer? FindAnimationPlayer(Node root)
+
+--- .\src\Gameplay\Ecosystem\FruitBushManager.cs ---
+L9: namespace Craftory.Rendering;
+L17: public partial class FruitBushManager : Node3D
+L27: private enum FloraKind : byte
+L33: private sealed class FloraEntry
+L45: public event Action<string>? BushToast;
+L76: public void Initialize(PlayerController? player, WorldTerrainView? terrain)
+L85: public override void _Ready()
+L118: public bool IsBushRipe(int id) => _floraById.TryGetValue(id, out FloraEntry? b) && b.HasFruit && b.IsRipe;
+L123: public string GetInteractLabel(int id)
+L138: public void CullUnderBox(Vector3 worldCenter, float halfExtent)
+L183: public bool TryHarvestBush(int id, PlayerController player)
+L219: public bool TryFindNearestRipeBush(Vector3 pos, float maxRadius, out Vector3 bushPos)
+L243: public override void _Process(double delta)
+L269: private void RegrowAllFruits()
+L284: private void CheckCactusDamage()
+L303: private void RebuildCactusList()
+L312: private void RefreshChunksAround(int pcx, int pcz, float chunkSpan)
+L362: private void SpawnChunkFlora((int cx, int cz) key, InfiniteWorldGenerator gen, float chunkSpan)
+L422: private int SpawnBerryBush((int cx, int cz) key, float wx, float gy, float wz, Random rng)
+L465: private int SpawnCactus((int cx, int cz) key, float wx, float gy, float wz, Random rng)
+L527: private Node3D SpawnPalmTree(float wx, float gy, float wz, Random rng)
+L547: private static ArrayMesh BuildShrubMesh()
+L561: private static ArrayMesh BuildBerryClusterMesh()
+L585: private static ArrayMesh BuildPalmTreeMesh()
+L627: private static ArrayMesh BuildCactusMesh()
+L644: private static ArrayMesh BuildCactusFlowerMesh()
+L653: private static ArrayMesh BuildCactusFruitMesh()
+
+--- .\src\Gameplay\Ecosystem\HazardNodeSpawner.cs ---
+L6: namespace Craftory.Rendering;
+L12: public partial class HazardNodeSpawner : Node3D
+L28: private sealed class TurretVisual
+L45: public bool HitHazard(int hazardId)
+L71: public override void _Ready()
+L93: private void SpawnTestHazards()
+L217: private void OnTelegraphStarted(TurretVisual vis)
+L230: private void OnPulseFired(TurretVisual vis)
+L259: public override void _Process(double delta)
+L292: private static ArrayMesh BuildPedestalMesh()
+L310: private static ArrayMesh BuildCrystalMesh()
+L339: private static ArrayMesh BuildRingMesh()
+L369: private static void AddCylinderFrustum(SurfaceTool st, float y0, float y1, float r0, float r1, int sides, Color color)
+L391: private static void AddTri(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Color color)
+
+--- .\src\Gameplay\Player\PlayerController.CombatInventory.cs ---
+L8: namespace Craftory.Interaction;
+L15: public partial class PlayerController
+L21: private void UpdateTelemetry(float dt)
+L68: private void SelectHotbarSlot(int slot)
+L79: public int GetItemCount(ItemId item) => _itemInventory.GetValueOrDefault(item);
+L85: public void AddItem(ItemId item, int amount)
+L101: public bool TryConsumeItem(ItemId item, int amount)
+L123: public void RestoreInventory(Dictionary<ItemId, int> items)
+L140: public void AddOreToInventory(OreType ore, int amount)
+L151: public float Heal(float amount) => _fsm.Heal(amount);
+L157: public bool TryConsumeFood(ItemId item)
+L179: private void TryMineHoveredDeposit()
+L232: private void UpdateCameraAndPosture(float dt)
+L310: private void BuildFootstepPlayer()
+L320: private void UpdateFootsteps(float dt, bool sprinting)
+L355: private TerrainBiome SampleCurrentBiome()
+L364: private void UpdateBodyVisibility()
+L375: private void EnsureCollider()
+L396: private void BuildCameraRig()
+L426: private void BuildLowPolyPillBody()
+L437: private void RebuildVisualBody()
+
+--- .\src\Gameplay\Player\PlayerController.cs ---
+L8: namespace Craftory.Interaction;
+L18: public partial class PlayerController : CharacterBody3D
+L150: public bool IsDying => _isDying;
+L151: public bool IsCloudDropping => _isCloudDropping;
+L152: public bool IsGodMode => _fsm.GodMode;
+L158: public void SetNoclip(bool enabled)
+L167: public void SetGodMode(bool enabled) => _fsm.GodMode = enabled;
+L172: public void KillPlayer() => _fsm.ForceKill();
+L177: public void HealFull()
+L190: public void TeleportTo(float x, float z)
+L203: public event Action<OreType, int, int>? DepositMined;
+L204: public event Action? InventoryChanged;
+L205: public event Action<int, ToolType>? EquipmentChanged;
+L206: public event Action<int>? BeltLeverPulled;
+L207: public event Action<float>? PlayerDamaged;
+L208: public event Action? AttackDodged;
+L209: public event Action? PlayerRespawned;
+L210: public event Action? AppearanceChanged;
+L211: public event Action<string>? StatusToast;
+L213: public PlayerAppearance Appearance { get; } = new();
+L219: public void ApplyAppearance()
+L230: public void RestoreSavedPosition(Vector3 pos, float yaw)
+L249: public float Health => _fsm.Health;
+L250: public float Stamina { get; private set; } = 100.0f;
+L251: public float CurrentSpeed { get; private set; }
+L252: public float HorizontalSpeed { get; private set; }
+L253: public float CurrentAccel { get; private set; }
+L254: public TerrainBiome CurrentBiome { get; private set; } = TerrainBiome.Plains;
+L255: public Vector3? LookHitPosition { get; private set; }
+L256: public MineralDeposit? HoveredDeposit { get; private set; }
+L257: public int HoveredBeltLeverId { get; private set; } = -1;
+L258: public IReadOnlyDictionary<OreType, int> Inventory => _inventory;
+L259: public IReadOnlyDictionary<ItemId, int> ItemInventory => _itemInventory;
+L260: public IReadOnlyList<ToolType> Hotbar => _hotbar;
+L261: public int SelectedSlot => _selectedSlot;
+L262: public ToolType EquippedTool => _hotbar[_selectedSlot];
+L263: public bool IsNoclip => _isNoclip;
+L264: public bool IsSliding => _isSliding;
+L265: public bool IsCrouching => _isCrouching;
+L266: public bool IsRolling => _fsm.IsRolling;
+L267: public bool IsInvulnerable => _fsm.IsInvulnerable;
+L268: public bool IsInWater { get; private set; }
+L269: public float OceanFogIntensity { get; private set; }
+L270: public float BiomeHazardExposure => Mathf.Abs(_biomeHazardExposure);
+L271: public TerrainBiome ActiveBiomeHazard { get; private set; } = TerrainBiome.Plains;
+L272: public PlayerState FsmState => _fsm.State;
+L273: public Camera3D ActiveCamera => _camera;
+L279: public override void _Ready()
+L311: private void PlaceAtMapCenter()
+L344: public void SetHeldByLoadingScreen(bool held)
+L361: public void ReleaseFromLoadingIntoCloudDrop()
+L386: private void StartDeathSequence()
+L410: private void SpawnPlayerRagdoll()
+L473: private static void AttachRagdollLimb(
+L519: private void SpawnDeathCamera()
+L540: private void ProcessDeathCam(float dt)
+L570: private void EnsureCloudDropVeil()
+L596: private void SetCloudDropVeilPosition(Vector3 pos)
+L608: private PhysicsRayQueryParameters3D PrepareSelfRay(Vector3 from, Vector3 to)
+L620: private HazardNodeSpawner? GetHazardSpawner()
+L630: private FactoryVisualManager? GetFactoryVisuals()
+L641: private void BeginCloudDrop(bool waitForChunks)
+L692: private void ProcessCloudDrop(float dt)
+L755: private void Respawn()
+L764: public bool TakeDamage(float amount)
+
+--- .\src\Gameplay\Player\PlayerController.Movement.cs ---
+L8: namespace Craftory.Interaction;
+L15: public partial class PlayerController
+L21: public override void _UnhandledInput(InputEvent @event)
+L137: private void TryStartRoll()
+L161: private void ToggleNoclip()
+L175: public override void _PhysicsProcess(double delta)
+L428: private void MoveWithStepUp(float dt, bool wasOnFloor)
+L470: private void EnforceSlideAntiClip()
+L505: private Vector3 GetFloorBeltPush()
+L536: private static Vector3 SampleNearestSplineTangent(CubicHermiteSpline spline, Vector3 worldPos)
+L563: private Vector3 GetWishDirection()
+L583: private void ConsumeStamina(float amount)
+L592: private void UpdateStaminaRegen(float dt, bool draining)
+L608: private void UpdateOceanFogHazard()
+L617: private void UpdateBiomeHazard(float dt)
+
+--- .\src\Gameplay\Player\PlayerController.SuitAbilities.cs ---
+L8: namespace Craftory.Interaction;
+L15: public partial class PlayerController
+L20: private bool HasSuitUpgrade(string id) => _simRunner != null && _simRunner.World.Progression.HasSuitUpgrade(id);
+L26: private void CheckSteamVentBoost()
+L61: private void UpdateWallRun(float dt, bool onFloor, Vector3 wishDir, ref Vector3 vel, ref Vector3 horizVel)
+L134: private void TryStartGrappleOrLaserSurf()
+L197: private void StartGrapple(Vector3 anchor)
+L211: private void StopGrapple(bool launch)
+L225: private void ProcessGrapple(float dt)
+L250: private void UpdateGrappleCableVisual()
+L283: private void ProcessLaserSurf(float dt)
+L310: private void PerformRefractionBlink(Vector3 dir)
+L336: private void CheckPortalGateTransfer()
+L392: private void ProcessNoclip(float dt)
+
+--- .\src\Gameplay\Player\PlayerScreenshot.cs ---
+L5: namespace Craftory.Interaction;
+L11: public static class PlayerScreenshot
+L16: public static void TakeScreenshot(Viewport viewport)
+
+--- .\src\UI\Framework\IndustrialTheme.cs ---
+L4: namespace Craftory.UI;
+L10: public static class IndustrialTheme
+L33: public static Font HeaderFont => _headerFont ??= new SystemFont
+L39: public static Font MonoFont => _monoFont ??= new SystemFont
+L48: public static StyleBoxFlat CreateButtonStyle(Color bg, Color border, int borderWidth = 1)
+L72: public static void StyleIndustrialButton(Button btn, Color? accent = null)
+L88: public static ColorRect CreateBrassRule(float height = 1.0f)
+L102: public static Label CreateHeaderLabel(string text, int fontSize = 15, Color? color = null)
+L114: public static Label CreateMonoLabel(string text, int fontSize = 13, Color? color = null)
+L126: public static Control CreateKeycap(string keyText, string actionText)
+L161: public static ImageTexture? GetStructureIcon(Craftory.Simulation.StructureType type, Color accent)
+L289: public static ImageTexture? GetSvgIcon(string id, Color? primaryOverride = null)
+L367: public static ImageTexture? GetItemIcon(Craftory.Simulation.ItemId item)
+L441: public static Vector2[] BuildChamferPolygon(Rect2 r, float c)
+L467: public partial class CutCornerPanel : MarginContainer
+L469: public float Chamfer { get; set; } = 10.0f;
+L470: public Color FillColor { get; set; } = IndustrialTheme.GunmetalBase;
+L471: public Color BorderColor { get; set; } = IndustrialTheme.Brass;
+L472: public bool IsRecessed { get; set; }
+L473: public bool ShowRivets { get; set; } = true;
+L474: public bool ShowBrushedLines { get; set; } = true;
+L475: public bool ShowBrassHairline { get; set; }
+L476: public int PaddingH { get; set; } = 14;
+L477: public int PaddingV { get; set; } = 10;
+L482: public override void _Ready()
+L493: public void AddContent(Control child)
+L502: public override void _Draw()
+L559: private void DrawRivet(Vector2 p)
+L571: public partial class AnalogBarGauge : Control
+L573: public float Value01 { get; set; }
+L574: public Color FillColor { get; set; } = IndustrialTheme.SignalFluid;
+L575: public int Segments { get; set; } = 10;
+L592: public void SetValue(float value01, Color? color = null)
+L613: public override void _Draw()
+
+--- .\src\UI\Framework\MenuLayerBase.cs ---
+L3: namespace Craftory.UI;
+L11: public abstract partial class MenuLayerBase : CanvasLayer
+L16: public bool IsOpen => _isOpen;
+L22: public void SetOpen(bool open)
+L42: protected virtual void OnOpened() { }
+L48: protected virtual void OnClosed() { }
+
+--- .\src\UI\Framework\SvgFlowchartBuilder.cs ---
+L5: namespace Craftory.UI;
+L13: public static class SvgFlowchartBuilder
+L19: public static ImageTexture? BuildRecipeSvgTexture(RecipeDef recipe)
+L87: public static ImageTexture? BuildPowerChainSvgTexture()
+L131: public static ImageTexture? BuildLegendSvgTexture()
+L157: public static ImageTexture? BuildExtractionSvgTexture(ItemId item, string sourceLabel, MachineKind extractor)
+L189: public static ImageTexture? BuildItemThumbnailSvgTexture(ItemId item, int size = 48)
+L228: public static ImageTexture? BuildMineralCardSvgTexture(ItemId ore, string symbol, string biomeTag)
+L255: private static void AppendFlowArrow(StringBuilder sb, float x0, float y0, float x1, float y1, bool isFluid)
+L277: private static void AppendPowerArrow(StringBuilder sb, float x0, float y0, float x1, float y1)
+L286: private static void AppendMachineThumbnail(StringBuilder sb, MachineKind kind, int x, int y, int w, int h)
+L366: private static float ComputeRowY(int index, int count, float top, float bottom)
+L376: private static string ItemHex(ItemId item)
+L388: private static string GetMachineShortName(MachineKind k) => k switch
+L410: private static string Escape(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+L415: private static ImageTexture? RenderSvg(string svg)
+
+--- .\src\UI\Framework\UiMenuStack.cs ---
+L5: namespace Craftory.UI;
+L11: public static class UiMenuStack
+L15: public static bool IsAnyMenuOpen => Stack.Count > 0;
+L17: public static bool TextInputActive { get; set; }
+L23: public static void RegisterOpen(object owner, Action closeAction)
+L37: public static void RegisterClosed(object owner)
+L53: public static bool TryCloseTop()
+L66: public static void CloseAll()
+L80: public static void Clear()
+
+--- .\src\UI\Hud\CompassRadarHud.cs ---
+L6: namespace Craftory.UI;
+L14: public partial class CompassRadarHud : CanvasLayer
+L37: private static Vector2 GetRadarCenter(Vector2 size) => new(size.X - RadarRadius - RadarOffsetRight, RadarRadius + RadarOffsetTop);
+L42: private static Vector2 GetCompassCenter(Vector2 size) => new(size.X * 0.5f, CompassY);
+L61: public override void _Ready()
+L82: public override void _Process(double delta)
+L138: private partial class RadarBackdropCanvas : Control
+L143: public override void _Draw()
+L152: private void DrawCompassBackdrop(Vector2 center)
+L170: private void DrawRadarBackdrop(Vector2 center)
+L205: private partial class RadarCanvas : Control
+L207: private static readonly (string lbl, float ang)[] CardinalDirs =
+L233: public override void _Draw()
+L244: private void DrawCompass(Vector2 center)
+L300: private void DrawRadar(Vector2 center)
+
+--- .\src\UI\Hud\DebugOverlay.cs ---
+L7: namespace Craftory.UI;
+L14: public partial class DebugOverlay : CanvasLayer
+L32: public override void _Ready()
+L50: public override void _UnhandledInput(InputEvent @event)
+L63: public override void _Process(double delta)
+L99: private void BuildUi()
+L133: private partial class FrameGraphView : Control
+L138: public float RecentMaxMs { get; private set; }
+L144: public void PushSample(float ms)
+L161: public override void _Draw()
+
+--- .\src\UI\Hud\InteractionHud.cs ---
+L7: namespace Craftory.UI;
+L13: public partial class InteractionHud : CanvasLayer
+L65: public override void _Ready()
+L103: public override void _Process(double delta)
+L144: private void UpdateBottomInstrumentStrip()
+L286: private void ShowPipeInstrument(SplinePipe pipe)
+L312: private void ShowGenericPrompt(string sig, string badge, Color badgeCol, string info, params (string key, string action)[] keys)
+L356: private void OnDepositMined(OreType ore, int gained, int total)
+L364: private void OnEquipmentChanged(int slot, ToolType tool)
+L374: private void OnPlayerDamaged(float amount)
+L384: private void OnAttackDodged()
+L392: public void ShowToast(string text)
+L404: private void RefreshHotbar()
+L422: private void BuildUi()
+L508: private void BuildBottomInstrumentStrip(Control root)
+L611: private void BuildVitalsBars(Control root)
+L723: private void UpdateBiomeHazardHud()
+L776: private void BuildHotbar(Control root)
+
+--- .\src\UI\Hud\ToolIconView.cs ---
+L4: namespace Craftory.UI;
+L11: public partial class ToolIconView : Control
+L30: public override void _Draw()
+
+--- .\src\UI\Menus\BuildWheelMenu.cs ---
+L6: namespace Craftory.UI;
+L13: public partial class BuildWheelMenu : CanvasLayer
+L23: public bool IsOpen => _isOpen;
+L29: public override void _Ready()
+L52: public override void _Input(InputEvent @event)
+L90: public void SetOpen(bool open)
+L110: private void OnItemSelected(StructureType type)
+L126: private enum WheelCategory
+L141: private partial class WheelCanvas : Control
+L143: public event System.Action<StructureType>? ItemSelected;
+L163: public StructureType HoveredType { get; set; } = StructureType.Floor;
+L165: private StructureType[] ActiveItems => GetUnlockedItems(_category);
+L170: private StructureType[] GetUnlockedItems(WheelCategory cat)
+L185: public void SyncToStructure(StructureType type)
+L203: public void StepCategory(int delta)
+L220: private void SetCategory(WheelCategory cat)
+L233: public override void _GuiInput(InputEvent @event)
+L279: private void UpdateHover(Vector2 mousePos)
+L307: public override void _Draw()
+L382: private void DrawCategoryBar(Vector2 barCenter, Font font)
+L422: private static Color GetCategoryAccent(WheelCategory cat) => cat switch
+L435: private static string GetIconKey(WheelCategory cat) => cat switch
+L448: private static string GetShortLabel(StructureType t) => t switch
+L473: private void DrawWedge(Vector2 center, float rIn, float rOut, float a0, float a1, Color fill, Color border)
+
+--- .\src\UI\Menus\DebugConsole.cs ---
+L10: namespace Craftory.UI;
+L17: public partial class DebugConsole : CanvasLayer
+L40: public override void _Ready()
+L59: private void BuildUi()
+L132: public override void _Input(InputEvent @event)
+L164: private void Toggle()
+L174: private void Open()
+L187: private void Close()
+L199: private void OnCommandSubmitted(string raw)
+L215: private void Execute(string line)
+L384: private static bool ParseToggle(string raw, bool fallback) => raw.ToLowerInvariant() switch
+L394: private void AppendLine(string text)
+
+--- .\src\UI\Menus\EncyclopediaMenu.cs ---
+L6: namespace Craftory.UI;
+L14: public partial class EncyclopediaMenu : CanvasLayer
+L30: private static readonly (string tab, string title)[] Chapters =
+L43: private static readonly (int targetEra, string title, string reward, (ItemId item, int count)[] reqs)[] Milestones =
+L55: private static readonly (ItemId ore, string sym, string biome)[] MineralSchematics =
+L72: public bool IsOpen => _isOpen;
+L78: public override void _Ready()
+L96: public override void _Input(InputEvent @event)
+L112: public void SetOpen(bool open)
+L128: private int MaxVisibleEra => _simRunner == null || _simRunner.World.Progression.SandboxUnlockAll
+L136: private void RefreshTabVisibility()
+L153: private void SelectChapter(int index)
+L241: private void BuildMaterialsBrowserView(int? filterEra)
+L327: private void BuildMaterialDetailCard(ItemId item)
+L464: private ImageTexture? GetItemThumb(ItemId item, int size = 28)
+L479: private static string GetRawSourceHint(ItemId item)
+L494: private void BuildMilestonesView()
+L587: private void AddSvgTexture(string key, System.Func<ImageTexture?> builder)
+L608: private void AddInfoCard(string heading, string body)
+L640: private void BuildUi()
+
+--- .\src\UI\Menus\InventoryMenu.cs ---
+L8: namespace Craftory.UI;
+L16: public partial class InventoryMenu : MenuLayerBase
+L22: private sealed partial class CraftProgressButton : Button
+L24: public float FillProgress { get; set; }
+L25: public Color FillAccent { get; set; } = IndustrialTheme.Brass;
+L30: public override void _Draw()
+L47: private sealed class ActiveCraft
+L77: public override void _Ready()
+L102: public override void _Input(InputEvent @event)
+L118: public override void _Process(double delta)
+L166: private void CancelActiveCraft()
+L179: private bool CanAfford((ItemId item, int count)[] inputs)
+L192: private bool ConsumeInputs((ItemId item, int count)[] inputs)
+L206: private void StartCraftForOutput(ItemId output, int yieldCount, (ItemId item, int count)[] inputs, bool holding)
+L232: protected override void OnOpened()
+L243: protected override void OnClosed()
+L251: private CompanionDog? GetCompanionDog() =>
+L257: private void OnEquipmentChanged(int slot, ToolType tool)
+L270: private void RebuildPreviewModel()
+L292: private void RefreshAppearanceButtons()
+L307: private void RefreshInventoryList()
+L357: private void AddHandCraftButton(string label, ItemId output, int yieldCount, params (ItemId item, int count)[] inputs)
+L407: private Control CreateItemRow(string name, string count, ImageTexture? icon, ItemId itemId)
+L451: private void BuildUi()
+L494: private void BuildCharacterPreviewColumn(HBoxContainer parent)
+L614: private void ApplyCompanionRename()
+L628: private static Button CreateCustomButton(string label, Action onClick)
+L646: private void BuildInventoryColumn(HBoxContainer parent)
+
+--- .\src\UI\Menus\LoadingScreen.cs ---
+L7: namespace Craftory.UI;
+L13: public partial class LoadingScreen : CanvasLayer
+L30: private static readonly (string Title, string Caption, string Svg)[] PreviewCards =
+L98: public override void _Ready()
+L122: private void BuildUi()
+L271: private void ApplyPreview(int idx)
+L289: public override void _Process(double delta)
+
+--- .\src\UI\Menus\MachineInspectorMenu.cs ---
+L7: namespace Craftory.UI;
+L13: public partial class MachineInspectorMenu : CanvasLayer
+L55: public bool IsOpen => _isOpen;
+L61: public override void _Ready()
+L86: public override void _Input(InputEvent @event)
+L101: public override void _Process(double delta)
+L114: public void OpenForMachine(FactoryMachine machine)
+L126: public void OpenForPipe(SplinePipe pipe)
+L137: public void SetOpen(bool open)
+L157: private void PopulateRecipes()
+L181: private void SetStatusTag(string text, Color col)
+L192: private void RefreshPipeView()
+L226: private void RefreshMachineView()
+L405: private bool CanLoadAnyIngredientFromPlayer(FactoryMachine m)
+L422: private void LoadIngredientsFromPlayer()
+L445: private void BuildUi()
+L682: private static Button CreateActionBtn(string text, Color accent)
+L697: public static string FormatMachineTitle(MachineKind kind) => kind switch
+
+--- .\src\UI\Menus\MineralScannerMenu.cs ---
+L6: namespace Craftory.UI;
+L13: public partial class MineralScannerMenu : CanvasLayer
+L21: public bool IsOpen => _isOpen;
+L27: public override void _Ready()
+L45: public override void _Input(InputEvent @event)
+L60: public void SetOpen(bool open)
+L71: private void SelectMineral(OreType ore)
+L80: private void BuildUi()
+
+--- .\src\UI\Menus\PauseMenu.cs ---
+L7: namespace Craftory.UI;
+L14: public partial class PauseMenu : CanvasLayer
+L42: public override void _Ready()
+L62: public void OpenSettingsFromTitle(Action returnToTitle)
+L75: public override void _Input(InputEvent @event)
+L120: private void SetMenuOpen(bool open)
+L142: private void ShowPanel(VBoxContainer panel)
+L159: private void BuildUi()
+L204: private void BuildMainPanel(VBoxContainer parent)
+L261: private void BuildControlsPanel(VBoxContainer parent)
+L313: private void StartRebind(GameAction action)
+L326: private void RefreshBindButtons()
+L337: private void BuildSoundPanel(VBoxContainer parent)
+L381: private void BuildVideoPanel(VBoxContainer parent)
+L489: private void OnVolumeChanged(double value)
+L507: private void OnMuteToggled(bool muted)
+L515: private static Label CreateHeader(string title)
+L525: private static Button CreateButton(string text)
+
+--- .\src\UI\Menus\TitleMenu.cs ---
+L4: namespace Craftory.UI;
+L11: public partial class TitleMenu : Control
+L23: public override void _Ready()
+L36: private void ShowMain()
+L47: private void ShowSettings()
+L57: private void ShowCredits()
+L68: private void LaunchGame(bool loadExisting, bool? sandboxMode = null)
+L78: private void BuildUi()
+L119: private void BuildMainPanel(VBoxContainer parent)
+L170: private void BuildSettingsPanel(VBoxContainer parent)
+L238: private void BuildCreditsPanel(VBoxContainer parent)
+
+--- .\src\UI\Menus\WorldMapMenu.cs ---
+L7: namespace Craftory.UI;
+L15: public partial class WorldMapMenu : CanvasLayer
+L36: public bool IsOpen => _isOpen;
+L41: public List<string> ExportDiscoveredChunks()
+L55: public void ImportDiscoveredChunks(List<string>? chunks)
+L77: private void BakeSingleChunkTile(int cx, int cz, float chunkSpan)
+L121: public override void _Ready()
+L136: public override void _Input(InputEvent @event)
+L152: public override void _Process(double delta)
+L184: private void DiscoverAround(int centerCx, int centerCz, float chunkSpan)
+L237: public void SetOpen(bool open)
+L256: private void BuildUi()
+L341: private partial class MapCanvas : Control
+L357: public void CenterOn(Vector3 worldPos)
+L366: public override void _GuiInput(InputEvent @event)
+L400: public override void _Draw()

@@ -1,0 +1,175 @@
+[gd_scene format=3 uid="uid://cvh36yyx2q4ej"]
+
+[ext_resource type="Script" uid="uid://dw45kn7ccefti" path="res://src/Drivers/Terrain/WorldTerrainView.cs" id="1_terrain"]
+[ext_resource type="Script" uid="uid://d1qyfrayfbnhb" path="res://src/Gameplay/Player/PlayerController.cs" id="2_player"]
+[ext_resource type="Shader" uid="uid://cvj45gjw0f282" path="res://shaders/lowpoly_world.gdshader" id="3_shader"]
+[ext_resource type="Script" uid="uid://b0sjc7fi75e7w" path="res://src/UI/Menus/PauseMenu.cs" id="4_pause"]
+[ext_resource type="Script" uid="uid://dua3cx4pt8wnp" path="res://src/UI/Hud/DebugOverlay.cs" id="5_debug"]
+[ext_resource type="Script" uid="uid://cykrw2cbx8ce4" path="res://src/UI/Hud/InteractionHud.cs" id="6_hud"]
+[ext_resource type="Script" uid="uid://bn46ucovap2dd" path="res://src/UI/Menus/MineralScannerMenu.cs" id="7_scanner"]
+[ext_resource type="Script" uid="uid://d1xovfjlrxc68" path="res://src/UI/Menus/InventoryMenu.cs" id="8_inventory"]
+[ext_resource type="Script" uid="uid://bmimo01sy2267" path="res://src/Gameplay/Building/BuildController.cs" id="9_builder"]
+[ext_resource type="Script" uid="uid://bve8k5v5s5m5o" path="res://src/UI/Menus/BuildWheelMenu.cs" id="10_wheel"]
+[ext_resource type="Script" uid="uid://bjd0o0v6gsnij" path="res://src/Core/SimulationRunner.cs" id="11_sim"]
+[ext_resource type="Script" uid="uid://8107th867ewg" path="res://src/Gameplay/Ecosystem/HazardNodeSpawner.cs" id="12_hazards"]
+[ext_resource type="Script" uid="uid://o2gcwv2ewq5k" path="res://src/Drivers/Factory/FactoryVisualManager.cs" id="13_factory_vis"]
+[ext_resource type="Script" uid="uid://c43ui3jof2cv8" path="res://src/UI/Menus/EncyclopediaMenu.cs" id="14_encyclopedia"]
+[ext_resource type="Script" uid="uid://d1mpwi6kg5djj" path="res://src/AssetPipeline/AssetBaker.cs" id="15_baker"]
+[ext_resource type="Script" uid="uid://d6teolldcbdo" path="res://src/UI/Menus/MachineInspectorMenu.cs" id="16_inspector"]
+[ext_resource type="Script" uid="uid://c0stnaenmsfcr" path="res://src/Core/SaveManager.cs" id="17_save"]
+[ext_resource type="Script" uid="uid://cv75foj18tbw5" path="res://src/UI/Menus/WorldMapMenu.cs" id="19_worldmap"]
+[ext_resource type="Script" uid="uid://doonqkbr376kk" path="res://src/UI/Hud/CompassRadarHud.cs" id="20_radar"]
+[ext_resource type="Script" uid="uid://1qm3opf6nitd" path="res://src/UI/Menus/LoadingScreen.cs" id="21_loading"]
+[ext_resource type="Script" uid="uid://cc78f2rownqmc" path="res://src/UI/Menus/DebugConsole.cs" id="22_console"]
+[ext_resource type="Script" path="res://src/Core/GameBootstrap.cs" id="23_bootstrap"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
+sky_top_color = Color(0.3, 0.44, 0.56, 1)
+sky_horizon_color = Color(0.56, 0.62, 0.58, 1)
+ground_bottom_color = Color(0.24, 0.27, 0.24, 1)
+ground_horizon_color = Color(0.5, 0.55, 0.51, 1)
+sun_angle_max = 26.0
+sun_curve = 0.08
+
+[sub_resource type="Sky" id="Sky_overcast"]
+sky_material = SubResource("ProceduralSkyMaterial_overcast")
+
+[sub_resource type="Environment" id="Environment_votv"]
+background_mode = 2
+sky = SubResource("Sky_overcast")
+ambient_light_source = 2
+ambient_light_color = Color(0.58, 0.64, 0.6, 1)
+ambient_light_energy = 0.48
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.28
+glow_bloom = 0.1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_world"]
+render_priority = 0
+shader = ExtResource("3_shader")
+shader_parameter/roughness_value = 0.88
+shader_parameter/specular_value = 0.12
+shader_parameter/grain_strength = 0.055
+shader_parameter/grain_scale = 3.5
+shader_parameter/fog_enabled = true
+shader_parameter/fog_color = Color(0.45, 0.5, 0.47, 1)
+shader_parameter/fog_start = 26.0
+shader_parameter/fog_end = 104.0
+
+[node name="Main" type="Node3D" unique_id=1840980280]
+script = ExtResource("23_bootstrap")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=285070546]
+environment = SubResource("Environment_votv")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1573676743]
+transform = Transform3D(0.819152, -0.32899, 0.470108, 0, 0.819152, 0.573576, -0.573576, -0.469846, 0.67101, 0, 30, 0)
+light_color = Color(1, 0.94, 0.82, 1)
+light_energy = 1.45
+shadow_enabled = true
+
+[node name="WorldTerrain" type="Node3D" parent="." unique_id=761853254]
+script = ExtResource("1_terrain")
+PlayerPath = NodePath("../Player")
+WorldMaterial = SubResource("ShaderMaterial_world")
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=66259744]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
+script = ExtResource("2_player")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
+CharacterMaterial = SubResource("ShaderMaterial_world")
+
+[node name="PauseMenu" type="CanvasLayer" parent="." unique_id=317934157]
+script = ExtResource("4_pause")
+SaveManagerPath = NodePath("../SaveManager")
+SimulationPath = NodePath("../SimulationRunner")
+
+[node name="SimulationRunner" type="Node" parent="." unique_id=1049541416]
+script = ExtResource("11_sim")
+
+[node name="HazardNodeSpawner" type="Node3D" parent="." unique_id=1716176853]
+script = ExtResource("12_hazards")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
+PlayerPath = NodePath("../Player")
+
+[node name="DebugOverlay" type="CanvasLayer" parent="." unique_id=582020513]
+script = ExtResource("5_debug")
+PlayerPath = NodePath("../Player")
+SimulationPath = NodePath("../SimulationRunner")
+TerrainPath = NodePath("../WorldTerrain")
+
+[node name="FactoryVisualManager" type="Node3D" parent="." unique_id=1247876584]
+script = ExtResource("13_factory_vis")
+SimulationPath = NodePath("../SimulationRunner")
+PlayerPath = NodePath("../Player")
+
+[node name="BuildController" type="Node3D" parent="." unique_id=858590173]
+script = ExtResource("9_builder")
+PlayerPath = NodePath("../Player")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
+FactoryVisualPath = NodePath("../FactoryVisualManager")
+
+[node name="InteractionHud" type="CanvasLayer" parent="." unique_id=922486571]
+script = ExtResource("6_hud")
+PlayerPath = NodePath("../Player")
+BuildControllerPath = NodePath("../BuildController")
+
+[node name="MineralScannerMenu" type="CanvasLayer" parent="." unique_id=1683352362]
+script = ExtResource("7_scanner")
+TerrainPath = NodePath("../WorldTerrain")
+
+[node name="InventoryMenu" type="CanvasLayer" parent="." unique_id=421162368]
+script = ExtResource("8_inventory")
+PlayerPath = NodePath("../Player")
+
+[node name="BuildWheelMenu" type="CanvasLayer" parent="." unique_id=621252351]
+script = ExtResource("10_wheel")
+BuildControllerPath = NodePath("../BuildController")
+SimulationPath = NodePath("../SimulationRunner")
+
+[node name="EncyclopediaMenu" type="CanvasLayer" parent="." unique_id=1012113579]
+script = ExtResource("14_encyclopedia")
+SimulationPath = NodePath("../SimulationRunner")
+PlayerPath = NodePath("../Player")
+
+[node name="MachineInspectorMenu" type="CanvasLayer" parent="." unique_id=1743612457]
+script = ExtResource("16_inspector")
+BuildControllerPath = NodePath("../BuildController")
+PlayerPath = NodePath("../Player")
+
+[node name="SaveManager" type="Node" parent="." unique_id=46773776]
+script = ExtResource("17_save")
+TerrainPath = NodePath("../WorldTerrain")
+PlayerPath = NodePath("../Player")
+BuildControllerPath = NodePath("../BuildController")
+SimulationPath = NodePath("../SimulationRunner")
+
+[node name="WorldMapMenu" type="CanvasLayer" parent="." unique_id=280072490]
+script = ExtResource("19_worldmap")
+PlayerPath = NodePath("../Player")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
+
+[node name="CompassRadarHud" type="CanvasLayer" parent="." unique_id=734989456]
+script = ExtResource("20_radar")
+PlayerPath = NodePath("../Player")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
+
+[node name="AssetBaker" type="Node" parent="." unique_id=1242267393]
+script = ExtResource("15_baker")
+
+[node name="LoadingScreen" type="CanvasLayer" parent="." unique_id=214705853]
+script = ExtResource("21_loading")
+TerrainPath = NodePath("../WorldTerrain")
+PlayerPath = NodePath("../Player")
+
+[node name="DebugConsole" type="CanvasLayer" parent="." unique_id=1631360720]
+script = ExtResource("22_console")
+PlayerPath = NodePath("../Player")
+TerrainPath = NodePath("../WorldTerrain")
+SimulationPath = NodePath("../SimulationRunner")
