@@ -32,7 +32,11 @@ public enum StructureType : byte
     WaterTower = 23,
     StorageDepot = 24,
     SlagSink = 25,
-    PipeValve = 26
+    PipeValve = 26,
+    ConcreteMixer = 27,
+    Pumpjack = 28,
+    CrackingTower = 29,
+    FlareStack = 30
 }
 
 /*
@@ -124,6 +128,10 @@ public sealed class PlacedStructure
         StructureType.StorageDepot => MachineKind.StorageDepot,
         StructureType.SlagSink => MachineKind.SlagSink,
         StructureType.PipeValve => MachineKind.PipeValve,
+        StructureType.ConcreteMixer => MachineKind.ConcreteMixer,
+        StructureType.Pumpjack => MachineKind.Pumpjack,
+        StructureType.CrackingTower => MachineKind.CrackingTower,
+        StructureType.FlareStack => MachineKind.FlareStack,
         _ => MachineKind.ManualBloomery
     };
 
@@ -159,6 +167,10 @@ public sealed class PlacedStructure
         StructureType.StorageDepot => "Storage Depot (256)",
         StructureType.SlagSink => "Slag Crusher / Sink",
         StructureType.PipeValve => "One-Way Pipe Valve",
+        StructureType.ConcreteMixer => "Concrete Mixer",
+        StructureType.Pumpjack => "Pumpjack (Crude Oil)",
+        StructureType.CrackingTower => "Cracking Tower",
+        StructureType.FlareStack => "Flare Stack (Gas Relief)",
         _ => "Structure"
     };
 

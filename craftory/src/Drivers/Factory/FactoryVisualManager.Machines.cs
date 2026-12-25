@@ -431,6 +431,15 @@ public partial class FactoryVisualManager
             case MachineKind.PipeValve:
                 cache.ValveWheel = visual.GetNodeOrNull<Node3D>(ValveWheelPath);
                 break;
+            case MachineKind.ConcreteMixer:
+                cache.MixerDrum = visual.GetNodeOrNull<Node3D>(MixerDrumPath);
+                break;
+            case MachineKind.Pumpjack:
+                cache.PumpArm = visual.GetNodeOrNull<Node3D>(PumpArmPath);
+                break;
+            case MachineKind.FlareStack:
+                cache.FlareFlame = visual.GetNodeOrNull<MeshInstance3D>(FlareFlamePath);
+                break;
         }
 
         Node3D? puffs = visual.GetNodeOrNull<Node3D>(ChimneySteamPuffsPath);
@@ -636,6 +645,32 @@ public partial class FactoryVisualManager
                 {
                     float targetRot = m.ValveOpen ? 0.0f : Mathf.Pi * 0.5f;
                     wheel.Rotation = new Vector3(0.0f, Mathf.Lerp(wheel.Rotation.Y, targetRot, Mathf.Clamp(dt * 8.0f, 0.0f, 1.0f)), 0.0f);
+                }
+                break;
+
+            case MachineKind.ConcreteMixer:
+                if (working && cache.MixerDrum is Node3D drum)
+                {
+                    drum.RotateZ(2.6f * dt);
+                }
+                break;
+
+            case MachineKind.Pumpjack:
+                if (working && cache.PumpArm is Node3D pumpArm)
+                {
+                    pumpArm.Rotation = new Vector3(Mathf.Sin(_animTime * 2.4f) * 0.32f, 0.0f, 0.0f);
+                }
+                break;
+
+            case MachineKind.FlareStack:
+                if (cache.FlareFlame is MeshInstance3D flame)
+                {
+                    if (flame.Visible != working) flame.Visible = working;
+                    if (working)
+                    {
+                        float pulse = 0.88f + Mathf.Sin(_animTime * 9.5f) * 0.16f;
+                        flame.Scale = new Vector3(1.0f, pulse, 1.0f);
+                    }
                 }
                 break;
         }

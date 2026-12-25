@@ -35,7 +35,11 @@ public enum MachineKind : byte
     WaterTower = 13,
     StorageDepot = 14,
     SlagSink = 15,
-    PipeValve = 16
+    PipeValve = 16,
+    ConcreteMixer = 17,
+    Pumpjack = 18,
+    CrackingTower = 19,
+    FlareStack = 20
 }
 
 /*
@@ -140,7 +144,7 @@ public sealed partial class FactoryMachine : ISimulationTickable
         ClockScale = Math.Clamp(MathF.Round(scale * 20.0f) / 20.0f, 0.25f, 2.0f);
     }
 
-    public bool SupportsClockTuning => IsMiner || SupportsRecipeSelection || Kind is MachineKind.WaterPump or MachineKind.WaterBoiler or MachineKind.PipeValve;
+    public bool SupportsClockTuning => IsMiner || SupportsRecipeSelection || Kind is MachineKind.WaterPump or MachineKind.WaterBoiler or MachineKind.PipeValve or MachineKind.Pumpjack;
 
     #endregion
 
@@ -152,7 +156,7 @@ public sealed partial class FactoryMachine : ISimulationTickable
 
     public bool HasChimney => Kind is MachineKind.WaterBoiler or MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.SteamTurbine;
 
-    public bool SupportsRecipeSelection => Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor or MachineKind.PcbAssembler;
+    public bool SupportsRecipeSelection => Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor or MachineKind.PcbAssembler or MachineKind.ConcreteMixer or MachineKind.CrackingTower;
 
     /*
      * Constructs a FactoryMachine with default craft durations, power draw/generation,
@@ -190,6 +194,10 @@ public sealed partial class FactoryMachine : ISimulationTickable
             MachineKind.Smelter => 24,
             MachineKind.ChemicalReactor => 30,
             MachineKind.PcbAssembler => 36,
+            MachineKind.ConcreteMixer => 26,
+            MachineKind.Pumpjack => 16,
+            MachineKind.CrackingTower => 28,
+            MachineKind.FlareStack => 10,
             MachineKind.WaterBoiler => 10,
             MachineKind.SteamTurbine => 10,
             MachineKind.WaterPump => 16,
@@ -206,6 +214,9 @@ public sealed partial class FactoryMachine : ISimulationTickable
             MachineKind.Smelter => 5.0f,
             MachineKind.ChemicalReactor => 16.0f,
             MachineKind.PcbAssembler => 14.0f,
+            MachineKind.ConcreteMixer => 10.0f,
+            MachineKind.Pumpjack => 12.0f,
+            MachineKind.CrackingTower => 20.0f,
             MachineKind.PortalGate => 50.0f,
             _ => 0.0f
         };
@@ -274,7 +285,10 @@ public sealed partial class FactoryMachine : ISimulationTickable
             MachineKind.WaterBoiler => fluid == ItemId.FreshWater,
             MachineKind.WaterTower => fluid is ItemId.FreshWater or ItemId.Brine,
             MachineKind.WaterPump or MachineKind.SteamMiner or MachineKind.SteamTurbine => fluid == ItemId.Steam,
-            MachineKind.ChemicalReactor => fluid is ItemId.Brine or ItemId.FreshWater or ItemId.Chlorine or ItemId.HeavyOil,
+            MachineKind.ChemicalReactor => fluid is ItemId.Brine or ItemId.FreshWater or ItemId.Chlorine,
+            MachineKind.ConcreteMixer => fluid is ItemId.FreshWater or ItemId.HeavyOil,
+            MachineKind.CrackingTower => fluid == ItemId.CrudeOil,
+            MachineKind.FlareStack => fluid == ItemId.NaturalGas,
             MachineKind.PcbAssembler => fluid == ItemId.Chlorine,
             MachineKind.PipeValve => ItemCatalog.IsFluid(fluid),
             _ => false

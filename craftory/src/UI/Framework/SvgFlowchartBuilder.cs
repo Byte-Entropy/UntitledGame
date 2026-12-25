@@ -357,6 +357,29 @@ public static class SvgFlowchartBuilder
                 sb.Append($"<rect x='{cx - 18}' y='{cy - 18}' width='36' height='38' rx='4' fill='none' stroke='#8a72c8' stroke-width='4'/>");
                 sb.Append($"<rect x='{cx - 12}' y='{cy - 12}' width='24' height='28' rx='2' fill='#3ec4ff' opacity='0.65'/>");
                 break;
+
+            case MachineKind.ConcreteMixer:
+                sb.Append($"<rect x='{cx - 18}' y='{cy - 4}' width='36' height='22' rx='3' fill='#5a5c58' stroke='#d6a234' stroke-width='2'/>");
+                sb.Append($"<circle cx='{cx}' cy='{cy + 6}' r='9' fill='#d6a234'/>");
+                break;
+
+            case MachineKind.Pumpjack:
+                sb.Append($"<rect x='{cx - 14}' y='{cy + 14}' width='28' height='6' fill='#3b4044'/>");
+                sb.Append($"<line x1='{cx - 8}' y1='{cy + 14}' x2='{cx}' y2='{cy - 8}' stroke='#8c949c' stroke-width='3'/>");
+                sb.Append($"<line x1='{cx + 8}' y1='{cy + 14}' x2='{cx}' y2='{cy - 8}' stroke='#8c949c' stroke-width='3'/>");
+                sb.Append($"<line x1='{cx - 16}' y1='{cy - 12}' x2='{cx + 16}' y2='{cy - 4}' stroke='#dca028' stroke-width='4'/>");
+                break;
+
+            case MachineKind.CrackingTower:
+                sb.Append($"<rect x='{cx - 10}' y='{cy - 18}' width='20' height='38' rx='4' fill='#5e6870' stroke='#c87434' stroke-width='2'/>");
+                sb.Append($"<line x1='{cx - 10}' y1='{cy - 4}' x2='{cx + 10}' y2='{cy - 4}' stroke='#2a3034' stroke-width='2'/>");
+                sb.Append($"<line x1='{cx - 10}' y1='{cy + 8}' x2='{cx + 10}' y2='{cy + 8}' stroke='#2a3034' stroke-width='2'/>");
+                break;
+
+            case MachineKind.FlareStack:
+                sb.Append($"<rect x='{cx - 4}' y='{cy - 8}' width='8' height='28' fill='#666c72'/>");
+                sb.Append($"<polygon points='{cx - 6},{cy - 8} {cx},{cy - 22} {cx + 6},{cy - 8}' fill='#ff8c24'/>");
+                break;
         }
     }
 
@@ -401,6 +424,10 @@ public static class SvgFlowchartBuilder
         MachineKind.PowerPylon => "Power Pylon",
         MachineKind.LaserRelay => "Laser Relay",
         MachineKind.PortalGate => "Portal Gate",
+        MachineKind.ConcreteMixer => "Concrete Mixer",
+        MachineKind.Pumpjack => "Pumpjack",
+        MachineKind.CrackingTower => "Cracking Tower",
+        MachineKind.FlareStack => "Flare Stack",
         _ => k.ToString()
     };
 

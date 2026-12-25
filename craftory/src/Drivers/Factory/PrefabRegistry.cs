@@ -100,6 +100,10 @@ public static class PrefabRegistry
             StructureType.StorageDepot => RoutingStructuresFactory.CreateStorageDepot(metalMat),
             StructureType.SlagSink => RoutingStructuresFactory.CreateSlagSink(metalMat),
             StructureType.PipeValve => RoutingStructuresFactory.CreatePipeValve(metalMat),
+            StructureType.ConcreteMixer => PetrochemStructuresFactory.CreateConcreteMixer(metalMat),
+            StructureType.Pumpjack => PetrochemStructuresFactory.CreatePumpjack(metalMat),
+            StructureType.CrackingTower => PetrochemStructuresFactory.CreateCrackingTower(metalMat),
+            StructureType.FlareStack => PetrochemStructuresFactory.CreateFlareStack(metalMat),
             _ => RoutingStructuresFactory.CreateSupportPole(1.15f, metalMat)
         };
 
@@ -137,6 +141,10 @@ public static class PrefabRegistry
             StructureType.StorageDepot => 3.05f,
             StructureType.SlagSink => 3.35f,
             StructureType.PipeValve => 1.85f,
+            StructureType.ConcreteMixer => 4.05f,
+            StructureType.Pumpjack => 5.05f,
+            StructureType.CrackingTower => 9.05f,
+            StructureType.FlareStack => 7.65f,
             _ => 3.40f
         };
 
@@ -342,6 +350,27 @@ public static class PrefabRegistry
             case StructureType.PipeValve:
                 AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.72f, 0.92f), Mathf.Pi, type);
                 AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 0.72f, -0.92f), 0.0f, type);
+                break;
+
+            case StructureType.ConcreteMixer:
+                AddPort(root, "Port_BeltIn_0", new Vector3(-0.92f, 0.85f, 2.85f), 0.0f, type);
+                AddPort(root, "Port_BeltIn_1", new Vector3(0.92f, 0.85f, 2.85f), 0.0f, type);
+                AddPort(root, "Port_PipeIn_0", new Vector3(2.55f, 0.95f, 0.0f), -Mathf.Pi * 0.5f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.85f, -2.85f), 0.0f, type);
+                break;
+
+            case StructureType.Pumpjack:
+                AddPort(root, "Port_PipeOut_0", new Vector3(0.0f, 1.05f, -3.15f), 0.0f, type);
+                break;
+
+            case StructureType.CrackingTower:
+                AddPort(root, "Port_PipeIn_0", new Vector3(2.95f, 1.05f, 1.65f), -Mathf.Pi * 0.5f, type);
+                AddPort(root, "Port_PipeOut_0", new Vector3(-2.95f, 1.05f, -1.65f), Mathf.Pi * 0.5f, type);
+                AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.90f, -3.15f), 0.0f, type);
+                break;
+
+            case StructureType.FlareStack:
+                AddPort(root, "Port_PipeIn_0", new Vector3(0.0f, 0.88f, 1.65f), Mathf.Pi, type);
                 break;
         }
     }

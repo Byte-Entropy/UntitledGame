@@ -108,6 +108,7 @@ public static class ItemCatalog
         OreType.Cobalt => ItemId.Cobalt,
         OreType.Cassiterite => ItemId.Cassiterite,
         OreType.Tantalite => ItemId.Tantalite,
+        OreType.CrudeOil => ItemId.CrudeOil,
         _ => ItemId.None
     };
 
@@ -129,6 +130,7 @@ public static class ItemCatalog
         ItemId.Cobalt => OreType.Cobalt,
         ItemId.Cassiterite => OreType.Cassiterite,
         ItemId.Tantalite => OreType.Tantalite,
+        ItemId.CrudeOil => OreType.CrudeOil,
         _ => OreType.None
     };
 

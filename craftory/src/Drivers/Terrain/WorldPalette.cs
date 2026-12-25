@@ -73,6 +73,7 @@ public static class WorldPalette
         OreType.Cobalt => new Color(0.18f, 0.34f, 0.74f),
         OreType.Cassiterite => new Color(0.48f, 0.34f, 0.24f),
         OreType.Tantalite => new Color(0.24f, 0.16f, 0.30f),
+        OreType.CrudeOil => new Color(0.10f, 0.09f, 0.07f),
         _ => Colors.Magenta
     };
 

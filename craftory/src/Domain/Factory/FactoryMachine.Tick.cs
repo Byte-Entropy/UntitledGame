@@ -21,6 +21,12 @@ public sealed partial class FactoryMachine
             case MachineKind.WaterPump:
                 StepWaterPump();
                 return;
+            case MachineKind.Pumpjack:
+                StepPumpjack();
+                return;
+            case MachineKind.FlareStack:
+                StepFlareStack();
+                return;
             case MachineKind.WaterTower:
                 StepWaterTower();
                 return;
@@ -131,6 +137,58 @@ public sealed partial class FactoryMachine
 
         State = MachineState.Starved;
         StatusNote = "Crank [F], Pipe Steam, or Power (6 MW)";
+    }
+
+    /*
+     * Steps a Pumpjack: extracts CrudeOil when powered and placed on a CrudeOil seep,
+     * stalling cleanly on fluid output backpressure (>= 0.99f).
+     */
+    private void StepPumpjack()
+    {
+        if (FluidOutput != ItemId.CrudeOil && ExtractionSource != ItemId.CrudeOil)
+        {
+            State = MachineState.Starved;
+            StatusNote = "Place on Crude Oil Seep";
+            return;
+        }
+
+        if (PowerDrawMw > 0.0f && !IsPowered)
+        {
+            State = MachineState.Starved;
+            StatusNote = $"Needs {PowerDrawMw:F0} MW Power";
+            return;
+        }
+
+        if (FluidStorageLevel >= 0.99f)
+        {
+            State = MachineState.Blocked;
+            StatusNote = "Fluid Output Full";
+            return;
+        }
+
+        StoredFluid = ItemId.CrudeOil;
+        FluidStorageLevel = Math.Min(1.0f, FluidStorageLevel + 0.06f * ClockScale);
+        State = MachineState.Working;
+        StatusNote = "Extracting Crude Oil";
+    }
+
+    /*
+     * Steps a FlareStack: safely vents excess NaturalGas to relieve pipe backpressure.
+     */
+    private void StepFlareStack()
+    {
+        if (FluidInputItem == ItemId.NaturalGas && FluidInputLevel > 0.01f)
+        {
+            FluidInputLevel = Math.Max(0.0f, FluidInputLevel - 0.08f);
+            if (FluidInputLevel <= 0.005f) FluidInputItem = ItemId.None;
+            // TODO(M3): Emit chunk pollution scalar here.
+            State = MachineState.Working;
+            StatusNote = "Flaring Natural Gas";
+            return;
+        }
+
+        State = MachineState.Idle;
+        StatusNote = "Awaiting Natural Gas (PipeIn)";
     }
 
     /*

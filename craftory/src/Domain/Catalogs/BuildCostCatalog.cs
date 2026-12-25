@@ -43,6 +43,10 @@ public static class BuildCostCatalog
         StructureType.PcbAssembler => new[] { new RecipeIngredient(ItemId.BrassIngot, 6), new RecipeIngredient(ItemId.CopperIngot, 4), new RecipeIngredient(ItemId.SiliconWafer, 2) },
 
         StructureType.ChemicalReactor => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 8), new RecipeIngredient(ItemId.BrassIngot, 6), new RecipeIngredient(ItemId.ThroughHolePcb, 4), new RecipeIngredient(ItemId.SodaAsh, 2) },
+        StructureType.ConcreteMixer => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 6), new RecipeIngredient(ItemId.BrassIngot, 4), new RecipeIngredient(ItemId.MolybdenumLube, 2), new RecipeIngredient(ItemId.SodaAsh, 2) },
+        StructureType.Pumpjack => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 8), new RecipeIngredient(ItemId.CopperIngot, 6), new RecipeIngredient(ItemId.MolybdenumLube, 2), new RecipeIngredient(ItemId.ThroughHolePcb, 2) },
+        StructureType.CrackingTower => new[] { new RecipeIngredient(ItemId.TitaniumIngot, 8), new RecipeIngredient(ItemId.BrassIngot, 6), new RecipeIngredient(ItemId.ThroughHolePcb, 4), new RecipeIngredient(ItemId.SodaAsh, 4) },
+        StructureType.FlareStack => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 4), new RecipeIngredient(ItemId.CopperIngot, 2) },
 
         StructureType.LaserOpticMiner => new[] { new RecipeIngredient(ItemId.TitaniumIngot, 8), new RecipeIngredient(ItemId.ThroughHolePcb, 4), new RecipeIngredient(ItemId.MolybdenumLube, 2) },
         StructureType.LaserRelay => new[] { new RecipeIngredient(ItemId.TitaniumIngot, 4), new RecipeIngredient(ItemId.SiliconWafer, 2) },

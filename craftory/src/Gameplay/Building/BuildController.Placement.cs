@@ -544,7 +544,9 @@ public partial class BuildController
                 ItemId extractOre = FindNearbyOreForMiner(c.WorldPos);
                 ItemId fluidOut = kind == MachineKind.WaterPump
                     ? FindNearbyWaterForPump(c.WorldPos)
-                    : kind == MachineKind.WaterBoiler ? ItemId.Steam : ItemId.None;
+                    : kind == MachineKind.Pumpjack && extractOre == ItemId.CrudeOil
+                        ? ItemId.CrudeOil
+                        : kind == MachineKind.WaterBoiler ? ItemId.Steam : ItemId.None;
 
                 var machine = new FactoryMachine(
                     data.Id, kind, data.GridX, data.GridZ,

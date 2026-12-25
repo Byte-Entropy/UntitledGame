@@ -48,6 +48,9 @@ public partial class FactoryVisualManager : Node3D
     private static readonly NodePath PowerIndicatorPath = new("PowerIndicator");
     private static readonly NodePath PortalFieldPath = new("PortalField");
     private static readonly NodePath ValveWheelPath = new("ValveWheel");
+    private static readonly NodePath MixerDrumPath = new("MixerDrum");
+    private static readonly NodePath PumpArmPath = new("PumpArm");
+    private static readonly NodePath FlareFlamePath = new("FlareFlame");
     private static readonly NodePath ChimneySteamPuffsPath = new("ChimneySteamPuffs");
 
     /*
@@ -78,6 +81,9 @@ public partial class FactoryVisualManager : Node3D
         public MeshInstance3D? PowerIndicator;
         public MeshInstance3D? PortalField;
         public Node3D? ValveWheel;
+        public Node3D? MixerDrum;
+        public Node3D? PumpArm;
+        public MeshInstance3D? FlareFlame;
         public Node3D? ChimneySteamPuffs;
         public (MeshInstance3D Puff, StandardMaterial3D? Mat)[]? ChimneyPuffs;
     }

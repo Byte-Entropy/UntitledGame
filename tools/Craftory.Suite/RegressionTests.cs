@@ -56,7 +56,11 @@ public static class RegressionTests
             ("Milestone1_ItemCatalog_FluidsAndNewItems", TestMilestone1ItemCatalog),
             ("Milestone1_FluidBackpressureStall", TestMilestone1FluidBackpressureStall),
             ("Milestone1_SmelterAndReactor_SlagStall", TestMilestone1SlagStall),
-            ("Milestone1_SlagProcessingAndConstruction", TestMilestone1SlagProcessingAndConstruction)
+            ("Milestone1_SlagProcessingAndConstruction", TestMilestone1SlagProcessingAndConstruction),
+            ("Milestone2_ConcreteMixer_MovedRecipes", TestMilestone2ConcreteMixer),
+            ("Milestone2_Pumpjack_ExtractAndBackpressure", TestMilestone2Pumpjack),
+            ("Milestone2_CrackingTower_SingleFluidRecipes", TestMilestone2CrackingTower),
+            ("Milestone2_FlareStack_GasRelief", TestMilestone2FlareStack)
         };
 
         int passed = 0;
@@ -181,14 +185,87 @@ public static class RegressionTests
         for (int t = 0; t < 38; t++) leach.StepTick();
         Assert(leach.OutputItem == ItemId.Copper && leach.OutputCount >= 1, "Caustic leach (Copper) must output Copper.");
 
-        var asphalt = new FactoryMachine(915, MachineKind.ChemicalReactor, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        var asphalt = new FactoryMachine(915, MachineKind.ConcreteMixer, 0, 0, 0, 0, 0, 0) { IsPowered = true };
         asphalt.SetRecipe("chem_asphalt");
         asphalt.TryInsertItem(ItemId.Slag);
         asphalt.TryInsertItem(ItemId.Slag);
         asphalt.TryInsertItem(ItemId.Silicon);
-        Assert(asphalt.SupplyFluid(ItemId.HeavyOil, 0.5f), "ChemicalReactor must accept HeavyOil for Asphalt.");
+        Assert(asphalt.SupplyFluid(ItemId.HeavyOil, 0.5f), "ConcreteMixer must accept HeavyOil for Asphalt.");
         for (int t = 0; t < 34; t++) asphalt.StepTick();
         Assert(asphalt.OutputItem == ItemId.Asphalt && asphalt.OutputCount >= 2, "Asphalt recipe must output 2x Asphalt.");
+    }
+
+    private static void TestMilestone2ConcreteMixer()
+    {
+        var reactor = new FactoryMachine(920, MachineKind.ChemicalReactor, 0, 0, 0, 0, 0, 0);
+        Assert(!reactor.AcceptsFluidInput(ItemId.HeavyOil), "ChemicalReactor must no longer accept HeavyOil after M2 move.");
+
+        var mixer = new FactoryMachine(921, MachineKind.ConcreteMixer, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        mixer.SetRecipe("chem_concrete");
+        mixer.TryInsertItem(ItemId.Slag);
+        mixer.TryInsertItem(ItemId.Slag);
+        mixer.TryInsertItem(ItemId.Silicon);
+        Assert(mixer.SupplyFluid(ItemId.FreshWater, 0.5f), "ConcreteMixer must accept FreshWater.");
+        for (int t = 0; t < 30; t++) mixer.StepTick();
+        Assert(mixer.OutputItem == ItemId.Concrete && mixer.OutputCount >= 2, "ConcreteMixer must craft 2x Concrete.");
+
+        var coke = new FactoryMachine(922, MachineKind.ConcreteMixer, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        coke.SetRecipe("chem_concrete_coke");
+        coke.TryInsertItem(ItemId.Slag);
+        coke.TryInsertItem(ItemId.Slag);
+        coke.TryInsertItem(ItemId.PetroleumCoke);
+        Assert(coke.SupplyFluid(ItemId.FreshWater, 0.5f), "ConcreteMixer must accept FreshWater for coke recipe.");
+        for (int t = 0; t < 30; t++) coke.StepTick();
+        Assert(coke.OutputItem == ItemId.Concrete && coke.OutputCount >= 3, "ConcreteMixer pet-coke recipe must craft 3x Concrete.");
+    }
+
+    private static void TestMilestone2Pumpjack()
+    {
+        Assert(ItemCatalog.FromOre(OreType.CrudeOil) == ItemId.CrudeOil, "OreType.CrudeOil must map to ItemId.CrudeOil.");
+        Assert(!System.Array.Exists(MineralDeposit.GetBiomeMinerals(TerrainBiome.SaltFlats), o => o == OreType.CrudeOil),
+            "CrudeOil must NOT spawn in SaltFlats.");
+        Assert(System.Array.Exists(MineralDeposit.GetBiomeMinerals(TerrainBiome.Volcanic), o => o == OreType.CrudeOil),
+            "CrudeOil must spawn in Volcanic.");
+        var pumpjack = new FactoryMachine(923, MachineKind.Pumpjack, 0, 0, 0, 0, 0, 0, ItemId.CrudeOil, ItemId.CrudeOil);
+        pumpjack.StepTick();
+        Assert(pumpjack.State == MachineState.Starved, "Unpowered Pumpjack must be Starved.");
+
+        pumpjack.IsPowered = true;
+        for (int t = 0; t < 20; t++) pumpjack.StepTick();
+        Assert(pumpjack.StoredFluid == ItemId.CrudeOil && pumpjack.FluidStorageLevel >= 0.99f,
+            "Powered Pumpjack must fill CrudeOil to >= 0.99.");
+        pumpjack.StepTick();
+        Assert(pumpjack.State == MachineState.Blocked && pumpjack.StatusNote == "Fluid Output Full",
+            "Pumpjack must stall with 'Fluid Output Full' at capacity.");
+    }
+
+    private static void TestMilestone2CrackingTower()
+    {
+        var tower = new FactoryMachine(924, MachineKind.CrackingTower, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        tower.SetRecipe("crack_heavy_oil");
+        Assert(tower.SupplyFluid(ItemId.CrudeOil, 0.5f), "CrackingTower must accept CrudeOil.");
+        for (int t = 0; t < 32; t++) tower.StepTick();
+        Assert(tower.StoredFluid == ItemId.HeavyOil && tower.FluidStorageLevel > 0.1f, "crack_heavy_oil must emit HeavyOil.");
+        Assert(tower.OutputItem == ItemId.PetroleumCoke && tower.OutputCount >= 1, "crack_heavy_oil must emit PetroleumCoke.");
+
+        var gasTower = new FactoryMachine(925, MachineKind.CrackingTower, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        gasTower.SetRecipe("crack_natural_gas");
+        gasTower.SupplyFluid(ItemId.CrudeOil, 0.5f);
+        for (int t = 0; t < 28; t++) gasTower.StepTick();
+        Assert(gasTower.StoredFluid == ItemId.NaturalGas && gasTower.FluidStorageLevel > 0.1f, "crack_natural_gas must emit NaturalGas.");
+    }
+
+    private static void TestMilestone2FlareStack()
+    {
+        var flare = new FactoryMachine(926, MachineKind.FlareStack, 0, 0, 0, 0, 0, 0);
+        flare.StepTick();
+        Assert(flare.State == MachineState.Idle, "Empty FlareStack must be Idle.");
+
+        Assert(flare.SupplyFluid(ItemId.NaturalGas, 0.5f), "FlareStack must accept NaturalGas.");
+        flare.StepTick();
+        Assert(flare.State == MachineState.Working && flare.FluidInputLevel < 0.5f, "FlareStack must vent NaturalGas while Working.");
+        for (int t = 0; t < 12; t++) flare.StepTick();
+        Assert(flare.FluidInputLevel <= 0.01f && flare.State == MachineState.Idle, "FlareStack must return to Idle once empty.");
     }
 
     private static void TestProgressionNoSoftlocks()

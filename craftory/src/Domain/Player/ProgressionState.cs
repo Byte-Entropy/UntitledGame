@@ -85,7 +85,8 @@ public sealed class ProgressionState
         StructureType.Smelter or StructureType.ElectricMiner or StructureType.PcbAssembler
             or StructureType.SteamTurbine or StructureType.PowerPylon => 1,
 
-        StructureType.ChemicalReactor => 2,
+        StructureType.ChemicalReactor or StructureType.ConcreteMixer or StructureType.Pumpjack
+            or StructureType.CrackingTower or StructureType.FlareStack => 2,
 
         StructureType.LaserOpticMiner or StructureType.LaserRelay => 3,
 

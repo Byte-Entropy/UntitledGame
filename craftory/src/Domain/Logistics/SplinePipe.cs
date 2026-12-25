@@ -138,7 +138,7 @@ public sealed class SplinePipe
                     }
                 }
             }
-            else if (m.Kind == MachineKind.ChemicalReactor)
+            else if (m.Kind is MachineKind.ChemicalReactor or MachineKind.Pumpjack or MachineKind.CrackingTower)
             {
                 if (pipe.FillRatio < 0.96f && m.FluidStorageLevel > 0.01f && m.TryDrawStoredFluid(0.03f, out ItemId chemFluid))
                 {

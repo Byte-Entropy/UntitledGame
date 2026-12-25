@@ -192,24 +192,43 @@ public static class RecipeCatalog
             new[] { new RecipeIngredient(ItemId.Galena, 1) },
             34, 14.0f),
 
-        // Temporary ChemicalReactor placement for M1; move to ConcreteMixer in M2.
+        // Moved to ConcreteMixer in M2 (IDs preserved for save compatibility).
         new RecipeDef(
-            "chem_concrete", "Concrete Mixing", 2, MachineKind.ChemicalReactor,
+            "chem_concrete", "Concrete Mixing", 2, MachineKind.ConcreteMixer,
             new[] { new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.Silicon, 1), new RecipeIngredient(ItemId.FreshWater, 1) },
             new[] { new RecipeIngredient(ItemId.Concrete, 2) },
             26, 8.0f),
 
         new RecipeDef(
-            "chem_concrete_coke", "Concrete Mixing (Pet-Coke)", 2, MachineKind.ChemicalReactor,
+            "chem_concrete_coke", "Concrete Mixing (Pet-Coke)", 2, MachineKind.ConcreteMixer,
             new[] { new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.PetroleumCoke, 1), new RecipeIngredient(ItemId.FreshWater, 1) },
             new[] { new RecipeIngredient(ItemId.Concrete, 3) },
             26, 8.0f),
 
         new RecipeDef(
-            "chem_asphalt", "Asphalt Blending", 2, MachineKind.ChemicalReactor,
+            "chem_asphalt", "Asphalt Blending", 2, MachineKind.ConcreteMixer,
             new[] { new RecipeIngredient(ItemId.HeavyOil, 1), new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.Silicon, 1) },
             new[] { new RecipeIngredient(ItemId.Asphalt, 2) },
             30, 10.0f),
+
+        // TODO(M3+): Add Steam boost input and simultaneous multi-fluid output once dual FluidInput / multi-PipeOut buffers exist.
+        new RecipeDef(
+            "crack_heavy_oil", "Cracking (Heavy Oil)", 2, MachineKind.CrackingTower,
+            new[] { new RecipeIngredient(ItemId.CrudeOil, 1) },
+            new[] { new RecipeIngredient(ItemId.HeavyOil, 1), new RecipeIngredient(ItemId.PetroleumCoke, 1) },
+            28, 20.0f),
+
+        new RecipeDef(
+            "crack_fuel", "Cracking (Refined Fuel)", 2, MachineKind.CrackingTower,
+            new[] { new RecipeIngredient(ItemId.CrudeOil, 1) },
+            new[] { new RecipeIngredient(ItemId.Fuel, 1), new RecipeIngredient(ItemId.PetroleumCoke, 1) },
+            30, 20.0f),
+
+        new RecipeDef(
+            "crack_natural_gas", "Cracking (Natural Gas)", 2, MachineKind.CrackingTower,
+            new[] { new RecipeIngredient(ItemId.CrudeOil, 1) },
+            new[] { new RecipeIngredient(ItemId.NaturalGas, 1) },
+            24, 18.0f),
 
         new RecipeDef(
             "smelt_tin", "Tin Smelting (RoHS)", 3, MachineKind.Smelter,

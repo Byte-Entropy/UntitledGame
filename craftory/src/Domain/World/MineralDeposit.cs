@@ -64,6 +64,7 @@ public sealed class MineralDeposit
         OreType.Cobalt => "Cobalt Ore",
         OreType.Cassiterite => "Cassiterite (Tin Ore)",
         OreType.Tantalite => "Tantalite (Tantalum)",
+        OreType.CrudeOil => "Crude Oil Seep",
         _ => "Unknown"
     };
 
@@ -75,7 +76,7 @@ public sealed class MineralDeposit
         TerrainBiome.Plains => new[] { OreType.Ilmenite, OreType.Silicon, OreType.Coal },
         TerrainBiome.Mountains => new[] { OreType.Copper, OreType.Sphalerite, OreType.Galena, OreType.Molybdenite },
         TerrainBiome.SaltFlats => new[] { OreType.Halite, OreType.Lithium, OreType.Trona },
-        TerrainBiome.Volcanic => new[] { OreType.Cobalt, OreType.Cassiterite, OreType.Tantalite },
+        TerrainBiome.Volcanic => new[] { OreType.Cobalt, OreType.Cassiterite, OreType.Tantalite, OreType.CrudeOil },
         _ => new[] { OreType.Ilmenite }
     };
 }

@@ -39,7 +39,8 @@ public enum OreType : byte
     Trona = 10,
     Cobalt = 11,
     Cassiterite = 12,
-    Tantalite = 13
+    Tantalite = 13,
+    CrudeOil = 14
 }
 
 /*
