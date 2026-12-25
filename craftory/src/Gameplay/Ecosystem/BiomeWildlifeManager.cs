@@ -36,7 +36,8 @@ public partial class BiomeWildlifeManager : Node3D
         public int TurnBias = 1;
     }
 
-    private const int MaxWildlife = 12;
+    private const int MaxWildlife = 15;
+        private readonly record struct AnimalAudioProfile(float BasePitch, float VolumeDb, float Jitter);
 
     public event Action<string>? WildlifeToast;
 
@@ -75,6 +76,8 @@ public partial class BiomeWildlifeManager : Node3D
             WildlifeAgent a = _agents[i];
             if (a.Id != id) continue;
             a.Health -= dmg;
+            AnimalAudioProfile audio = GetAnimalAudioProfile(a);
+            IndustrialAudioManager.PlayAnimalHit(audio.BasePitch, audio.VolumeDb, audio.Jitter);
             a.FleeTimer = 3.5f;
             if (a.Health <= 0.0f)
             {
@@ -95,6 +98,27 @@ public partial class BiomeWildlifeManager : Node3D
             return true;
         }
         return false;
+    }
+
+
+
+    /*
+     * Maps a wildlife species key to its base pitch multiplier, dB level, and per-call jitter.
+     * Replace the placeholder switch arms with your exact species enum or string keys.
+     */
+    private static AnimalAudioProfile GetAnimalAudioProfile(WildlifeAgent a)
+    {
+        // TODO: replace with your actual species/kind field on WildlifeAgent (e.g., a.Kind or a.Species)
+        string speciesKey = a.Node.Name.ToString().ToLowerInvariant();
+
+        if (speciesKey.Contains("bull") || speciesKey.Contains("cow"))
+            return new AnimalAudioProfile(BasePitch: 0.72f, VolumeDb: -12.5f, Jitter: 0.07f);
+        if (speciesKey.Contains("deer") || speciesKey.Contains("stag"))
+            return new AnimalAudioProfile(BasePitch: 0.96f, VolumeDb: -14.5f, Jitter: 0.08f);
+        if (speciesKey.Contains("wolf") || speciesKey.Contains("dog") || speciesKey.Contains("fox"))
+            return new AnimalAudioProfile(BasePitch: 1.18f, VolumeDb: -15.0f, Jitter: 0.10f);
+
+        return new AnimalAudioProfile(BasePitch: 1.0f, VolumeDb: -14.5f, Jitter: 0.08f);
     }
 
     /*

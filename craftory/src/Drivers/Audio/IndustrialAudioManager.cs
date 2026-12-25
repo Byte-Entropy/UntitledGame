@@ -178,6 +178,17 @@ public partial class IndustrialAudioManager : Node
     public static void PlayAnimalHit() => Instance?.PlayOneShot(Instance._animalHitStream, -14.5f, 0.92f, 1.08f);
 
     /*
+     * Plays an animal impact/pain SFX modulated by a species base pitch multiplier,
+     * volume in dB, and a relative per-call pitch jitter (e.g., 0.08f = +/-8%).
+     */
+    public static void PlayAnimalHit(float basePitch, float volumeDb = -14.5f, float jitter = 0.08f)
+    {
+        float minPitch = Mathf.Max(0.25f, basePitch * (1.0f - jitter));
+        float maxPitch = Mathf.Min(3.0f, basePitch * (1.0f + jitter));
+        Instance?.PlayOneShot(Instance._animalHitStream, volumeDb, minPitch, maxPitch);
+    }
+
+    /*
      * Loads an external AudioStream from path if present, otherwise returns the procedural fallback.
      */
     private static AudioStream LoadExternalOrFallback(string path, AudioStream fallback)
