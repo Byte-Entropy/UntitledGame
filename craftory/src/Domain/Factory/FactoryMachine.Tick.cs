@@ -261,11 +261,11 @@ public sealed partial class FactoryMachine
      */
     private void StepProcessor()
     {
-        // Bloomeries stall once 6 slag units pile up, incentivizing slag belts or manual clearing.
-        if (Kind == MachineKind.ManualBloomery && SlagCount >= 6)
+        // Processors that emit Slag stall once 6 slag units pile up, incentivizing slag belts or manual clearing.
+        if (Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor && SlagCount >= 6)
         {
             State = MachineState.Blocked;
-            StatusNote = "Slag Full â€” Clear via [F]";
+            StatusNote = "Slag Full — Clear via [F]";
             return;
         }
 
@@ -308,6 +308,26 @@ public sealed partial class FactoryMachine
             State = MachineState.Blocked;
             StatusNote = "Output Buffer Full";
             return;
+        }
+
+        // Prevent clamping away excess fluid output (pipe backpressure stall).
+        for (int i = 0; i < recipe.Outputs.Length; i++)
+        {
+            RecipeIngredient o = recipe.Outputs[i];
+            if (!ItemCatalog.IsFluid(o.Item)) continue;
+
+            if (StoredFluid != ItemId.None && StoredFluid != o.Item && FluidStorageLevel > 0.005f)
+            {
+                State = MachineState.Blocked;
+                StatusNote = "Fluid Output Mismatch";
+                return;
+            }
+            if (FluidStorageLevel >= 0.99f)
+            {
+                State = MachineState.Blocked;
+                StatusNote = "Fluid Output Full";
+                return;
+            }
         }
 
         if (State != MachineState.Working)

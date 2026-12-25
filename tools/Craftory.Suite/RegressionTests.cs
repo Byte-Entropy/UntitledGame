@@ -52,7 +52,11 @@ public static class RegressionTests
             ("PortalGate_InstantTransfer_WhenPowered", TestPortalGate),
             ("PlayerFsm_RollIFrames_HurtGrace_DeathReset", TestPlayerFsm),
             ("InfiniteWorldGenerator_Deterministic_And_SpawnBasin", TestWorldGenerator),
-            ("SaveData_Json_RoundTrip", TestSaveDataRoundTrip)
+            ("SaveData_Json_RoundTrip", TestSaveDataRoundTrip),
+            ("Milestone1_ItemCatalog_FluidsAndNewItems", TestMilestone1ItemCatalog),
+            ("Milestone1_FluidBackpressureStall", TestMilestone1FluidBackpressureStall),
+            ("Milestone1_SmelterAndReactor_SlagStall", TestMilestone1SlagStall),
+            ("Milestone1_SlagProcessingAndConstruction", TestMilestone1SlagProcessingAndConstruction)
         };
 
         int passed = 0;
@@ -74,6 +78,117 @@ public static class RegressionTests
         }
 
         log.Info("TEST", $"Completed {tests.Length} regression tests: {passed} passed, {failed} failed.");
+    }
+
+    private static void TestMilestone1ItemCatalog()
+    {
+        ItemId[] fluids =
+        {
+            ItemId.FreshWater, ItemId.Brine, ItemId.Steam, ItemId.Chlorine,
+            ItemId.CrudeOil, ItemId.HeavyOil, ItemId.Fuel, ItemId.NaturalGas, ItemId.Wastewater
+        };
+        foreach (ItemId f in fluids)
+        {
+            Assert(ItemCatalog.IsFluid(f), $"{f} must be classified as fluid.");
+            Assert(ItemCatalog.GetMeshKind(f) == ItemMeshKind.Canister, $"{f} must use Canister silhouette.");
+        }
+
+        ItemId[] solids =
+        {
+            ItemId.Wood, ItemId.Charcoal, ItemId.CookedMeat,
+            ItemId.PetroleumCoke, ItemId.Polymer, ItemId.SyntheticRubber,
+            ItemId.Concrete, ItemId.Asphalt, ItemId.FluidCanister,
+            ItemId.EngineI2, ItemId.EngineI3, ItemId.EngineI4, ItemId.EngineV6, ItemId.EngineV8
+        };
+        foreach (ItemId s in solids)
+        {
+            Assert(!ItemCatalog.IsFluid(s), $"{s} must not be classified as fluid.");
+        }
+
+        Assert(ItemCatalog.IsConsumable(ItemId.CookedMeat) && ItemCatalog.GetHealAmount(ItemId.CookedMeat) > ItemCatalog.GetHealAmount(ItemId.RawMeat),
+            "CookedMeat must be consumable and heal more than RawMeat.");
+        Assert(ItemCatalog.GetSmeltOutput(ItemId.Wood) == ItemId.Charcoal, "Wood must smelt to Charcoal.");
+        Assert(ItemCatalog.GetSmeltOutput(ItemId.RawMeat) == ItemId.CookedMeat, "RawMeat must smelt to CookedMeat.");
+    }
+
+    private static void TestMilestone1FluidBackpressureStall()
+    {
+        var reactor = new FactoryMachine(910, MachineKind.ChemicalReactor, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        reactor.SetRecipe("chem_slag_wash");
+        reactor.TryInsertItem(ItemId.Slag);
+        reactor.TryInsertItem(ItemId.Slag);
+        Assert(reactor.SupplyFluid(ItemId.FreshWater, 1.0f), "Reactor must accept FreshWater.");
+
+        for (int cycle = 0; cycle < 4; cycle++)
+        {
+            reactor.TryInsertItem(ItemId.Slag);
+            reactor.TryInsertItem(ItemId.Slag);
+            reactor.SupplyFluid(ItemId.FreshWater, 0.5f);
+            for (int t = 0; t < 30; t++) reactor.StepTick();
+        }
+        Assert(reactor.StoredFluid == ItemId.Wastewater && reactor.FluidStorageLevel >= 0.99f,
+            "Reactor should fill Wastewater buffer to >= 0.99.");
+
+        reactor.TryInsertItem(ItemId.Slag);
+        reactor.TryInsertItem(ItemId.Slag);
+        reactor.SupplyFluid(ItemId.FreshWater, 0.5f);
+        reactor.StepTick();
+        Assert(reactor.State == MachineState.Blocked && reactor.StatusNote == "Fluid Output Full",
+            "Reactor must stall with 'Fluid Output Full' when fluid output buffer is full.");
+    }
+
+    private static void TestMilestone1SlagStall()
+    {
+        var smelter = new FactoryMachine(911, MachineKind.Smelter, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        smelter.SetRecipe("smelt_copper");
+        for (int i = 0; i < 7; i++) smelter.TryInsertItem(ItemId.Copper);
+        for (int t = 0; t < 200; t++) smelter.StepTick();
+        Assert(smelter.SlagCount >= 6, $"Smelter should accumulate 6 slag (got {smelter.SlagCount}).");
+        Assert(smelter.State == MachineState.Blocked, "Smelter must stall when SlagCount >= 6.");
+        Assert(smelter.TryPullSlag(), "TryPullSlag must succeed on Smelter.");
+
+        var reactor = new FactoryMachine(912, MachineKind.ChemicalReactor, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        reactor.SetRecipe("chem_kroll_ti");
+        for (int i = 0; i < 3; i++)
+        {
+            reactor.TryInsertItem(ItemId.Ilmenite);
+            reactor.TryInsertItem(ItemId.Ilmenite);
+            reactor.TryInsertItem(ItemId.Coal);
+            reactor.SupplyFluid(ItemId.Chlorine, 0.5f);
+            for (int t = 0; t < 40; t++) reactor.StepTick();
+        }
+        Assert(reactor.SlagCount >= 6, $"ChemicalReactor should accumulate 6 slag from Kroll Ti (got {reactor.SlagCount}).");
+        reactor.StepTick();
+        Assert(reactor.State == MachineState.Blocked, "ChemicalReactor must stall when SlagCount >= 6.");
+    }
+
+    private static void TestMilestone1SlagProcessingAndConstruction()
+    {
+        var wash = new FactoryMachine(913, MachineKind.ChemicalReactor, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        wash.SetRecipe("chem_slag_wash");
+        wash.TryInsertItem(ItemId.Slag);
+        wash.TryInsertItem(ItemId.Slag);
+        Assert(wash.SupplyFluid(ItemId.FreshWater, 0.5f), "Reactor must accept FreshWater for slag wash.");
+        for (int t = 0; t < 32; t++) wash.StepTick();
+        Assert(wash.OutputItem == ItemId.Silicon && wash.OutputCount >= 1, "Slag wash must output Silicon.");
+        Assert(wash.StoredFluid == ItemId.Wastewater && wash.FluidStorageLevel > 0.1f, "Slag wash must output Wastewater.");
+
+        var leach = new FactoryMachine(914, MachineKind.ChemicalReactor, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        leach.SetRecipe("chem_slag_leach_copper");
+        leach.TryInsertItem(ItemId.Slag);
+        leach.TryInsertItem(ItemId.Slag);
+        leach.TryInsertItem(ItemId.SodiumHydroxide);
+        for (int t = 0; t < 38; t++) leach.StepTick();
+        Assert(leach.OutputItem == ItemId.Copper && leach.OutputCount >= 1, "Caustic leach (Copper) must output Copper.");
+
+        var asphalt = new FactoryMachine(915, MachineKind.ChemicalReactor, 0, 0, 0, 0, 0, 0) { IsPowered = true };
+        asphalt.SetRecipe("chem_asphalt");
+        asphalt.TryInsertItem(ItemId.Slag);
+        asphalt.TryInsertItem(ItemId.Slag);
+        asphalt.TryInsertItem(ItemId.Silicon);
+        Assert(asphalt.SupplyFluid(ItemId.HeavyOil, 0.5f), "ChemicalReactor must accept HeavyOil for Asphalt.");
+        for (int t = 0; t < 34; t++) asphalt.StepTick();
+        Assert(asphalt.OutputItem == ItemId.Asphalt && asphalt.OutputCount >= 2, "Asphalt recipe must output 2x Asphalt.");
     }
 
     private static void TestProgressionNoSoftlocks()

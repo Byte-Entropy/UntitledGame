@@ -111,32 +111,38 @@ public static class RecipeCatalog
         new RecipeDef(
             "smelt_copper", "Copper Smelting", 1, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Copper, 1) },
-            new[] { new RecipeIngredient(ItemId.CopperIngot, 1) },
+            new[] { new RecipeIngredient(ItemId.CopperIngot, 1), new RecipeIngredient(ItemId.Slag, 1) },
             20, 4.0f),
 
         new RecipeDef(
             "smelt_brass", "Brass Alloying", 1, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Sphalerite, 1), new RecipeIngredient(ItemId.Copper, 1) },
-            new[] { new RecipeIngredient(ItemId.BrassIngot, 2) },
+            new[] { new RecipeIngredient(ItemId.BrassIngot, 2), new RecipeIngredient(ItemId.Slag, 1) },
             26, 5.0f),
 
         new RecipeDef(
             "smelt_lead", "Lead Smelting", 1, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Galena, 1) },
-            new[] { new RecipeIngredient(ItemId.LeadIngot, 1) },
+            new[] { new RecipeIngredient(ItemId.LeadIngot, 1), new RecipeIngredient(ItemId.Slag, 1) },
             22, 4.0f),
 
         new RecipeDef(
             "smelt_wafer", "Silicon Wafer", 1, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Silicon, 1), new RecipeIngredient(ItemId.Coal, 1) },
-            new[] { new RecipeIngredient(ItemId.SiliconWafer, 1) },
+            new[] { new RecipeIngredient(ItemId.SiliconWafer, 1), new RecipeIngredient(ItemId.Slag, 1) },
             28, 6.0f),
 
         new RecipeDef(
             "smelt_molube", "Molybdenum Lubricant", 1, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Molybdenite, 1) },
-            new[] { new RecipeIngredient(ItemId.MolybdenumLube, 1) },
+            new[] { new RecipeIngredient(ItemId.MolybdenumLube, 1), new RecipeIngredient(ItemId.Slag, 1) },
             24, 5.0f),
+
+        new RecipeDef(
+            "smelt_trona", "Trona Calcination (Soda Ash)", 1, MachineKind.Smelter,
+            new[] { new RecipeIngredient(ItemId.Trona, 1) },
+            new[] { new RecipeIngredient(ItemId.SodaAsh, 1), new RecipeIngredient(ItemId.Slag, 1) },
+            22, 4.0f),
 
         new RecipeDef(
             "pcb_through_hole", "Through-Hole PCB", 1, MachineKind.PcbAssembler,
@@ -153,7 +159,7 @@ public static class RecipeCatalog
         new RecipeDef(
             "chem_kroll_ti", "Kroll Pure Titanium", 2, MachineKind.ChemicalReactor,
             new[] { new RecipeIngredient(ItemId.Ilmenite, 2), new RecipeIngredient(ItemId.Chlorine, 1), new RecipeIngredient(ItemId.Coal, 1) },
-            new[] { new RecipeIngredient(ItemId.TitaniumIngot, 2) },
+            new[] { new RecipeIngredient(ItemId.TitaniumIngot, 2), new RecipeIngredient(ItemId.Slag, 2) },
             36, 18.0f),
 
         new RecipeDef(
@@ -163,21 +169,64 @@ public static class RecipeCatalog
             30, 12.0f),
 
         new RecipeDef(
+            "chem_fiberglass_soda", "Fiberglass Substrate (Soda Ash)", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Silicon, 2), new RecipeIngredient(ItemId.SodaAsh, 1) },
+            new[] { new RecipeIngredient(ItemId.FiberglassBoard, 3) },
+            28, 11.0f),
+
+        new RecipeDef(
+            "chem_slag_wash", "Slag Water Wash", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.FreshWater, 1) },
+            new[] { new RecipeIngredient(ItemId.Silicon, 1), new RecipeIngredient(ItemId.Wastewater, 1) },
+            28, 10.0f),
+
+        new RecipeDef(
+            "chem_slag_leach_copper", "Slag Caustic Leach (Copper)", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.SodiumHydroxide, 1) },
+            new[] { new RecipeIngredient(ItemId.Copper, 1) },
+            34, 14.0f),
+
+        new RecipeDef(
+            "chem_slag_leach_galena", "Slag Caustic Leach (Galena)", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.SodiumHydroxide, 1) },
+            new[] { new RecipeIngredient(ItemId.Galena, 1) },
+            34, 14.0f),
+
+        // Temporary ChemicalReactor placement for M1; move to ConcreteMixer in M2.
+        new RecipeDef(
+            "chem_concrete", "Concrete Mixing", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.Silicon, 1), new RecipeIngredient(ItemId.FreshWater, 1) },
+            new[] { new RecipeIngredient(ItemId.Concrete, 2) },
+            26, 8.0f),
+
+        new RecipeDef(
+            "chem_concrete_coke", "Concrete Mixing (Pet-Coke)", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.PetroleumCoke, 1), new RecipeIngredient(ItemId.FreshWater, 1) },
+            new[] { new RecipeIngredient(ItemId.Concrete, 3) },
+            26, 8.0f),
+
+        new RecipeDef(
+            "chem_asphalt", "Asphalt Blending", 2, MachineKind.ChemicalReactor,
+            new[] { new RecipeIngredient(ItemId.HeavyOil, 1), new RecipeIngredient(ItemId.Slag, 2), new RecipeIngredient(ItemId.Silicon, 1) },
+            new[] { new RecipeIngredient(ItemId.Asphalt, 2) },
+            30, 10.0f),
+
+        new RecipeDef(
             "smelt_tin", "Tin Smelting (RoHS)", 3, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Cassiterite, 1) },
-            new[] { new RecipeIngredient(ItemId.TinIngot, 1) },
+            new[] { new RecipeIngredient(ItemId.TinIngot, 1), new RecipeIngredient(ItemId.Slag, 1) },
             22, 5.0f),
 
         new RecipeDef(
             "smelt_cobalt", "Cobalt Refining", 3, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Cobalt, 1) },
-            new[] { new RecipeIngredient(ItemId.CobaltIngot, 1) },
+            new[] { new RecipeIngredient(ItemId.CobaltIngot, 1), new RecipeIngredient(ItemId.Slag, 1) },
             26, 8.0f),
 
         new RecipeDef(
             "smelt_tantalum", "Tantalum Refining", 3, MachineKind.Smelter,
             new[] { new RecipeIngredient(ItemId.Tantalite, 1) },
-            new[] { new RecipeIngredient(ItemId.TantalumPowder, 1) },
+            new[] { new RecipeIngredient(ItemId.TantalumPowder, 1), new RecipeIngredient(ItemId.Slag, 1) },
             28, 8.0f),
 
         new RecipeDef(

@@ -303,6 +303,7 @@ public static class PrefabRegistry
                 AddPort(root, "Port_BeltIn_0", new Vector3(-1.25f, 0.88f, 3.72f), 0.0f, type);
                 AddPort(root, "Port_BeltIn_1", new Vector3(1.25f, 0.88f, 3.72f), 0.0f, type);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -3.72f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_1", new Vector3(3.72f, 0.88f, 0.0f), -Mathf.Pi * 0.5f, type);
                 AddPort(root, "Port_PipeOut_0", new Vector3(-1.45f, 8.10f, 1.05f), 0.0f, type);
                 break;
 
@@ -316,6 +317,7 @@ public static class PrefabRegistry
                 AddPort(root, "Port_BeltIn_1", new Vector3(0.0f, 0.88f, 5.22f), 0.0f, type);
                 AddPort(root, "Port_BeltIn_2", new Vector3(1.85f, 0.88f, 5.22f), 0.0f, type);
                 AddPort(root, "Port_BeltOut_0", new Vector3(0.0f, 0.88f, -5.22f), 0.0f, type);
+                AddPort(root, "Port_BeltOut_1", new Vector3(3.65f, 0.88f, -2.35f), -Mathf.Pi * 0.5f, type);
                 AddPort(root, "Port_PipeIn_0", new Vector3(3.65f, 1.05f, 2.35f), -Mathf.Pi * 0.5f, type);
                 AddPort(root, "Port_PipeOut_0", new Vector3(-3.65f, 1.05f, -2.35f), Mathf.Pi * 0.5f, type);
                 break;

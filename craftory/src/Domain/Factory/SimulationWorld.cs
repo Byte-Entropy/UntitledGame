@@ -342,7 +342,7 @@ public sealed class SimulationWorld
         {
             FactoryMachine m = _machineList[i];
             bool hasProduct = m.OutputCount > 0 && m.OutputItem != ItemId.None;
-            bool hasSlag = m.Kind == MachineKind.ManualBloomery && m.SlagCount > 0;
+            bool hasSlag = m.Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor && m.SlagCount > 0;
             if (!hasProduct && !hasSlag) continue;
 
             int outIdx = 0;

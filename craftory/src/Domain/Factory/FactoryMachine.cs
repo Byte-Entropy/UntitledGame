@@ -274,7 +274,7 @@ public sealed partial class FactoryMachine : ISimulationTickable
             MachineKind.WaterBoiler => fluid == ItemId.FreshWater,
             MachineKind.WaterTower => fluid is ItemId.FreshWater or ItemId.Brine,
             MachineKind.WaterPump or MachineKind.SteamMiner or MachineKind.SteamTurbine => fluid == ItemId.Steam,
-            MachineKind.ChemicalReactor => fluid is ItemId.Brine or ItemId.FreshWater or ItemId.Chlorine,
+            MachineKind.ChemicalReactor => fluid is ItemId.Brine or ItemId.FreshWater or ItemId.Chlorine or ItemId.HeavyOil,
             MachineKind.PcbAssembler => fluid == ItemId.Chlorine,
             MachineKind.PipeValve => ItemCatalog.IsFluid(fluid),
             _ => false

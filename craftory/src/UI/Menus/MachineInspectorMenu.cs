@@ -350,7 +350,7 @@ public partial class MachineInspectorMenu : CanvasLayer
             string outStr = m.OutputCount > 0 ? $"{m.OutputCount}x {ItemCatalog.GetDisplayName(m.OutputItem).ToUpperInvariant()}" : "EMPTY";
             string outRate = rec.Outputs.Length > 0 ? $"{rec.Outputs[0].Count * cyclesPerMin:F1}/m" : "";
             sb.AppendLine($"[OUT] {outStr}  ({outRate})");
-            if (m.Kind == MachineKind.ManualBloomery)
+            if (m.Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor)
             {
                 sb.AppendLine($"[SLAG] {m.SlagCount,2}/6  (SIDE BELT OUT OR [F] CLEAR)");
             }
@@ -389,7 +389,7 @@ public partial class MachineInspectorMenu : CanvasLayer
         _loadInputBtn.Visible = m.SupportsRecipeSelection;
         _loadInputBtn.Disabled = !CanLoadAnyIngredientFromPlayer(m);
 
-        _slagBtn.Visible = m.Kind == MachineKind.ManualBloomery && m.SlagCount > 0;
+        _slagBtn.Visible = m.Kind is MachineKind.ManualBloomery or MachineKind.Smelter or MachineKind.ChemicalReactor && m.SlagCount > 0;
         _collectBtn.Visible = m.OutputCount > 0;
         _valveToggleBtn.Visible = m.Kind == MachineKind.PipeValve;
         if (m.Kind == MachineKind.PipeValve)

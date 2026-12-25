@@ -40,15 +40,36 @@ public enum ItemId : byte
     TantalumPowder = 34,
     LiCoCell = 35,
     SodiumHydroxide = 36,
+    Wood = 38,
+    Charcoal = 39,
 
     FreshWater = 40,
     Brine = 41,
     Steam = 42,
     Chlorine = 43,
+    CrudeOil = 44,
+    HeavyOil = 45,
+    Fuel = 46,
+    NaturalGas = 47,
+    Wastewater = 48,
 
     WildBerry = 50,
     RawMeat = 51,
-    CactusFruit = 52
+    CactusFruit = 52,
+    CookedMeat = 53,
+
+    PetroleumCoke = 60,
+    Polymer = 61,
+    SyntheticRubber = 62,
+    Concrete = 63,
+    Asphalt = 64,
+    FluidCanister = 65,
+
+    EngineI2 = 70,
+    EngineI3 = 71,
+    EngineI4 = 72,
+    EngineV6 = 73,
+    EngineV8 = 74
 }
 
 /*
@@ -112,9 +133,18 @@ public static class ItemCatalog
     };
 
     /*
-     * Returns true if the item is a fluid/gas routed through SplinePipes (FreshWater..Chlorine).
+     * Returns true if the item is a fluid/gas routed through SplinePipes.
      */
-    public static bool IsFluid(ItemId item) => item >= ItemId.FreshWater && item <= ItemId.Chlorine;
+    public static bool IsFluid(ItemId item) => item is
+        ItemId.FreshWater or
+        ItemId.Brine or
+        ItemId.Steam or
+        ItemId.Chlorine or
+        ItemId.CrudeOil or
+        ItemId.HeavyOil or
+        ItemId.Fuel or
+        ItemId.NaturalGas or
+        ItemId.Wastewater;
 
     /*
      * Returns the HP restored when the player eats this item, or 0 if not edible.
@@ -124,6 +154,7 @@ public static class ItemCatalog
         ItemId.WildBerry => 18.0f,
         ItemId.RawMeat => 35.0f,
         ItemId.CactusFruit => 24.0f,
+        ItemId.CookedMeat => 55.0f,
         _ => 0.0f
     };
 
@@ -135,16 +166,20 @@ public static class ItemCatalog
     /*
      * Maps an ItemId to its 3D silhouette category for belt and drop rendering.
      */
-    public static ItemMeshKind GetMeshKind(ItemId item) => item switch
+    public static ItemMeshKind GetMeshKind(ItemId item)
     {
-        >= ItemId.Ilmenite and <= ItemId.Tantalite => ItemMeshKind.RawOreChunk,
-        ItemId.WildBerry or ItemId.RawMeat or ItemId.CactusFruit => ItemMeshKind.RawOreChunk,
-        ItemId.TitaniumIngot or ItemId.CopperIngot or ItemId.TinIngot or ItemId.LeadIngot or ItemId.BrassIngot or ItemId.CobaltIngot => ItemMeshKind.Ingot,
-        ItemId.SpongeTitanium or ItemId.SodaAsh or ItemId.Slag or ItemId.TantalumPowder or ItemId.SodiumHydroxide => ItemMeshKind.Powder,
-        ItemId.SiliconWafer or ItemId.FiberglassBoard or ItemId.ThroughHolePcb or ItemId.SmdPcb => ItemMeshKind.PlatePcb,
-        ItemId.MolybdenumLube or ItemId.LiCoCell or (>= ItemId.FreshWater and <= ItemId.Chlorine) => ItemMeshKind.Canister,
-        _ => ItemMeshKind.RawOreChunk
-    };
+        if (IsFluid(item)) return ItemMeshKind.Canister;
+        return item switch
+        {
+            >= ItemId.Ilmenite and <= ItemId.Tantalite => ItemMeshKind.RawOreChunk,
+            ItemId.WildBerry or ItemId.RawMeat or ItemId.CactusFruit or ItemId.CookedMeat or ItemId.Wood or ItemId.SyntheticRubber => ItemMeshKind.RawOreChunk,
+            ItemId.TitaniumIngot or ItemId.CopperIngot or ItemId.TinIngot or ItemId.LeadIngot or ItemId.BrassIngot or ItemId.CobaltIngot => ItemMeshKind.Ingot,
+            ItemId.SpongeTitanium or ItemId.SodaAsh or ItemId.Slag or ItemId.TantalumPowder or ItemId.SodiumHydroxide or ItemId.Charcoal or ItemId.PetroleumCoke => ItemMeshKind.Powder,
+            ItemId.SiliconWafer or ItemId.FiberglassBoard or ItemId.ThroughHolePcb or ItemId.SmdPcb or ItemId.Polymer or ItemId.Concrete or ItemId.Asphalt => ItemMeshKind.PlatePcb,
+            ItemId.MolybdenumLube or ItemId.LiCoCell or ItemId.FluidCanister or (>= ItemId.EngineI2 and <= ItemId.EngineV8) => ItemMeshKind.Canister,
+            _ => ItemMeshKind.RawOreChunk
+        };
+    }
 
     /*
      * Returns the linear-ish RGB tint color tuple (0..1) used to shade this item's mesh and UI icon.
@@ -181,13 +216,32 @@ public static class ItemCatalog
         ItemId.TantalumPowder => (0.44f, 0.30f, 0.58f),
         ItemId.LiCoCell => (0.24f, 0.72f, 0.92f),
         ItemId.SodiumHydroxide => (0.94f, 0.92f, 0.86f),
+        ItemId.Wood => (0.48f, 0.32f, 0.18f),
+        ItemId.Charcoal => (0.18f, 0.16f, 0.15f),
         ItemId.FreshWater => (0.22f, 0.68f, 0.78f),
         ItemId.Brine => (0.18f, 0.74f, 0.52f),
         ItemId.Steam => (0.84f, 0.88f, 0.90f),
         ItemId.Chlorine => (0.76f, 0.86f, 0.26f),
+        ItemId.CrudeOil => (0.12f, 0.10f, 0.08f),
+        ItemId.HeavyOil => (0.22f, 0.14f, 0.08f),
+        ItemId.Fuel => (0.92f, 0.58f, 0.16f),
+        ItemId.NaturalGas => (0.78f, 0.92f, 0.96f),
+        ItemId.Wastewater => (0.34f, 0.42f, 0.24f),
         ItemId.WildBerry => (0.78f, 0.16f, 0.34f),
         ItemId.RawMeat => (0.76f, 0.28f, 0.24f),
         ItemId.CactusFruit => (0.92f, 0.28f, 0.48f),
+        ItemId.CookedMeat => (0.58f, 0.26f, 0.16f),
+        ItemId.PetroleumCoke => (0.16f, 0.16f, 0.18f),
+        ItemId.Polymer => (0.84f, 0.86f, 0.90f),
+        ItemId.SyntheticRubber => (0.22f, 0.22f, 0.25f),
+        ItemId.Concrete => (0.64f, 0.64f, 0.62f),
+        ItemId.Asphalt => (0.20f, 0.20f, 0.22f),
+        ItemId.FluidCanister => (0.58f, 0.66f, 0.70f),
+        ItemId.EngineI2 => (0.62f, 0.68f, 0.72f),
+        ItemId.EngineI3 => (0.56f, 0.66f, 0.74f),
+        ItemId.EngineI4 => (0.50f, 0.64f, 0.78f),
+        ItemId.EngineV6 => (0.68f, 0.54f, 0.34f),
+        ItemId.EngineV8 => (0.82f, 0.42f, 0.24f),
         _ => (0.8f, 0.8f, 0.8f)
     };
 
@@ -227,13 +281,32 @@ public static class ItemCatalog
         ItemId.TantalumPowder => "Tantalum Powder",
         ItemId.LiCoCell => "Li-Co Cell",
         ItemId.SodiumHydroxide => "NaOH",
+        ItemId.Wood => "Wood",
+        ItemId.Charcoal => "Charcoal",
         ItemId.FreshWater => "Fresh Water",
         ItemId.Brine => "Brine",
         ItemId.Steam => "Steam",
         ItemId.Chlorine => "Chlorine Gas",
+        ItemId.CrudeOil => "Crude Oil",
+        ItemId.HeavyOil => "Heavy Oil",
+        ItemId.Fuel => "Refined Fuel",
+        ItemId.NaturalGas => "Natural Gas",
+        ItemId.Wastewater => "Wastewater",
         ItemId.WildBerry => "Wild Berry",
         ItemId.RawMeat => "Raw Meat",
         ItemId.CactusFruit => "Cactus Fruit",
+        ItemId.CookedMeat => "Cooked Meat",
+        ItemId.PetroleumCoke => "Petroleum Coke",
+        ItemId.Polymer => "Polymer",
+        ItemId.SyntheticRubber => "Synthetic Rubber",
+        ItemId.Concrete => "Concrete",
+        ItemId.Asphalt => "Asphalt",
+        ItemId.FluidCanister => "Fluid Canister",
+        ItemId.EngineI2 => "I2 Engine",
+        ItemId.EngineI3 => "I3 Engine",
+        ItemId.EngineI4 => "I4 Engine",
+        ItemId.EngineV6 => "V6 Engine",
+        ItemId.EngineV8 => "V8 Engine",
         _ => item.ToString()
     };
 
@@ -252,6 +325,8 @@ public static class ItemCatalog
         ItemId.Trona => ItemId.SodaAsh,
         ItemId.Molybdenite => ItemId.MolybdenumLube,
         ItemId.Tantalite => ItemId.TantalumPowder,
+        ItemId.Wood => ItemId.Charcoal,
+        ItemId.RawMeat => ItemId.CookedMeat,
         _ => ItemId.None
     };
 }

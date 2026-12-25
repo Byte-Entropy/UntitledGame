@@ -26,7 +26,7 @@ public static class BuildCostCatalog
         StructureType.Splitter => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
         StructureType.Merger => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
         StructureType.PipeJunction => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
-        StructureType.PipeValve => new[] { new RecipeIngredient(ItemId.Ilmenite, 2) },
+        StructureType.PipeValve => new[] { new RecipeIngredient(ItemId.Ilmenite, 2), new RecipeIngredient(ItemId.MolybdenumLube, 1) },
 
         StructureType.ManualBloomery => new[] { new RecipeIngredient(ItemId.Ilmenite, 4), new RecipeIngredient(ItemId.Coal, 2) },
         StructureType.WaterPump => new[] { new RecipeIngredient(ItemId.Ilmenite, 4) },
@@ -36,15 +36,15 @@ public static class BuildCostCatalog
         StructureType.WaterBoiler => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 4), new RecipeIngredient(ItemId.Coal, 2) },
         StructureType.SteamMiner => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 4), new RecipeIngredient(ItemId.Coal, 2) },
 
-        StructureType.SteamTurbine => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 6), new RecipeIngredient(ItemId.CopperIngot, 4) },
+        StructureType.SteamTurbine => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 6), new RecipeIngredient(ItemId.CopperIngot, 4), new RecipeIngredient(ItemId.MolybdenumLube, 2) },
         StructureType.PowerPylon => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 2), new RecipeIngredient(ItemId.CopperIngot, 2) },
         StructureType.Smelter => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 6), new RecipeIngredient(ItemId.BrassIngot, 4) },
-        StructureType.ElectricMiner => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 6), new RecipeIngredient(ItemId.CopperIngot, 4) },
+        StructureType.ElectricMiner => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 6), new RecipeIngredient(ItemId.CopperIngot, 4), new RecipeIngredient(ItemId.MolybdenumLube, 1) },
         StructureType.PcbAssembler => new[] { new RecipeIngredient(ItemId.BrassIngot, 6), new RecipeIngredient(ItemId.CopperIngot, 4), new RecipeIngredient(ItemId.SiliconWafer, 2) },
 
-        StructureType.ChemicalReactor => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 8), new RecipeIngredient(ItemId.BrassIngot, 6), new RecipeIngredient(ItemId.ThroughHolePcb, 4) },
+        StructureType.ChemicalReactor => new[] { new RecipeIngredient(ItemId.SpongeTitanium, 8), new RecipeIngredient(ItemId.BrassIngot, 6), new RecipeIngredient(ItemId.ThroughHolePcb, 4), new RecipeIngredient(ItemId.SodaAsh, 2) },
 
-        StructureType.LaserOpticMiner => new[] { new RecipeIngredient(ItemId.TitaniumIngot, 8), new RecipeIngredient(ItemId.ThroughHolePcb, 4) },
+        StructureType.LaserOpticMiner => new[] { new RecipeIngredient(ItemId.TitaniumIngot, 8), new RecipeIngredient(ItemId.ThroughHolePcb, 4), new RecipeIngredient(ItemId.MolybdenumLube, 2) },
         StructureType.LaserRelay => new[] { new RecipeIngredient(ItemId.TitaniumIngot, 4), new RecipeIngredient(ItemId.SiliconWafer, 2) },
 
         StructureType.PortalGate => new[] { new RecipeIngredient(ItemId.TitaniumIngot, 12), new RecipeIngredient(ItemId.SmdPcb, 6), new RecipeIngredient(ItemId.LiCoCell, 4) },
